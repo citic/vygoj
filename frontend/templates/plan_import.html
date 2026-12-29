@@ -36,7 +36,7 @@
 {%-   for course in courses %}
 {%-     set item, values = course.item, course.item.form_values() %}
               <tr class="course" data-state="{{ 'new' if course.is_new else 'exists' }}">
-                <td class="term">{{ course.term_name() }}</td>
+                <td class="term">{{ course.term_name(it.plan) }}</td>
                 <th scope="row" class="code">{{ item.code }}</th>
                 <td class="name">{{ item.name }}</td>
                 <td class="credits">{{ item.credits }}</td>

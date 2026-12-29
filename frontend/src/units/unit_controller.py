@@ -218,6 +218,7 @@ class UnitController:
         the logo, adding their errors to the form. Return the head and the new logo (make_logo()),
         None without them """
         form.check_name(unit)
+        form.check_code(unit)
         form.check_prefixes(unit)
         return form.read_head(unit, access), form.read_logo(unit)
 
@@ -228,7 +229,7 @@ class UnitController:
         was deleted meanwhile, or if the logo cannot be written """
         heads = sorted({ user for user in (unit.head, head) if user is not None },
             key=lambda user: user.id)
-        unit.name, unit.acronym = form.name.data, form.acronym.data
+        unit.name, unit.acronym, unit.code = form.name.data, form.acronym.data, form.code.data
         unit.course_prefixes = form.course_prefixes.data or []
         unit.campus, unit.campus_code = form.campus.data, form.campus_code.code()
         if 'parent_id' in form:

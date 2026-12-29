@@ -14,7 +14,7 @@ import support
 from db import db
 from degrees import curriculum_controller
 from degrees.curriculum import Curriculum
-from degrees.degree import StudyPlan
+from degrees.degree import Degree, StudyPlan
 from degrees.plan_course import (COPIED_COLUMNS, MAX_TERMS, InstitutionCourse, PlanCourse,
     term_name)
 from degrees.plan_emphasis import MAX_EMPHASES, PlanEmphasis
@@ -205,9 +205,10 @@ def test_texts_are_escaped(manager, plan_id):
 @pytest.mark.usefixtures('database')
 def test_term_names():
     """ The terms have Roman numerals """
+    plan = StudyPlan(degree=Degree(level='bachelor'))
     with app.test_request_context():
-        assert [term_name(number).split()[1] for number in (1, 4, 8, 9, 10, 14, 19, 20)] == ['I',
-            'IV', 'VIII', 'IX', 'X', 'XIV', 'XIX', 'XX']
+        assert [term_name(number, plan).split()[1] for number in (1, 4, 8, 9, 10, 14, 19, 20)] \
+            == ['I', 'IV', 'VIII', 'IX', 'X', 'XIV', 'XIX', 'XX']
 
 # Requisites ---------------------------------------------------------------------------------------
 

@@ -53,7 +53,7 @@
                 <tr class="offered_course" id="offered_course_{{ course.id }}" data-level="1" data-course="{{ course.id }}">
                   <th scope="row" class="name"><button type="button" aria-expanded="true"><span class="code">{{ course.code }}</span> {{ course.name }}</button></th>
                   <td class="coordinator">{{ course_coordinator(offered, it) }}</td>
-                  <td class="term" colspan="3">{{ offered.term_names() }} · {{ ngettext('%(num)d section', '%(num)d sections', count) if count else _('No sections') }}</td>
+                  <td class="term" colspan="3">{{ offered.term_names(it.offer.plan) }} · {{ ngettext('%(num)d section', '%(num)d sections', count) if count else _('No sections') }}</td>
 {%- if it.can_edit %}
                   <td class="actions">
 {%-   if offered.terms and it.next_numbers[course.id] %}
@@ -186,7 +186,7 @@
 {{- offered_box(item, it) }}
 {%- endfor %}
                 </ul>
-                <p class="term_credits">{% if term.courses and not is_electives %}{{ ngettext('%(num)d credit', '%(num)d credits', term.credits) }}{% endif %}</p>
+                <p class="term_credits">{% if term.shows_credits %}{{ ngettext('%(num)d credit', '%(num)d credits', term.credits) }}{% endif %}</p>
               </li>
 {%- endmacro %}
 

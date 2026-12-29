@@ -142,6 +142,12 @@ class PlanCourse(db.Model):
         """ Return the code and the name of the course """
         return f'{self.code} {self.name}'
 
+    @property
+    def shows_credits(self) -> bool:
+        """ Whether the pages tell its credits: not that a free course, which seldom has them, has
+        none """
+        return self.credits > 0 or not self.plan.is_free
+
     def is_in(self, emphasis: PlanEmphasis | None) -> bool:
         """ Return whether the students of the emphasis have the course, or the ones of every
         emphasis with None """
@@ -176,6 +182,7 @@ class PlanCourse(db.Model):
 @dataclasses.dataclass
 class PlanTerm:
     """ A term of a plan, or its electives (ELECTIVES), with their courses in order """
+    plan: StudyPlan
     number: int
     courses: list
 
@@ -184,9 +191,15 @@ class PlanTerm:
         """ The credits of the courses of the term """
         return sum(item.credits for item in self.courses)
 
+    @property
+    def shows_credits(self) -> bool:
+        """ Whether the pages tell its credits, but the ones of the electives, which are not of the
+        plan """
+        return self.number != ELECTIVES and any(item.shows_credits for item in self.courses)
+
     def name(self) -> str:
         """ Return the name of the term, e.g. Term IV """
-        return term_name(self.number)
+        return term_name(self.number, self.plan)
 
 def is_slot(code: str) -> bool:
     """ Return whether the code is the one of a slot, e.g. OPT- """
@@ -197,11 +210,15 @@ def roman_number(number: int) -> str:
     tens, units = divmod(number, 10)
     return 'X' * tens + ROMAN_UNITS[units]
 
-def term_name(number: int) -> str:
-    """ Return the name of a term of a plan, from 1, with its number in Roman numerals, as the
-    official documents of the plans, e.g. Term IV, or the one of the electives """
+def term_name(number: int, plan: StudyPlan) -> str:
+    """ Return the name of a term of the plan, from 1, with its number in Roman numerals, as the
+    official documents of the plans, e.g. Term IV, or the one of the electives. The free courses
+    have levels instead, since nobody takes the ones of a term at once: the courses of a series, or
+    no level """
     if number == ELECTIVES:
-        return gettext('Electives')
+        return gettext('Without a level') if plan.is_free else gettext('Electives')
+    if plan.is_free:
+        return gettext('Level %(number)s', number=roman_number(number))
     return gettext('Term %(number)s', number=roman_number(number))
 
 def copy_courses(source: StudyPlan, plan: StudyPlan):

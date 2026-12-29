@@ -43,8 +43,10 @@ class PlanCourseForm(flask_wtf.FlaskForm):
     def __init__(self, plan: StudyPlan, terms: int, **kwargs):
         """ Make the form of a course in one of the first terms of the plan, or an elective """
         super().__init__(**kwargs)
-        self.term.choices = choices((number, term_name(number))
+        self.term.choices = choices((number, term_name(number, plan))
             for number in [*range(1, terms + 1), ELECTIVES])
+        if plan.is_free:
+            self.term.label.text = gettext('Level')
         self.emphases.choices = choices((emphasis.id, emphasis.name)
             for emphasis in plan.emphases)
 
@@ -89,8 +91,12 @@ class PlanCourseForm(flask_wtf.FlaskForm):
                     ' not manage, taught by: %(unit)s', unit=course.unit.full_name()))
 
     def check_code(self, plan: StudyPlan, item: PlanCourse):
-        """ Add an error to the code if the requisites of the other courses cannot have it """
+        """ Add an error to the code if the requisites of the other courses cannot have it, or if it
+        is the one of a slot among free courses, which nobody has to take """
         code = self.code.data
+        if plan.is_free and is_slot(code):
+            self.code.errors.append(gettext('A plan of open courses has only courses, whose codes'
+                ' do not end with a hyphen.'))
         if not is_requisite_code(code):
             self.code.errors.append(gettext('A code has no commas, nor "and" or "or" between'
                 ' spaces.'))

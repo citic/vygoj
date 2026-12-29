@@ -7,6 +7,7 @@ from playwright.sync_api import Locator, Page, expect
 import conftest
 import support
 from browser.helpers import answer_confirmations, check_forms_fit, log_in, wait_for
+from courses.section_calendar import today
 from db import db
 from units.academic_unit import AcademicUnit
 
@@ -21,19 +22,24 @@ def fixture_unit_id(database) -> int: # pylint: disable=unused-argument
     institution_id = support.add_unit(app, 'Universidad de Costa Rica', acronym='UCR')
     return support.add_unit(app, 'Escuela de Computación', institution_id, acronym='ECCI')
 
+# The rows of the table, without the one of the free courses before they have plans, which who
+# manages the unit always sees
+ROWS = '.degrees tbody tr:not(#degree_free)'
+
 def open_degrees(page: Page, user, unit_id: int) -> Locator:
-    """ Log the user in, open the degrees of the unit, and return the rows of its table """
+    """ Log the user in, open the degrees of the unit, and return the rows of its table, without the
+    one of the free courses """
     log_in(page, user)
     page.goto(f'/unit/{unit_id}#degrees')
     expect(page.locator('.degrees .add .open_form')).to_be_visible()
-    return page.locator('.degrees tbody tr')
+    return page.locator(ROWS)
 
 def test_tabs_of_the_unit(page: Page, admin, unit_id):
     """ The page of a unit shows its degrees, or the tab of the fragment of the URL, which follows
     the chosen one """
     log_in(page, admin)
     page.goto(f'/unit/{unit_id}')
-    expect(page.locator('#degrees .empty')).to_be_visible()
+    expect(page.locator('#degree_free')).to_be_visible()
     expect(page.locator('#name')).to_be_hidden()
     page.click('#settings_tab')
     expect(page.locator('#name')).to_be_visible()
@@ -47,7 +53,7 @@ def test_tabs_of_the_unit(page: Page, admin, unit_id):
     expect(page.locator('#settings .field_error').first).to_be_visible()
     expect(page.locator('#degrees')).to_be_hidden()
     # The rows of the institution link to the degrees of each unit, and to its settings
-    for tab, shown in (('degrees', '#degrees .empty'), ('settings', '#name')):
+    for tab, shown in (('degrees', '#degree_free'), ('settings', '#name')):
         page.goto('/admin/institutions/1')
         page.click(f'#unit_{unit_id} a[href$="#{tab}"]')
         expect(page.locator(shown)).to_be_visible()
@@ -170,10 +176,44 @@ def test_delete(page: Page, admin, unit_id):
     rows.nth(1).locator('.danger').click()
     expect(rows).to_have_count(2)
     rows.first.locator('.danger').click()
-    expect(page.locator('#degrees .empty')).to_be_visible()
+    expect(rows).to_have_count(0)
     name = '4207 Computación e Informática'
     assert questions == [f'Delete {name} and its 2 study plans?', f'Delete plan 02 of {name}?',
         f'Delete {name} and its study plan?']
+
+def current_year() -> int:
+    """ Return the current year in the time zone of VygOJ """
+    with app.app_context():
+        return today().year
+
+def test_free_courses(page: Page, admin, unit_id):
+    """ The free courses of the unit show before it has them. Their first plan, whose form comes
+    with its code and year, stores their degree, whose form has no level, and the last one deletes
+    it """
+    rows = open_degrees(page, admin, unit_id)
+    questions = answer_confirmations(page)
+    free, form = page.locator('#degree_free'), page.locator('.floating_form')
+    expect(free.locator('.name')).to_have_text('ECCI99 Open courses')
+    expect(free.locator('.danger')).to_have_count(0)
+    free.locator('.open_form').click()
+    expect(form.locator('[name="code"]')).to_have_value('ECCI9901')
+    expect(form.locator('[name="start_year"]')).to_have_value(str(current_year()))
+    form.locator('[type="submit"]').click()
+    expect(rows).to_have_count(2)
+    expect(free).to_have_count(0)
+    rows.first.locator('[data-form="free_degree_form"]').click()
+    expect(form.locator('[name="title"]')).to_have_value('Open courses of Escuela de Computación')
+    expect(form.locator('[name="level"]')).to_have_count(0)
+    form.locator('[name="title"]').fill('Cursos libres')
+    form.locator('[type="submit"]').click()
+    expect(rows.first.locator('.name')).to_have_text('ECCI99 Cursos libres')
+    # The first confirmation is cancelled
+    rows.nth(1).locator('.danger').click()
+    expect(rows).to_have_count(2)
+    rows.nth(1).locator('.danger').click()
+    expect(free).to_be_visible()
+    expect(rows).to_have_count(0)
+    assert questions == ['Delete plan ECCI9901 of ECCI99 Cursos libres?'] * 2
 
 @pytest.mark.parametrize('width', [1280, 360])
 def test_forms_fit_in_the_page(page: Page, admin, unit_id, width):
@@ -181,7 +221,7 @@ def test_forms_fit_in_the_page(page: Page, admin, unit_id, width):
     support.add_degree(app, unit_id, plans=PLANS)
     page.set_viewport_size({ 'width': width, 'height': 700 })
     open_degrees(page, admin, unit_id)
-    check_forms_fit(page, page.locator('.degrees .open_form'), 7)
+    check_forms_fit(page, page.locator('.degrees .open_form'), 8)
 
 def test_degrees_of_the_head(page: Page, make_user, unit_id):
     """ Who heads a unit manages its degrees from its row, without the form of the unit """
@@ -193,7 +233,7 @@ def test_degrees_of_the_head(page: Page, make_user, unit_id):
     log_in(page, director)
     page.goto('/admin/institutions/1')
     page.click(f'#unit_{unit_id} a[href$="#degrees"]')
-    expect(page.locator('.degrees tbody tr')).to_have_count(3)
+    expect(page.locator(ROWS)).to_have_count(3)
     expect(page.locator('[role="tab"]')).to_have_text(['Degrees', 'Course offer', 'Professors'])
     expect(page.locator('#name')).to_have_count(0)
     page.locator('.degrees .plan .danger').first.wait_for()

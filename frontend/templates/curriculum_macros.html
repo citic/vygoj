@@ -15,7 +15,7 @@
 
 {#- The title of the box of a course, which also tells the unit that teaches it and its requisites #}
 {%- macro box_title(item) -%}
-{{ ([item.name, item.teaching_unit.full_name(), ngettext('%(num)d credit', '%(num)d credits', item.credits)] + item.needs())|join(' · ') }}
+{{ ([item.name, item.teaching_unit.full_name()] + ([ngettext('%(num)d credit', '%(num)d credits', item.credits)] if item.shows_credits else []) + item.needs())|join(' · ') }}
 {%- endmacro %}
 
 {#- What the box of a course shows. Narrow pages, and the electives, show the requisites in the box,
@@ -35,7 +35,9 @@
 {%-   endif %}
                     </span>
 {%- endif %}
+{%- if item.shows_credits %}
                     <span class="credits" aria-label="{{ ngettext('%(num)d credit', '%(num)d credits', item.credits) }}">{{ item.credits }}</span>
+{%- endif %}
                     <span class="course_name">{{ item.name }}</span>
 {%- if needs %}
 {#-   A word joiner keeps each code in a line #}
@@ -68,7 +70,8 @@
 {%- endmacro %}
 
 {#- A term with its courses, the button that adds one, which goes to the emphasis that the page
-    shows, and its credits, or the electives, whose credits are not of the plan #}
+    shows, and its credits, or the electives, whose credits are not of the plan. The free courses
+    have none unless the unit writes them #}
 {%- macro term_row(term, it, is_electives=false) %}
 {%- set emphasis_id = it.emphasis and it.emphasis.id %}
             <li class="plan_term{% if is_electives %} electives{% endif %}" data-term="{{ term.number }}">
@@ -79,19 +82,20 @@
 {%- endfor %}
               </ul>
 {%- if it.can_edit %}
-              <div class="add"><button type="button" class="open_form small quiet confirm material-symbols-outlined" data-form="course_form" data-url="{{ url_for('add_plan_course', plan_id=it.plan.id, emphasis=emphasis_id) }}" data-values='{{ {'term': term.number, 'unit_id': it.plan.unit.id, 'unit': it.plan.unit.full_name(), 'emphases': [emphasis_id] if emphasis_id else []}|tojson }}' title="{{ _('Add a course') }}" aria-label="{{ _('Add a course to %(term)s', term=term.name()) }}" hidden>add_circle</button></div>
+{%-   set values = {'term': term.number, 'unit_id': it.plan.unit.id, 'unit': it.plan.unit.full_name(), 'emphases': [emphasis_id] if emphasis_id else []} %}
+              <div class="add"><button type="button" class="open_form small quiet confirm material-symbols-outlined" data-form="course_form" data-url="{{ url_for('add_plan_course', plan_id=it.plan.id, emphasis=emphasis_id) }}" data-values='{{ (dict(values, credits=0) if it.plan.is_free else values)|tojson }}' title="{{ _('Add a course') }}" aria-label="{{ _('Add a course to %(term)s', term=term.name()) }}" hidden>add_circle</button></div>
 {%- endif %}
-              <p class="term_credits">{% if term.courses and not is_electives %}{{ ngettext('%(num)d credit', '%(num)d credits', term.credits) }}{% endif %}</p>
+              <p class="term_credits">{% if term.shows_credits %}{{ ngettext('%(num)d credit', '%(num)d credits', term.credits) }}{% endif %}</p>
             </li>
 {%- endmacro %}
 
-{#- The emphases of the plan, as links that show the curriculum in each one, after the one of the
+{#- The emphases of the plan, none for the free courses, as links that show the curriculum in each one, after the one of the
     courses that all of them share, with the buttons that change the one that shows and add another
     one for who changes the plan #}
 {%- macro emphasis_links(it) %}
 {%- macro add_button() %}<button type="button" class="open_form button outline confirm small" data-form="emphasis_form" data-url="{{ url_for('add_plan_emphasis', plan_id=it.plan.id) }}" hidden>+ {{ _('Add an emphasis') }}</button>{% endmacro %}
 {%- if not it.emphases %}
-{%-   if it.can_edit %}
+{%-   if it.can_edit and not it.plan.is_free %}
             <div class="emphasis_choice">
               <p class="add_emphasis">{{ add_button() }}</p>
             </div>
@@ -117,17 +121,22 @@
 {%- endmacro %}
 
 {#- The credits of the plan, and the ones of each unit that teaches its courses, which are the legend of
-    the colors of the boxes #}
+    the colors of the boxes. The ones of free courses without credits are only the legend #}
 {%- macro credits_legend(it) %}
+{%- set has_credits = it.credits or not it.plan.is_free %}
+{%- if has_credits or it.unit_credits %}
             <ul class="unit_credits">
+{%-   if has_credits %}
               <li class="total">{{ ngettext('%(num)d credit', '%(num)d credits', it.credits) }}</li>
+{%-   endif %}
 {%- for unit, credits in it.unit_credits %}
-              <li data-unit="{{ unit.id }}" title="{{ unit.path_name() }}">{{ unit.name }}: {{ credits }}</li>
+              <li data-unit="{{ unit.id }}" title="{{ unit.path_name() }}">{{ unit.name }}{% if has_credits %}: {{ credits }}{% endif %}</li>
 {%- endfor %}
 {%- if it.emphasis %}
               <li class="of_emphasis">{{ _('Only of the emphasis: %(credits)s', credits=it.emphasis_credits) }}</li>
 {%- endif %}
             </ul>
+{%- endif %}
 {%- endmacro %}
 
 {#- The emphases, the units that teach the courses, the terms, and the electives #}
@@ -139,9 +148,9 @@
 {%- elif not it.can_edit %}
             <p class="empty">{{ _('The plan has no courses yet.') }}</p>
 {%- else %}
-            <p class="empty">{{ _('The plan has no courses yet. Add the ones of its first term, or import all of them from a file.') }}</p>
+            <p class="empty">{{ _('The plan has no courses yet. Add them to a level, or without one, or import all of them from a file.') if it.plan.is_free else _('The plan has no courses yet. Add the ones of its first term, or import all of them from a file.') }}</p>
 {%-   call macros.review_form(url_for('import_plan', plan_id=it.plan.id), _('Import courses'), _('File of courses'), 'courses', level=4) %}
-{%-     call macros.table_file('courses_file', 'courses', _('A CSV or TSV file with a row per course and the columns code, name, credits, and term, the number of its term, or nothing for an elective. And optionally unit, the acronym or name of the academic unit that teaches it, or else the letters of the code tell it; requisites and corequisites, the codes of the courses; and emphases, the names of the ones that have it, or nothing if it is common to all of them.'), 'curriculum', required=true) %}
+{%-     call macros.table_file('courses_file', 'courses', _('A CSV or TSV file with a row per course and the columns code, name, credits, and term, the number of its level, or nothing for a course without a level. And optionally unit, the acronym or name of the academic unit that teaches it, or else the letters of the code tell it; and requisites and corequisites, the codes of the courses.') if it.plan.is_free else _('A CSV or TSV file with a row per course and the columns code, name, credits, and term, the number of its term, or nothing for an elective. And optionally unit, the acronym or name of the academic unit that teaches it, or else the letters of the code tell it; requisites and corequisites, the codes of the courses; and emphases, the names of the ones that have it, or nothing if it is common to all of them.'), 'curriculum', required=true) %}
 {{- macros.review_button() }}
 {%-     endcall %}
 {%-   endcall %}
@@ -177,7 +186,7 @@
 {%- endif %}
             <template id="course_form">
               <form class="floating_form" aria-label="{{ _('Course of the plan') }}">
-                <div class="field search_field code">{{ it.form.code.label }} {{ it.form.code(autocomplete='off', placeholder=_('e.g. MA-0291 or OPT-')) }}</div>
+                <div class="field search_field code">{{ it.form.code.label }} {{ it.form.code(autocomplete='off', placeholder=_('e.g. MA-0291') if it.plan.is_free else _('e.g. MA-0291 or OPT-')) }}</div>
 {{- degree_macros.floating_field(it.form.credits, min=0, max=it.max_credits) }}
 {{- degree_macros.floating_field(it.form.term) }}
 {{- degree_macros.floating_field(it.form.name) }}

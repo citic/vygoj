@@ -1,6 +1,7 @@
 """ The requests that add, change, and delete the emphases of a study plan
 (degrees/plan_emphasis.py), for who manages the degrees of its unit. They answer its curriculum, as
 the ones of its courses (degrees/curriculum_controller.py) """
+import flask
 from flask_babel import gettext
 
 from activity_log import log_event
@@ -17,8 +18,11 @@ class EmphasisController:
     @staticmethod
     def add_emphasis(plan_id: int):
         """ Add an emphasis to the plan of the given id, whose courses are common to all of them
-        until the user chooses their emphases """
+        until the user chooses their emphases. The free courses have none, nor the button that adds
+        them """
         plan, _ = find_for_change(StudyPlan, plan_id)
+        if plan.is_free:
+            flask.abort(404)
         if len(plan.emphases) >= MAX_EMPHASES:
             return refuse({ 'name': gettext('A study plan has at most %(count)d emphases.',
                 count=MAX_EMPHASES) })

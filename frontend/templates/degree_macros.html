@@ -21,17 +21,25 @@
                     </form>
 {%- endmacro %}
 
-{#- The row of a degree, whose title folds the ones of its plans #}
+{#- The row of a degree, whose title folds the ones of its plans. The one of the free courses, whose
+    form has no level, suggests the code and year of its next plan, and is stored with the first one:
+    until then it has no id, and nothing to change nor delete #}
 {%- macro degree_row(degree, tab) %}
-                <tr class="degree" id="degree_{{ degree.id }}" data-level="1">
-                  <th scope="row" class="name"><button type="button" aria-expanded="true"><span class="code">{{ degree.code }}</span> {{ degree.title }}</button></th>
+                <tr class="degree" id="degree_{{ degree.id or 'free' }}" data-level="1">
+                  <th scope="row" class="name"><button type="button" aria-expanded="true"><span class="code">{{ degree.code }}</span> {{ degree.short_title() }}</button></th>
                   <td class="level">{{ tab.levels[degree.level] }}</td>
 {%- if tab.can_edit %}
-{%-   set name, plans = degree.full_name(), degree.plans|length %}
+{%-   set name, plans = degree.short_name(), degree.plans|length %}
                   <td class="actions">
+{%-   if degree.is_free %}
+{{- form_button('add_circle', _('Add a study plan to offer courses to people who are in no degree'), _('Add a study plan to %(degree)s', degree=name), 'plan_form', url_for('add_free_plan', unit_id=tab.unit.id), tab.next_free_plan) }}
+{%-   else %}
 {{- form_button('add_circle', _('Add a study plan'), _('Add a study plan to %(degree)s', degree=name), 'plan_form', url_for('add_plan', degree_id=degree.id)) }}
-{{- form_button('edit', _('Edit'), _('Edit %(degree)s', degree=name), 'degree_form', url_for('edit_degree', degree_id=degree.id), degree.values()) }}
+{%-   endif %}
+{%-   if degree.id %}
+{{- form_button('edit', _('Edit'), _('Edit %(degree)s', degree=name), 'free_degree_form' if degree.is_free else 'degree_form', url_for('edit_degree', degree_id=degree.id), {'code': degree.code, 'title': degree.title} if degree.is_free else degree.values()) }}
 {{- delete_button(url_for('delete_degree', degree_id=degree.id), ngettext('Delete %(degree)s and its study plan?', 'Delete %(degree)s and its %(num)d study plans?', plans, degree=name) if plans else _('Delete %(degree)s?', degree=name), _('Delete %(degree)s', degree=name), _('A study plan of it has offers of courses') if degree.plans|selectattr('id', 'in', tab.offered_plans)|list) }}
+{%-   endif %}
                   </td>
 {%- endif %}
                 </tr>
@@ -46,9 +54,9 @@
 {%- if tab.can_edit %}
 {%-   set courses = tab.course_counts.get(plan.id, 0) %}
                   <td class="actions">
-{{- form_button('edit', _('Edit'), _('Edit plan %(plan)s of %(degree)s', plan=plan.code, degree=degree.full_name()), 'plan_form', url_for('edit_plan', plan_id=plan.id), plan.values()) }}
-{{- form_button('content_copy', _('Duplicate'), _('Duplicate plan %(plan)s of %(degree)s, with its courses', plan=plan.code, degree=degree.full_name()), 'plan_form', url_for('copy_plan', plan_id=plan.id), {'title': plan.title}) }}
-{{- delete_button(url_for('delete_plan', plan_id=plan.id), ngettext('Delete plan %(plan)s of %(degree)s and its course?', 'Delete plan %(plan)s of %(degree)s and its %(num)d courses?', courses, plan=plan.code, degree=degree.full_name()) if courses else _('Delete plan %(plan)s of %(degree)s?', plan=plan.code, degree=degree.full_name()), _('Delete plan %(plan)s of %(degree)s', plan=plan.code, degree=degree.full_name()), _('It has offers of courses') if plan.id in tab.offered_plans) }}
+{{- form_button('edit', _('Edit'), _('Edit plan %(plan)s of %(degree)s', plan=plan.code, degree=degree.short_name()), 'plan_form', url_for('edit_plan', plan_id=plan.id), plan.values()) }}
+{{- form_button('content_copy', _('Duplicate'), _('Duplicate plan %(plan)s of %(degree)s, with its courses', plan=plan.code, degree=degree.short_name()), 'plan_form', url_for('copy_plan', plan_id=plan.id), {'title': plan.title}) }}
+{{- delete_button(url_for('delete_plan', plan_id=plan.id), ngettext('Delete plan %(plan)s of %(degree)s and its course?', 'Delete plan %(plan)s of %(degree)s and its %(num)d courses?', courses, plan=plan.code, degree=degree.short_name()) if courses else _('Delete plan %(plan)s of %(degree)s?', plan=plan.code, degree=degree.short_name()), _('Delete plan %(plan)s of %(degree)s', plan=plan.code, degree=degree.short_name()), _('It has offers of courses') if plan.id in tab.offered_plans) }}
                   </td>
 {%- endif %}
                 </tr>
@@ -81,7 +89,7 @@
               </tbody>
             </table>
 {%- else %}
-            <p class="empty">{{ _('The unit offers no degrees. Add the ones that it is in charge of.') if tab.can_edit else _('The unit offers no degrees.') }}</p>
+            <p class="empty">{{ _('The unit offers no degrees.') }}</p>
 {%- endif %}
           </div>
 {%- endmacro %}
@@ -103,16 +111,21 @@
               </p>
 {%- endmacro %}
 
-{#- The forms of a degree and of a plan, which the buttons of the table open #}
+{#- The forms of a degree, also without the level for the one of the free courses, and of a plan,
+    which the buttons of the table open #}
 {%- macro degree_forms(tab) %}
-          <template id="degree_form">
+{%-   for id, form in [('degree_form', tab.degree_form), ('free_degree_form', tab.free_degree_form)] %}
+          <template id="{{ id }}">
             <form class="floating_form" aria-label="{{ _('Degree') }}">
-{{- floating_field(tab.degree_form.code) }}
-{{- floating_field(tab.degree_form.level) }}
-{{- floating_field(tab.degree_form.title) }}
+{{- floating_field(form.code) }}
+{%-     if form.level %}
+{{- floating_field(form.level) }}
+{%-     endif %}
+{{- floating_field(form.title) }}
 {{- form_actions() }}
             </form>
           </template>
+{%-   endfor %}
           <template id="plan_form">
             <form class="floating_form" aria-label="{{ _('Study plan') }}">
 {{- floating_field(tab.plan_form.code) }}

@@ -9,7 +9,8 @@ from activity_log import log_event
 from db import db
 from degrees.degree import (DEGREE_LEVELS, MAX_DEGREES, MAX_PLANS, PLAN_STATES, Degree, StudyPlan,
     degrees_of)
-from degrees.degree_form import DegreeForm, PlanForm
+from degrees.degree_form import DegreeForm, FreeDegreeForm, PlanForm, is_code_taken
+from degrees.free_degree import free_degree, next_plan
 from degrees.plan_course import copy_courses, course_counts, delete_unused_courses
 from offers.plan_offer import offers_of
 from units.academic_unit import AcademicUnit
@@ -22,16 +23,22 @@ EVENTS = { Degree: ('degree', 'degree_id'), StudyPlan: ('study_plan', 'plan_id')
 def degree_tab(viewer: UnitViewer) -> dict:
     """ Return what the tab of the degrees of a unit shows (degree_macros.html) to the user or
     visitor: each degree with the plans that they see, as [(degree, [(plan, state)])], and the forms
-    only for who changes them. The forms are empty: the script fills them with the values of the row
+    only for who changes them, who also see the one of the free courses before it is stored
+    (degrees/free_degree.py). The forms are empty: the script fills them with the values of the row
     that the user edits """
-    unit = viewer.unit
+    unit, degrees = viewer.unit, degrees_of(viewer.unit)
+    if viewer.can_edit and not any(degree.is_free for degree in degrees):
+        degrees.append(free_degree(unit))
     tab = { 'unit': unit, 'can_edit': viewer.can_edit, 'levels': DEGREE_LEVELS,
         'plan_states': PLAN_STATES, 'degrees': [(degree, [(plan, state)
             for plan, state in degree.plan_rows() if viewer.sees_plan(plan)])
-            for degree in degrees_of(unit)] }
+            for degree in degrees] }
     if viewer.can_edit:
-        tab.update(course_counts=course_counts(unit), offered_plans=set(offers_of(unit)),
-            degree_form=DegreeForm(formdata=None), plan_form=PlanForm(formdata=None))
+        # The free one is the last one
+        tab.update(next_free_plan=next_plan(degrees[-1]),
+            course_counts=course_counts(unit), offered_plans=set(offers_of(unit)),
+            degree_form=DegreeForm(formdata=None),
+            free_degree_form=FreeDegreeForm(formdata=None), plan_form=PlanForm(formdata=None))
     return tab
 
 class DegreeController:
@@ -50,7 +57,8 @@ class DegreeController:
     @staticmethod
     def edit_degree(degree_id: int):
         """ Change the degree of the given id """
-        return DegreeController.save(DegreeForm(), find_for_change(Degree, degree_id)[0])
+        degree, _ = find_for_change(Degree, degree_id)
+        return DegreeController.save(FreeDegreeForm() if degree.is_free else DegreeForm(), degree)
 
     @staticmethod
     def delete_degree(degree_id: int):
@@ -63,6 +71,22 @@ class DegreeController:
     def add_plan(degree_id: int):
         """ Add a study plan to the degree of the given id """
         return DegreeController.save_new_plan(find_for_change(Degree, degree_id)[0])
+
+    @staticmethod
+    def add_free_plan(unit_id: int):
+        """ Add a study plan to the free courses of the unit of the given id, whose degree is stored
+        with the first one """
+        unit, _ = find_for_change(AcademicUnit, unit_id)
+        degree = free_degree(unit)
+        if degree.id is None:
+            if is_code_taken(degree.code, degree, Degree.institution_id == degree.institution_id):
+                return refuse({ 'code': gettext('The degree of the open courses of the unit needs'
+                    ' the code %(code)s, which another degree of the institution has. Change that'
+                    ' one first.', code=degree.code) })
+            # The plan needs its id. If the form is refused, nobody commits it
+            db.session.add(degree)
+            db.session.flush()
+        return DegreeController.save_new_plan(degree)
 
     @staticmethod
     def copy_plan(plan_id: int):
@@ -87,9 +111,10 @@ class DegreeController:
 
     @staticmethod
     def delete_plan(plan_id: int):
-        """ Delete the study plan of the given id """
+        """ Delete the study plan of the given id, and the degree of the free courses with the last
+        one of them """
         plan, _ = find_for_change(StudyPlan, plan_id)
-        return DegreeController.delete([plan], plan.unit,
+        return DegreeController.delete(DegreeController.with_free_degree(plan), plan.unit,
             gettext('Plan %(plan)s of %(degree)s deleted.', plan=plan.code,
                 degree=plan.degree.full_name()))
 
@@ -103,7 +128,6 @@ class DegreeController:
             form.check(item)
         if form.errors:
             return refuse_form(form)
-        event, id_name = EVENTS[type(item)]
         is_new, old_values = item.id is None, item.values()
         form.populate_obj(item)
         if is_new:
@@ -111,16 +135,28 @@ class DegreeController:
         if source:
             copy_courses(source, item)
         db.session.commit()
-        values = item.values()
         if is_new:
             origin = { 'source_plan_id': source.id, 'courses': len(item.courses) } if source else {}
-            log_event(event, { 'action': 'add', id_name: item.id,
-                **DegreeController.place(item), **values, **origin })
-        else:
-            changes = changed_values(old_values, values)
-            if changes:
-                log_event(event, { 'action': 'update', id_name: item.id, 'changes': changes })
+            for added in reversed(DegreeController.with_free_degree(item)):
+                DegreeController.log(added, 'add', **DegreeController.place(added),
+                    **added.values(), **(origin if added is item else {}))
+        elif changes := changed_values(old_values, item.values()):
+            DegreeController.log(item, 'update', changes=changes)
         return flask.render_template('degrees.html', it=degree_tab(UnitViewer(item.unit)))
+
+    @staticmethod
+    def with_free_degree(item: Degree | StudyPlan) -> list:
+        """ Return the degree or plan, and, after the only plan of the free courses of a unit, their
+        degree, which is stored and deleted with it """
+        if isinstance(item, StudyPlan) and item.is_only_free():
+            return [item, item.degree]
+        return [item]
+
+    @staticmethod
+    def log(item: Degree | StudyPlan, action: str, **data):
+        """ Log a change of the degree or plan """
+        event, id_name = EVENTS[type(item)]
+        log_event(event, { 'action': action, id_name: item.id, **data })
 
     @staticmethod
     def delete(items: list, unit: AcademicUnit, message: str):

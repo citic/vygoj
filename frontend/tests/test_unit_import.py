@@ -207,6 +207,8 @@ LONG_OUTLINE = '\n'.join(' ' * level + f'Level {level}' for level in range(1, MA
     ('A\n  B\n  b', { '3': 'another unit with this name' }),
     ('A\n    B\n  C', { '3': 'its indentation' }), ('x' * 129, { '1': 'more than 128' }),
     (f'name,parent,acronym\nA,,{"x" * 17}\n', { '2': 'more than 16' }),
+    (f'name,parent,code\nA,,{"4" * 13}\n', { '2': 'more than 12' }),
+    ('name,parent,code\nA,,1a\nB,,\nC,,\nD,A,1A\n', { '5': 'has the code 1A' }),
     ('name,parent,website\nA,,http://ucr.ac.cr\n', { '2': 'its website' }),
     ('name,parent,logo\nA,,https://evil.com/a.png\n', { '2': 'its logo' }),
     (LONG_OUTLINE, { str(MAX_LEVELS): 'at most 8 levels' })])

@@ -81,8 +81,8 @@ def test_add_units(manager, log_events):
     response = send(manager, '/admin/units/1/new', name='Informática')
     assert response.headers['Location'] == '/admin/institutions/1#unit_2'
     assert tree() == ['UNA', ' Informática']
-    empty = { 'course_prefixes': [], 'campus': '', 'campus_code': 0, 'head': None, 'website': None,
-        'logo_url': None, 'logo_guid': None }
+    empty = { 'code': None, 'course_prefixes': [], 'campus': '', 'campus_code': 0, 'head': None,
+        'website': None, 'logo_url': None, 'logo_guid': None }
     assert [event['data'] for event in log_events('academic_unit')] == [
         { 'action': 'add', 'unit_id': 1, 'name': 'Universidad Nacional', 'acronym': 'UNA',
             'parent_id': None, **empty },

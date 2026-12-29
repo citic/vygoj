@@ -45,7 +45,7 @@ def test_add_degree_and_plans(manager, units, log_events):
     logged """
     url = f'/unit/{units["ECCI"]}'
     page = manager.get(url).text
-    assert 'offers no degrees' in page and 'unit_tabs' in page
+    assert 'offers no degrees' not in page and 'unit_tabs' in page
     response = manager.post(f'/admin/units/{units["ECCI"]}/degrees/new', data=DEGREE)
     assert response.status_code == 200 and '<html' not in response.text
     assert DEGREE['title'] in response.text
@@ -145,7 +145,8 @@ def test_buttons_wait_for_the_scripts(manager, units):
     table = page[page.index('degree_list'):page.index('</table>', page.index('degree_list'))]
     buttons = [button for button in re.findall('<button[^>]*>', table)
         if 'aria-expanded' not in button]
-    assert len(buttons) == 7 and all(' hidden' in button for button in buttons)
+    # The last one adds a plan to the free courses
+    assert len(buttons) == 8 and all(' hidden' in button for button in buttons)
 
 def test_delete(manager, units, log_events):
     """ A plan is deleted alone, and a degree with its plans, each one logged """
@@ -274,4 +275,4 @@ def test_page_of_the_own_unit(client, units, make_user):
     page = client.get(f'/unit/{units["UCR"]}').text
     assert 'Add a degree' not in page and 'settings_tab' not in page
     # A new unit has no degrees yet
-    assert 'degree' not in client.get(f'/admin/units/{units["FI"]}/new').text
+    assert 'degrees_tab' not in client.get(f'/admin/units/{units["FI"]}/new').text

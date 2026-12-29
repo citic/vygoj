@@ -8,7 +8,7 @@
 
 {#- The title of a study plan, or the one of its degree without one #}
 {%- macro plan_title(plan) -%}
-<span class="code">{{ _('Plan %(code)s', code=plan.code) }}</span> {{ plan.title or plan.degree.title }}
+<span class="code">{{ _('Plan %(code)s', code=plan.code) }}</span> {{ plan.title or plan.degree.short_title() }}
 {%- endmacro %}
 
 {#- The row of a study plan, whose title folds the ones of its offers #}

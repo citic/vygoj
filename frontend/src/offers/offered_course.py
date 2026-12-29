@@ -37,9 +37,10 @@ class OfferedCourse:
         """ Who coordinates the course in the term, or None """
         return self.team and self.team.coordinator
 
-    def term_names(self) -> str:
-        """ Return the names of its terms, e.g. Term IV """
-        return ', '.join(map(term_name, self.terms)) or gettext('No longer in the plan')
+    def term_names(self, plan: StudyPlan) -> str:
+        """ Return the names of its terms in the plan of the offer, e.g. Term IV """
+        return ', '.join(term_name(term, plan) for term in self.terms) \
+            or gettext('No longer in the plan')
 
     def next_number(self, campus_code: int) -> int | None:
         """ Return the first number that no section has in the campus, or None without any """

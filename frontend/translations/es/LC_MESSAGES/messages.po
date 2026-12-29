@@ -664,6 +664,20 @@ msgstr ""
 
 msgid ""
 "A CSV or TSV file with a row per course and the columns code, name, "
+"credits, and term, the number of its level, or nothing for a course "
+"without a level. And optionally unit, the acronym or name of the academic"
+" unit that teaches it, or else the letters of the code tell it; and "
+"requisites and corequisites, the codes of the courses."
+msgstr ""
+"Un archivo CSV o TSV con una fila por curso y las columnas code (sigla), "
+"name (nombre), credits (créditos) y term, el número de su nivel, o nada "
+"si el curso no tiene nivel. Y opcionalmente unit, las siglas o el nombre "
+"de la unidad académica que lo imparte, que si no se deduce de las letras "
+"de la sigla del curso; y requisites y corequisites, las siglas de los "
+"cursos que son requisitos y correquisitos."
+
+msgid ""
+"A CSV or TSV file with a row per course and the columns code, name, "
 "credits, and term, the number of its term, or nothing for an elective. "
 "And optionally unit, the acronym or name of the academic unit that "
 "teaches it, or else the letters of the code tell it; requisites and "
@@ -754,6 +768,13 @@ msgstr ""
 "Una foto de su rostro, para que sus docentes le reconozcan: JPEG, PNG, "
 "WebP o AVIF. Solo pueden verla los usuarios que ingresaron al sistema."
 
+msgid ""
+"A plan of open courses has only courses, whose codes do not end with a "
+"hyphen."
+msgstr ""
+"Un plan de cursos libres solo tiene cursos, cuyas siglas no terminan en "
+"guion."
+
 msgid "A professor is repeated, or no longer is one. Choose them again."
 msgstr "Un docente está repetido, o ya no lo es. Escójalos de nuevo."
 
@@ -831,14 +852,14 @@ msgid ""
 "contains it, and its acronym at the end, in parentheses or after a colon."
 " Or a CSV or TSV file with a row per unit and the columns name and "
 "parent, the acronym or name of the unit that contains it, and optionally "
-"acronym, website, and logo, the address of an image."
+"acronym, code, website, and logo, the address of an image."
 msgstr ""
 "Un texto con una unidad por línea, cuya indentación indica la unidad que "
 "la contiene, y sus siglas al final, entre paréntesis o después de dos "
 "puntos. O un archivo CSV o TSV con una fila por unidad y las columnas "
 "name (nombre) y parent (las siglas o el nombre de la unidad que la "
-"contiene), y opcionalmente acronym (siglas), website (sitio web) y logo "
-"(la dirección de una imagen)."
+"contiene), y opcionalmente acronym (siglas), code (código), website "
+"(sitio web) y logo (la dirección de una imagen)."
 
 #, python-format
 msgid ""
@@ -994,6 +1015,11 @@ msgstr "Agregar un plan de estudios"
 #, python-format
 msgid "Add a study plan to %(degree)s"
 msgstr "Agregar un plan de estudios a %(degree)s"
+
+msgid "Add a study plan to offer courses to people who are in no degree"
+msgstr ""
+"Agregar un plan de estudios para ofrecer cursos a personas que no están "
+"empadronadas en una carrera"
 
 msgid "Add a test case"
 msgstr "Agregar un caso de prueba"
@@ -2986,6 +3012,10 @@ msgid "Level"
 msgstr "Nivel"
 
 #, python-format
+msgid "Level %(number)s"
+msgstr "Nivel %(number)s"
+
+#, python-format
 msgid "Level of %(criterion)s of task %(number)d of %(component)s"
 msgstr "Nivel de %(criterion)s de la actividad %(number)d de %(component)s"
 
@@ -3593,6 +3623,13 @@ msgstr "Abrir"
 msgid "Open %(version)s"
 msgstr "Abrir %(version)s"
 
+msgid "Open courses"
+msgstr "Cursos libres"
+
+#, python-format
+msgid "Open courses of %(unit)s"
+msgstr "Cursos libres de %(unit)s"
+
 #, python-format
 msgid "Open the page of %(name)s in that section"
 msgstr "Abrir la página de %(name)s en ese grupo"
@@ -3695,6 +3732,13 @@ msgstr "Opcional. La dirección de su sitio web, que comienza con https://"
 
 msgid "Optional. The code of the campus in the institution, e.g. 11"
 msgstr "Opcional. El código del recinto en la institución, p. ej. 11"
+
+msgid ""
+"Optional. The code of the unit in its institution, e.g. 4207. The one of "
+"the degree of its open courses starts with it."
+msgstr ""
+"Opcional. El código de la unidad en su institución, p. ej. 4207. Con él "
+"empieza el de la carrera de sus cursos libres."
 
 msgid "Optional. The first day of the lessons"
 msgstr "Opcional. El primer día de lecciones"
@@ -3894,6 +3938,13 @@ msgstr "Presione Ejecutar para validar su solución"
 
 msgid "Press Run to run your solution with your input"
 msgstr "Presione Ejecutar para correr su solución con su entrada"
+
+msgid ""
+"Press a course to change it. Drag it to move it, or press Shift and an "
+"arrow key."
+msgstr ""
+"Presione un curso para cambiarlo. Arrástrelo para moverlo, o presione "
+"Mayúscula y una flecha."
 
 msgid ""
 "Press a course to change it. Drag it to move it, or press Shift and an "
@@ -5248,6 +5299,10 @@ msgstr ""
 "suéltela aquí."
 
 #, python-format
+msgid "The code %(code)s is the one of %(unit)s."
+msgstr "El código %(code)s es de %(unit)s."
+
+#, python-format
 msgid ""
 "The component %(name)s has grades in %(section)s: its scheme must stay in"
 " the assessment of that section."
@@ -5704,6 +5759,15 @@ msgstr ""
 
 #, python-format
 msgid ""
+"The degree of the open courses of the unit needs the code %(code)s, which"
+" another degree of the institution has. Change that one first."
+msgstr ""
+"La carrera de los cursos libres de la unidad necesita el código %(code)s,"
+" que ya tiene otra carrera de la institución. Cambie primero el de esa "
+"otra."
+
+#, python-format
+msgid ""
 "The disk of the data folder has %(free)s free, less than "
 "DATA_FOLDER_MIN_FREE (%(minimum)s): runs are judged, but neither saved "
 "nor logged with their code, and the zips, clones, and pulls of the "
@@ -5987,6 +6051,13 @@ msgid "The letters that start the codes of its courses"
 msgstr "Las letras con que inician las siglas de sus cursos"
 
 msgid ""
+"The levels are for the courses that follow others, e.g. an introduction "
+"and an advanced course. The others go without a level."
+msgstr ""
+"Los niveles son para los cursos que siguen a otros, p. ej. una "
+"introducción y un curso avanzado. Los demás van sin nivel."
+
+msgid ""
 "The levels from the lowest one, each with its value, which goes up from a"
 " level to the next one, and its descriptor, which tells what a student "
 "shows at that level. In a discrete scale, a level gives the share of its "
@@ -6163,6 +6234,13 @@ msgid ""
 msgstr ""
 "El plan aún no tiene cursos. Agregue los de su primer ciclo, o impórtelos"
 " todos de un archivo."
+
+msgid ""
+"The plan has no courses yet. Add them to a level, or without one, or "
+"import all of them from a file."
+msgstr ""
+"El plan aún no tiene cursos. Agréguelos en un nivel, o sin nivel, o "
+"impórtelos todos de un archivo."
 
 msgid ""
 "The plan is in preparation. Write since when it is in force before "
@@ -6702,9 +6780,6 @@ msgstr "La unidad ya está en la lista."
 
 msgid "The unit offers no degrees."
 msgstr "La unidad no ofrece carreras."
-
-msgid "The unit offers no degrees. Add the ones that it is in charge of."
-msgstr "La unidad no ofrece carreras. Agregue las que tiene a cargo."
 
 msgid "The unit that contains it. The units inside it move with it."
 msgstr ""
@@ -7641,6 +7716,9 @@ msgstr "Retirado"
 msgid "Withdrawn (%(num)d)"
 msgstr "Retirados (%(num)d)"
 
+msgid "Without a level"
+msgstr "Sin nivel"
+
 #, python-format
 msgid "Without schedule: %(sections)s"
 msgstr "Sin horario: %(sections)s"
@@ -8173,6 +8251,9 @@ msgstr "un número mayor que 0, hasta 1000000"
 msgid "a percentage from 1 to 100, e.g. 80%"
 msgstr "un porcentaje de 1 a 100, p. ej. 80%"
 
+msgid "a plan of open courses has no emphases"
+msgstr "un plan de cursos libres no tiene énfasis"
+
 msgid "a text"
 msgstr "un texto"
 
@@ -8268,6 +8349,10 @@ msgid "and"
 msgstr "y"
 
 #, python-format
+msgid "another unit of the institution has the code %(code)s"
+msgstr "otra unidad de la institución tiene el código %(code)s"
+
+#, python-format
 msgid "by the professor, on %(date)s"
 msgstr "por el docente, el %(date)s"
 
@@ -8299,6 +8384,9 @@ msgstr "p. ej. Claridad"
 
 msgid "e.g. Good"
 msgstr "p. ej. Bueno"
+
+msgid "e.g. MA-0291"
+msgstr "p. ej. MA-0291"
 
 msgid "e.g. MA-0291 or OPT-"
 msgstr "p. ej. MA-0291 u OPT-"
@@ -8391,6 +8479,10 @@ msgstr "se interrumpió, intente de nuevo"
 #, python-format
 msgid "its acronym has more than %(count)d characters"
 msgstr "sus siglas tienen más de %(count)d caracteres"
+
+#, python-format
+msgid "its code has more than %(count)d characters"
+msgstr "su código tiene más de %(count)d caracteres"
 
 msgid "its indentation is not the one of any unit before it"
 msgstr "su indentación no es la de ninguna unidad anterior"
@@ -10347,4 +10439,33 @@ msgstr ""
 
 #~ msgid "The section has assessed concepts already: their rubric cannot change."
 #~ msgstr "El grupo ya evaluó conceptos: su rúbrica no puede cambiar."
+
+#~ msgid ""
+#~ "A text with a unit per line, "
+#~ "whose indentation tells the unit that"
+#~ " contains it, and its acronym at "
+#~ "the end, in parentheses or after a"
+#~ " colon. Or a CSV or TSV file"
+#~ " with a row per unit and the"
+#~ " columns name and parent, the acronym"
+#~ " or name of the unit that "
+#~ "contains it, and optionally acronym, "
+#~ "website, and logo, the address of "
+#~ "an image."
+#~ msgstr ""
+#~ "Un texto con una unidad por línea,"
+#~ " cuya indentación indica la unidad "
+#~ "que la contiene, y sus siglas al"
+#~ " final, entre paréntesis o después de"
+#~ " dos puntos. O un archivo CSV o"
+#~ " TSV con una fila por unidad y"
+#~ " las columnas name (nombre) y parent"
+#~ " (las siglas o el nombre de la"
+#~ " unidad que la contiene), y "
+#~ "opcionalmente acronym (siglas), website (sitio"
+#~ " web) y logo (la dirección de "
+#~ "una imagen)."
+
+#~ msgid "The unit offers no degrees. Add the ones that it is in charge of."
+#~ msgstr "La unidad no ofrece carreras. Agregue las que tiene a cargo."
 

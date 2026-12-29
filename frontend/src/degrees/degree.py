@@ -6,13 +6,15 @@ plan without a start is in preparation. They are not called programs, which are 
 judge runs. See "Degrees" in design/readme.adoc """
 import datetime
 
-from flask_babel import lazy_gettext
+import sqlalchemy
+from flask_babel import force_locale, gettext, lazy_gettext
 from sqlalchemy.orm import selectinload
 
 from courses.section_calendar import today
 from data_table import fold
 from db import db, is_id
 from units.academic_unit import AcademicUnit
+from users import LANGUAGES
 
 # Longest code of a degree and of a plan, and longest title of both, the sizes of their columns
 MAX_CODE_LENGTH = 16
@@ -20,12 +22,16 @@ MAX_TITLE_LENGTH = 200
 # Most degrees of a unit, and most study plans of a degree
 MAX_DEGREES = 50
 MAX_PLANS = 30
-# Levels of the degrees, from the first one that a student gets, as {value: name}
+# Level of the degree with the free courses of a unit (degrees/free_degree.py), which nobody chooses
+FREE_LEVEL = 'free'
+# Levels of the degrees, from the first one that a student gets, as {value: name}. The free courses
+# may have a cost, so their name does not say free
 DEGREE_LEVELS = {
     'bachelor': lazy_gettext("Bachelor's degree"),
     'licentiate': lazy_gettext('Licentiate degree'),
     'master': lazy_gettext("Master's degree"),
     'doctorate': lazy_gettext('Doctorate'),
+    FREE_LEVEL: lazy_gettext('Open courses'),
 }
 # Range of the years when the plans start. There are plans older than the judge
 MIN_START_YEAR, MAX_START_YEAR = 1900, 2100
@@ -68,9 +74,25 @@ class Degree(db.Model):
         """ Return the degree of the given id, or None """
         return db.session.get(Degree, degree_id) if is_id(degree_id) else None
 
+    @property
+    def is_free(self) -> bool:
+        """ Whether it is the degree of the free courses of its unit, not a career """
+        return self.level == FREE_LEVEL
+
     def full_name(self) -> str:
         """ Return the code and the title of the degree """
         return f'{self.code} {self.title}'
+
+    def short_title(self) -> str:
+        """ Return the title for the page of the unit, where the one of the free courses does not
+        repeat the name of the unit, unless somebody wrote another one """
+        if self.is_free and self.title in free_titles(self.unit):
+            return str(DEGREE_LEVELS[FREE_LEVEL])
+        return self.title
+
+    def short_name(self) -> str:
+        """ Return the code and the short title of the degree """
+        return f'{self.code} {self.short_title()}'
 
     def values(self) -> dict:
         """ Return the fields of the degree for its form and the activity log """
@@ -129,6 +151,16 @@ class StudyPlan(db.Model):
         """ The unit that offers the degree of the plan """
         return self.degree.unit
 
+    @property
+    def is_free(self) -> bool:
+        """ Whether its courses are the free ones of its unit """
+        return self.degree.is_free
+
+    def is_only_free(self) -> bool:
+        """ Return whether it is the only plan of the free courses of its unit, whose degree is
+        stored, and deleted, with it """
+        return self.is_free and len(self.degree.plans) == 1
+
     def start_date(self) -> datetime.date | None:
         """ Return the day when the plan starts, estimated from its term (TERM_MONTHS), or None if
         it is in preparation """
@@ -149,8 +181,23 @@ class StudyPlan(db.Model):
         return { 'code': self.code, 'title': self.title, 'start_year': self.start_year,
             'start_term': self.start_term }
 
+def free_title(unit: AcademicUnit) -> str:
+    """ Return the title of a new degree of the free courses of the unit """
+    return gettext('Open courses of %(unit)s', unit=unit.name)[:MAX_TITLE_LENGTH]
+
+def free_titles(unit: AcademicUnit) -> set:
+    """ Return that title in each language, since the database has it in the one of who added it """
+    titles = set()
+    for language in LANGUAGES:
+        with force_locale(language):
+            titles.add(free_title(unit))
+    return titles
+
 db.Index('degrees_code_key', Degree.institution_id,
     db.func.lower(Degree.code), unique=True)
+# A unit has one degree of free courses at most
+db.Index('degrees_free_key', Degree.unit_id, unique=True,
+    postgresql_where=sqlalchemy.text(f"level = '{FREE_LEVEL}'"))
 db.Index('study_plans_code_key', StudyPlan.degree_id, db.func.lower(StudyPlan.code), unique=True)
 
 def degrees_of(unit: AcademicUnit) -> list:

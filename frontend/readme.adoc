@@ -476,7 +476,7 @@ Each unit has these actions:
 
 | Add (+) | Adds a unit inside it
 | Degrees (mortarboard) | Opens the careers that the unit offers, with their study plans (<<degrees>>)
-| Edit (pencil) | Changes its name, its acronym, its _Course prefixes_, the letters that start the codes of the courses that it teaches (e.g. `MA`, or `EG, SR`), which the curricula use (<<curriculum>>), its _Campus_ and the code of it, which the sections that it offers will take (a unit without them is in the campus of the nearest unit that contains it), the unit that contains it (_Inside_), its head, its website, and its logo. A unit moves with the ones inside it, always in its institution
+| Edit (pencil) | Changes its name, its acronym, its _Code_ in the institution (e.g. `4207`), which starts the one of the degree of its open courses (<<free_courses>>), its _Course prefixes_, the letters that start the codes of the courses that it teaches (e.g. `MA`, or `EG, SR`), which the curricula use (<<curriculum>>), its _Campus_ and the code of it, which the sections that it offers will take (a unit without them is in the campus of the nearest unit that contains it), the unit that contains it (_Inside_), its head, its website, and its logo. A unit moves with the ones inside it, always in its institution
 | Delete (trash can) | Deletes the unit with the ones inside it, after a confirmation that tells how many they are. If any of them offers sections or degrees, teaches courses of a study plan, or has professors, it cannot be deleted: its button is disabled, and tells why
 |===
 
@@ -549,6 +549,18 @@ A small form opens beside the button: _Save_ or the Enter key saves it, and _Can
 
 VygOJ tells the state of each plan by its start: the last plan that started is _In force_, the ones before it are _Former_, and one that starts later is _Upcoming_. Leave the year empty while a plan is _In preparation_. You do not have to change the previous plan when a new one starts.
 
+[[free_courses]]
+===== Open courses
+
+An academic unit may also offer courses to people who are not enrolled in any degree, e.g. _Introduction to Python_. They are the _open courses_ of the unit (_cursos libres_), and they work as the ones of a degree. So who manages the unit finds, after its degrees, one more that nobody added: _Open courses_, whose whole title has the name of the unit, and whose code is the one of the unit and `99`, e.g. `420799` for the unit `4207`. A unit without a code uses its acronym, e.g. `ECCI99`: write the code in the settings of the unit before you add the first plan, or correct the one of the degree later with its pencil.
+
+* The (+) button of that degree adds its first study plan, whose code and year are suggested. Until then nobody else sees the degree, and it is not stored. If you delete its last plan, the degree is as at the beginning.
+* The curriculum of the plan (<<curriculum>>) has _levels_ instead of terms, for the courses that follow others: _Introduction to Python_ in the level I, and _Advanced Python_, which requires it, in the level II. The courses that follow no other one go in _Without a level_.
+* The credits are 0 unless you write them, and the page does not show them if no course has them.
+* The plan has neither emphases nor courses that each student chooses in a group (`OPT-`), because nobody has to complete it.
+
+The rest is the same: a plan is duplicated, its courses are imported from a file, and they are offered in the _Course offer_ tab (<<offers>>).
+
 [[curriculum]]
 ===== Curriculum of a study plan
 
@@ -584,10 +596,10 @@ On a narrow screen, as the one of a phone, the courses of each term are a list, 
 
 If you have the curriculum in a spreadsheet, save it as CSV or TSV, and choose the file or drop it in _Import courses_, which a plan without courses shows above its terms. The first line has the names of the columns, and each of the others a course. The form has examples to download:
 
-* `code`, `name`, `credits`, and `term`, the number of the term, as `4` or `IV`. Leave the term empty for an elective.
+* `code`, `name`, `credits`, and `term`, the number of the term, as `4` or `IV`. Leave the term empty for an elective. In a plan of open courses (<<free_courses>>), it is the number of the level, or empty for a course without one.
 * `unit`, optional: the acronym or name of the academic unit that teaches the course. Without it, the letters of the code tell the unit, as in the form of a course.
 * `requisites` and `corequisites`, optional, as in the form of a course.
-* `emphases`, optional: the names of the emphases that have the course, with commas between them, or nothing if it is common to all of them. VygOJ adds the emphases that the plan does not have.
+* `emphases`, optional: the names of the emphases that have the course, with commas between them, or nothing if it is common to all of them. VygOJ adds the emphases that the plan does not have. A plan of open courses has none.
 
 _Review_ shows the courses as the plan would have them, or the errors of the file by their lines, and nothing is stored until you press _Import_. A file with errors imports nothing: correct it and choose it again. The courses that other plans of the institution already have keep their name and academic unit, although the file has others.
 
@@ -675,6 +687,7 @@ Vicerrectoría de Docencia (VD)
 | `name` | The name of the unit
 | `parent` | The acronym or the name of the unit that contains it, another one of the file or one that VygOJ already has. Empty for the units of the first level. If several units have that acronym or name, write one that only the right unit has
 | `acronym` | Optional. The acronym of the unit
+| `code` | Optional. The code of the unit in its institution, up to 12 characters, which no other unit of it has
 | `website` | Optional. The address of its website, which starts with `https://`
 | `logo` | Optional. The address of the image of its logo, in a server of `MEDIA_HOSTS`, which saves you from sending the pictures one by one
 |===

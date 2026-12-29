@@ -19,6 +19,9 @@ from users import User, sorted_roles
 # Longest name and acronym of a unit, the sizes of their columns
 MAX_NAME_LENGTH = 128
 MAX_ACRONYM_LENGTH = 16
+# Longest code of a unit, the size of its column. The one of the degree of its free courses, and the
+# ones of their plans, start with it (degrees/free_degree.py), so it leaves room for them
+MAX_UNIT_CODE_LENGTH = 12
 # Longest addresses of its website and of its logo in another server, the sizes of their columns
 MAX_WEBSITE_LENGTH = 200
 MAX_LOGO_URL_LENGTH = 255
@@ -42,6 +45,7 @@ class AcademicUnit(db.Model):
     __tablename__ = 'academic_units'
     __table_args__ = (
         db.CheckConstraint("name <> ''", name='academic_units_name_check'),
+        db.CheckConstraint("code <> ''", name='academic_units_code_check'),
         db.CheckConstraint('parent_id <> id', name='academic_units_parent_id_check'),
         db.CheckConstraint('parent_id IS NULL OR NOT skips_holy_week',
             name='academic_units_skips_holy_week_check'),
@@ -56,6 +60,8 @@ class AcademicUnit(db.Model):
     name = db.Column(db.String(MAX_NAME_LENGTH), nullable=False)
     # Its short name, e.g. ECCI, or None
     acronym = db.Column(db.String(MAX_ACRONYM_LENGTH))
+    # Its code in its institution, e.g. 4207, or None. Only of one unit of it (code_units())
+    code = db.Column(db.String(MAX_UNIT_CODE_LENGTH))
     # The letters that start the codes of the courses that it teaches, e.g. MA of MA-0291, in upper
     # case. A prefix is only of one unit of the institution (prefix_units())
     course_prefixes = db.Column(db.ARRAY(db.String(MAX_PREFIX_LENGTH)), nullable=False,
@@ -123,7 +129,7 @@ class AcademicUnit(db.Model):
 
     def values(self) -> dict:
         """ Return the fields of the unit for the activity log, with its head by their username """
-        return { 'name': self.name, 'acronym': self.acronym,
+        return { 'name': self.name, 'acronym': self.acronym, 'code': self.code,
             'course_prefixes': self.course_prefixes, 'campus': self.campus,
             'campus_code': self.campus_code, 'parent_id': self.parent_id,
             'head': self.head and self.head.username, 'website': self.website,
@@ -170,6 +176,11 @@ def prefix_units(institution: AcademicUnit) -> dict:
     courses that they teach, as {prefix: unit} """
     return { prefix: row.unit for row in unit_tree(institution)
         for prefix in row.unit.course_prefixes }
+
+def code_units(institution: AcademicUnit) -> dict:
+    """ Return the units of the institution, also itself, by their codes in lower case, since two
+    codes that only differ in it are the same, as {code: unit}, without the ones that have none """
+    return { row.unit.code.lower(): row.unit for row in unit_tree(institution) if row.unit.code }
 
 def unit_choices(rows: list) -> list:
     """ Return the options of a list of units from their rows (UnitRow), as (id, name), with the

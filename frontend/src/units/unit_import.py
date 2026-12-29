@@ -10,8 +10,8 @@ from flask_babel import gettext
 from activity_log import log_event
 from db import db
 from forms import is_website
-from units.academic_unit import (MAX_ACRONYM_LENGTH, MAX_LEVELS, MAX_NAME_LENGTH, MAX_UNITS,
-    MAX_WEBSITE_LENGTH, AcademicUnit, unit_tree, unit_trees)
+from units.academic_unit import (MAX_ACRONYM_LENGTH, MAX_LEVELS, MAX_NAME_LENGTH,
+    MAX_UNIT_CODE_LENGTH, MAX_UNITS, MAX_WEBSITE_LENGTH, AcademicUnit, unit_tree, unit_trees)
 from units.unit_file import UnitEntry
 from units.unit_logo import is_logo_url
 
@@ -46,13 +46,16 @@ class UnitImport:
         self.known = collections.defaultdict(list)
         self.levels = {}
         self.counts = collections.Counter()
-        # The places and names of the entries checked before
-        self.seen = set()
+        # The places and names of the entries checked before, and the codes of the units of each
+        # institution, by the row of the institution or its id, and the code in lower case
+        self.seen, self.codes = set(), set()
         for tree in trees:
             for unit, level in tree:
                 self.places[unit.parent_id, unit.name.lower()] = unit
                 self.levels[unit.id] = level
                 self.add_known(self.known, unit)
+                if unit.code:
+                    self.codes.add((tree[0].unit.id, unit.code.lower()))
             self.counts[tree[0].unit.id] = len(tree)
         self.build(self.link_parents())
 
@@ -157,8 +160,8 @@ class UnitImport:
         unit = (self.places.get((parent and parent.unit.id, name))
             if parent is None or not parent.is_new else None)
         row = ImportRow(parent.level + 1 if parent else 0, unit or AcademicUnit(name=entry.name,
-            acronym=entry.acronym or None, website=entry.website or None,
-            logo_url=entry.logo_url or None), parent, unit is None)
+            acronym=entry.acronym or None, code=entry.code or None,
+            website=entry.website or None, logo_url=entry.logo_url or None), parent, unit is None)
         entry.error = entry.error or self.check(entry, row)
         self.rows.append(row)
         return row
@@ -176,17 +179,33 @@ class UnitImport:
         self.seen.add(place)
         if repeated:
             return gettext('the file has another unit with this name in the same place')
-        return (check_values(entry) or self.check_room(row)) if row.is_new else ''
+        return (check_values(entry) or self.check_room(row) or self.check_code(row)) \
+            if row.is_new else ''
+
+    @staticmethod
+    def find_institution(row: ImportRow) -> 'ImportRow | int':
+        """ Return the institution of the row: its own row if it is new, or else its id """
+        while row.parent:
+            row = row.parent
+        return row if row.is_new else row.unit.institution().id
+
+    def check_code(self, row: ImportRow) -> str:
+        """ Return why the unit of the row cannot have its code, or an empty text """
+        if not row.unit.code:
+            return ''
+        key = self.find_institution(row), row.unit.code.lower()
+        if key in self.codes:
+            return gettext('another unit of the institution has the code %(code)s',
+                code=row.unit.code)
+        self.codes.add(key)
+        return ''
 
     def check_room(self, row: ImportRow) -> str:
         """ Return why the institution of the row has no room for it, or an empty text """
         if row.level >= MAX_LEVELS:
             return gettext('the units of an institution have at most %(levels)d levels',
                 levels=MAX_LEVELS)
-        top = row
-        while top.parent:
-            top = top.parent
-        institution = top if top.is_new else top.unit.institution().id
+        institution = self.find_institution(row)
         self.counts[institution] += 1
         if self.counts[institution] > MAX_UNITS:
             return gettext('an institution has at most %(count)d units', count=MAX_UNITS)
@@ -205,15 +224,25 @@ class UnitImport:
             log_event('academic_unit', { 'action': 'add', 'source': 'import',
                 'unit_id': row.unit.id, **row.unit.values() })
 
+def check_lengths(entry: UnitEntry) -> str:
+    """ Return which one of the name, acronym, and code of the entry is too long, or an empty
+    text """
+    if len(entry.name) > MAX_NAME_LENGTH:
+        return gettext('its name has more than %(count)d characters', count=MAX_NAME_LENGTH)
+    if len(entry.acronym) > MAX_ACRONYM_LENGTH:
+        return gettext('its acronym has more than %(count)d characters', count=MAX_ACRONYM_LENGTH)
+    if len(entry.code) > MAX_UNIT_CODE_LENGTH:
+        return gettext('its code has more than %(count)d characters', count=MAX_UNIT_CODE_LENGTH)
+    return ''
+
 def check_values(entry: UnitEntry) -> str:
     """ Return why the texts of the entry are not valid for a unit, or an empty text, by the rules
     of the form of a unit (units/unit_form.py) """
     if not any(char.isalnum() for char in entry.name):
         return gettext('it has no name')
-    if len(entry.name) > MAX_NAME_LENGTH:
-        return gettext('its name has more than %(count)d characters', count=MAX_NAME_LENGTH)
-    if len(entry.acronym) > MAX_ACRONYM_LENGTH:
-        return gettext('its acronym has more than %(count)d characters', count=MAX_ACRONYM_LENGTH)
+    too_long = check_lengths(entry)
+    if too_long:
+        return too_long
     if entry.website and (len(entry.website) > MAX_WEBSITE_LENGTH
             or not is_website(entry.website)):
         return gettext('its website is not an address that starts with https://')

@@ -1,6 +1,7 @@
-""" The form of an academic unit (units/unit_controller.py): its name, the prefixes of its courses,
-its campus, the unit that contains it, the user who heads it, its website, and its logo, a picture
-sent with the form or the address of an image in a server of MEDIA_HOSTS (units/unit_logo.py) """
+""" The form of an academic unit (units/unit_controller.py): its name, its code, the prefixes of its
+courses, its campus, the unit that contains it, the user who heads it, its website, and its logo, a
+picture sent with the form or the address of an image in a server of MEDIA_HOSTS
+(units/unit_logo.py) """
 import re
 
 import flask
@@ -14,8 +15,9 @@ from db import db
 from forms import CampusCodeField, check_website, clean_line, none_if_empty
 from pictures import MAX_PICTURE_BYTES, MAX_PICTURE_SIDE, PictureError
 from units.academic_unit import (MAX_ACRONYM_LENGTH, MAX_CAMPUS_LENGTH, MAX_LEVELS,
-    MAX_LOGO_URL_LENGTH, MAX_NAME_LENGTH, MAX_PREFIX_LENGTH, MAX_PREFIXES, MAX_UNITS,
-    MAX_WEBSITE_LENGTH, MIN_PREFIX_LENGTH, AcademicUnit, prefix_units, unit_tree)
+    MAX_LOGO_URL_LENGTH, MAX_NAME_LENGTH, MAX_PREFIX_LENGTH, MAX_PREFIXES, MAX_UNIT_CODE_LENGTH,
+    MAX_UNITS, MAX_WEBSITE_LENGTH, MIN_PREFIX_LENGTH, AcademicUnit, code_units, prefix_units,
+    unit_tree)
 from units.head_search import find_head
 from units.unit_access import UnitAccess
 from units.unit_logo import is_logo_url, make_logo
@@ -30,6 +32,12 @@ def logo_url_error() -> str:
             ' MEDIA_HOSTS of config.py.')
     return gettext('Write the address of an image that starts with https:// and is in one of these'
         ' servers: %(hosts)s', hosts=', '.join(hosts))
+
+def institution_of(unit: AcademicUnit) -> AcademicUnit | None:
+    """ Return the institution of the unit, which may be a new one that is not stored yet, or None
+    for a new institution, which has no units """
+    place = unit if unit.id else AcademicUnit.find(unit.parent_id)
+    return place.institution() if place else None
 
 class PrefixesField(wtforms.StringField):
     """ The prefixes of the codes of courses, a list in upper case, written with commas or spaces
@@ -51,6 +59,8 @@ class UnitForm(flask_wtf.FlaskForm):
         validators=[validators.DataRequired(), validators.Length(max=MAX_NAME_LENGTH)])
     acronym = wtforms.StringField(lazy_gettext('Acronym'), filters=[clean_line, none_if_empty],
         validators=[validators.Optional(), validators.Length(max=MAX_ACRONYM_LENGTH)])
+    code = wtforms.StringField(lazy_gettext('Code'), filters=[clean_line, none_if_empty],
+        validators=[validators.Optional(), validators.Length(max=MAX_UNIT_CODE_LENGTH)])
     course_prefixes = PrefixesField(lazy_gettext('Course prefixes'))
     # The example of the campus is a name, not translated
     campus = wtforms.StringField(lazy_gettext('Campus'), filters=[clean_line],
@@ -116,14 +126,22 @@ class UnitForm(flask_wtf.FlaskForm):
     def check_prefixes(self, unit: AcademicUnit):
         """ Add an error to the form if another unit of the institution has any of the prefixes,
         since they tell the unit that teaches a course """
-        place = unit if unit.id else AcademicUnit.find(unit.parent_id)
-        # A new institution has no units yet
-        taken = prefix_units(place.institution()) if place else {}
+        institution = institution_of(unit)
+        taken = prefix_units(institution) if institution else {}
         for prefix in self.course_prefixes.data or []:
             other = taken.get(prefix, unit)
             if other is not unit:
                 self.course_prefixes.errors.append(gettext('The prefix %(prefix)s is the one of'
                     ' %(unit)s.', prefix=prefix, unit=other.full_name()))
+
+    def check_code(self, unit: AcademicUnit):
+        """ Add an error to the form if another unit of the institution has the code, without regard
+        to case """
+        institution, code = institution_of(unit), self.code.data
+        other = code_units(institution).get(code.lower(), unit) if institution and code else unit
+        if other is not unit:
+            self.code.errors.append(gettext('The code %(code)s is the one of %(unit)s.', code=code,
+                unit=other.full_name()))
 
     def chosen_head(self, unit: AcademicUnit, access: UnitAccess) -> User | None:
         """ Return the user of the head field, or None if it is empty or the user of the access may

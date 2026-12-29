@@ -27,7 +27,7 @@ from units.academic_unit import MAX_ACRONYM_LENGTH, MAX_UNITS
 
 # Columns of a table
 REQUIRED_COLUMNS = ('name', 'parent')
-OPTIONAL_COLUMNS = ('acronym', 'website', 'logo')
+OPTIONAL_COLUMNS = ('acronym', 'code', 'website', 'logo')
 # Ends of the names of the files with a table. Other files are outlines, unless their first line has
 # the required columns
 TABLE_EXTENSIONS = ('.csv', '.tsv')
@@ -45,6 +45,7 @@ class UnitEntry: # pylint: disable=too-many-instance-attributes
     line: int
     name: str
     acronym: str = ''
+    code: str = ''
     website: str = ''
     logo_url: str = ''
     # The entry that contains it, or None. The one of a table is found by parent_name, the name or
@@ -98,7 +99,7 @@ def read_outline(text: str) -> list:
 def read_table(text: str) -> list:
     """ Return the units of a table, without their parents, which are found by their parent_name """
     return [UnitEntry(row.line, row.values['name'], row.values.get('acronym', ''),
-        row.values.get('website', ''), row.values.get('logo', ''),
+        row.values.get('code', ''), row.values.get('website', ''), row.values.get('logo', ''),
         parent_name=row.values['parent'], error=row.error)
         for row in itertools.islice(read_rows(text, REQUIRED_COLUMNS, OPTIONAL_COLUMNS),
             MAX_UNITS + 1)]

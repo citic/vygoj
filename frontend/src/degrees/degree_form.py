@@ -7,8 +7,8 @@ from wtforms import validators
 
 from courses.course_section import TERMS
 from db import db
-from degrees.degree import (DEGREE_LEVELS, MAX_CODE_LENGTH, MAX_START_YEAR, MAX_TITLE_LENGTH,
-    MIN_START_YEAR, Degree, StudyPlan)
+from degrees.degree import (DEGREE_LEVELS, FREE_LEVEL, MAX_CODE_LENGTH, MAX_START_YEAR,
+    MAX_TITLE_LENGTH, MIN_START_YEAR, Degree, StudyPlan)
 from forms import choices, clean_line
 
 def code_field(field_id: str) -> wtforms.StringField:
@@ -26,18 +26,29 @@ def is_code_taken(code: str, item: Degree | StudyPlan, place) -> bool:
         same_code = same_code.where(model.id != item.id)
     return db.session.scalar(same_code.limit(1)) is not None
 
+def title_field(field_id: str) -> wtforms.StringField:
+    """ Return the field of the title of a degree """
+    return wtforms.StringField(lazy_gettext('Title'), id=field_id, filters=[clean_line],
+        validators=[validators.DataRequired(), validators.Length(max=MAX_TITLE_LENGTH)])
+
 class DegreeForm(flask_wtf.FlaskForm):
     """ The data of a degree. Its ids are not the ones of the other forms of the page """
     code = code_field('degree_code')
     level = wtforms.SelectField(lazy_gettext('Degree level'), id='degree_level',
-        choices=choices(DEGREE_LEVELS.items()))
-    title = wtforms.StringField(lazy_gettext('Title'), id='degree_title', filters=[clean_line],
-        validators=[validators.DataRequired(), validators.Length(max=MAX_TITLE_LENGTH)])
+        choices=choices((level, name) for level, name in DEGREE_LEVELS.items()
+            if level != FREE_LEVEL))
+    title = title_field('degree_title')
 
     def check(self, degree: Degree):
         """ Add an error to the form if another degree of the institution has the code """
         if is_code_taken(self.code.data, degree, Degree.institution_id == degree.institution_id):
             self.code.errors.append(gettext('Another degree of the institution has this code.'))
+
+class FreeDegreeForm(DegreeForm):
+    """ The data of the degree of the free courses, whose level never changes (free_degree.py) """
+    code = code_field('free_degree_code')
+    level = None
+    title = title_field('free_degree_title')
 
 class PlanForm(flask_wtf.FlaskForm):
     """ The data of a study plan. Its ids are not the ones of the other forms of the page """

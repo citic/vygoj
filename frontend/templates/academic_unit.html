@@ -18,6 +18,7 @@
             {{ macros.fieldset_legend(_('Academic unit')) }}
             {{ macros.form_field(it.form.name, _('e.g. the name of a university, faculty, school, or department')) }}
             {{ macros.form_field(it.form.acronym, _('Optional. Short name that the lists of sections show, e.g. UCR')) }}
+            {{ macros.form_field(it.form.code, _('Optional. The code of the unit in its institution, e.g. 4207. The one of the degree of its open courses starts with it.'), autocomplete='off') }}
             {{ macros.form_field(it.form.course_prefixes, _('Optional. The letters that start the codes of the courses that it teaches, e.g. MA, or EG, SR. A study plan knows the unit of a course by them.'), autocomplete='off') }}
             {{ macros.form_field(it.form.campus, _('Optional. The place where the unit is, which the sections that it offers take. Without it, the one of the nearest unit that contains it.')) }}
             {{ macros.form_field(it.form.campus_code, _('Optional. The code of the campus in the institution, e.g. 11')) }}
@@ -74,7 +75,7 @@
             <h3 id="curriculum_title">{{ _('Plan %(code)s', code=it.curriculum.plan.code) }} {{ it.curriculum.plan.title }}</h3>
             <output class="move_error field_error"></output>
 {{- curriculum_macros.curriculum(it.curriculum) }}
-            <p class="hint" hidden>{% if it.can_edit %}{{ _('Press a course to change it. Drag it to move it, or press Shift and an arrow key. A code that ends with a hyphen, e.g. OPT-, is a course that each student chooses, and may be several times.') }}{% else %}{{ _('A code that ends with a hyphen, e.g. OPT-, is a course that each student chooses.') }}{% endif %} {{ _('The electives are the courses that the student may choose for such a code. Their credits do not count in the total.') }} <span class="arrows_hint">{{ _('A solid arrow goes from a requisite to the course that needs it, and a dashed one from a corequisite.') }}</span></p>
+            <p class="hint" hidden>{% if it.curriculum.plan.is_free %}{% if it.can_edit %}{{ _('Press a course to change it. Drag it to move it, or press Shift and an arrow key.') }} {% endif %}{{ _('The levels are for the courses that follow others, e.g. an introduction and an advanced course. The others go without a level.') }}{% else %}{% if it.can_edit %}{{ _('Press a course to change it. Drag it to move it, or press Shift and an arrow key. A code that ends with a hyphen, e.g. OPT-, is a course that each student chooses, and may be several times.') }}{% else %}{{ _('A code that ends with a hyphen, e.g. OPT-, is a course that each student chooses.') }}{% endif %} {{ _('The electives are the courses that the student may choose for such a code. Their credits do not count in the total.') }}{% endif %} <span class="arrows_hint">{{ _('A solid arrow goes from a requisite to the course that needs it, and a dashed one from a corequisite.') }}</span></p>
           </section>
 {%- endif %}
 {%- endmacro %}

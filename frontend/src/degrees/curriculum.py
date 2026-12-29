@@ -38,7 +38,7 @@ class Curriculum:
             .order_by(PlanCourse.term, PlanCourse.position, PlanCourse.id)).all()
         self.items = [item for item in self.plan_items if item.is_in(emphasis)]
         last_term = max((item.term for item in self.plan_items if item.term), default=0)
-        self.terms = [PlanTerm(number, [item for item in self.items if item.term == number])
+        self.terms = [PlanTerm(plan, number, [item for item in self.items if item.term == number])
             for number in range(1, last_term + 1)]
         self.electives = sorted((item for item in self.items if item.term is None),
             key=lambda item: fold(item.code))
@@ -64,7 +64,7 @@ class Curriculum:
         own_unit = self.plan.unit
         view = { 'plan': self.plan, 'emphasis': self.emphasis, 'emphases': self.plan.emphases,
             'can_edit': can_edit, 'terms': self.terms,
-            'electives': PlanTerm(ELECTIVES, self.electives),
+            'electives': PlanTerm(self.plan, ELECTIVES, self.electives),
             'has_courses': bool(self.plan_items), 'credits': sum(item.credits for item in taken),
             'emphasis_credits': sum(item.credits for item in taken if item.emphases),
             'unit_credits': unit_credits(own_unit, taken),
@@ -74,7 +74,7 @@ class Curriculum:
         if can_edit:
             view.update(max_credits=MAX_CREDITS, emphasis_form=EmphasisForm(formdata=None),
                 form=PlanCourseForm(self.plan, self.term_count, formdata=None),
-                terms=[*self.terms, PlanTerm(len(self.terms) + 1, [])][:self.term_count])
+                terms=[*self.terms, PlanTerm(self.plan, len(self.terms) + 1, [])][:self.term_count])
         return view
 
     def answer(self):
