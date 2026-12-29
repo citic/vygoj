@@ -1,7 +1,7 @@
 """ The teaching teams (cátedras, #176): the professors who teach the sections of a course of an
 institution in a term, whatever unit or campus offers each one, and who coordinates them. The
-sections tell who the professors are, so a team only keeps its coordinator. See "Teaching teams" in
-design/readme.adoc """
+sections tell who the professors are, so a team only keeps its coordinator, who changes the settings
+of all of them (courses/section_team.py). See "Teaching teams" in design/readme.adoc """
 from sqlalchemy.orm import joinedload
 
 from courses.course_section import TERM_LETTERS

@@ -8,7 +8,7 @@ from flask_babel import gettext
 from activity_log import log_event
 from courses.course_section import CourseSection
 from courses.offered_section import MAX_SECTION_PROFESSORS, VIRTUALITIES
-from courses.section_controller import SectionController
+from courses.section_repository import release_version
 from courses.section_roster import is_used
 from courses.section_schedule import day_names
 from courses.section_work import delete_section
@@ -239,7 +239,7 @@ class OfferController:
         delete_unused_courses(institution_id)
         db.session.commit()
         for repo_course, commit in shown:
-            SectionController.release(repo_course, commit)
+            release_version(repo_course, commit)
         log_event('plan_offer', { 'action': 'delete', 'offer_id': offer_id, **values })
         flask.flash(gettext('Offer %(offer)s of plan %(plan)s deleted.', **names), 'warning')
         return OfferController.go_to(unit_id)

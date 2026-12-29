@@ -9,50 +9,66 @@
           <li class="{{ kind }}" data-category="warning"><span class="icon" role="img" aria-label="{{ _('Warning') }}" title="{{ _('Warning') }}">warning</span><p>{{ text }} {{ labels|join(', ') }}</p></li>
 {%- endmacro %}
 
+{#- What the settings change for the students of some sections, with their numbers if the settings are
+    the ones of several sections (SectionEffects of section_settings.py) #}
+{%- macro section_effects(effect, name) %}
+{%- if effect.numbers %}
+          <h3 class="section_numbers">{{ ngettext('Section %(numbers)s', 'Sections %(numbers)s', effect.count, numbers=effect.numbers) }}</h3>
+{%- endif %}
+{%- if effect.pages is none %}
+          <p>{{ _('The contents of both repositories could not be compared, so the students may lose from their grade what the new one does not have.') }}</p>
+{%- endif %}
+{%- if effect.lost %}
+          <section class="lost_contents">
+            <p>{{ _('Your students have grades in these contents, which the new repository does not have. They will not count in the section, but they stay stored, and count again if you choose the previous repository:') if effect.has_repo else _('Your students have grades in these contents, which the new repository does not have. They will not count in the section, but they stay stored:') }}</p>
+            <ul>
+{%-   for label in effect.lost %}
+              <li>{{ label }}</li>
+{%-   endfor %}
+            </ul>
+          </section>
+{%- endif %}
+{%- if effect.pages %}
+          <p>{{ _('These changes of the pages of %(name)s affect the answers that the students of the section gave to their questions:', name=name) }}</p>
+{{- macros.page_changes(effect.pages) }}
+{%- endif %}
+{%- set changes = effect.changes %}
+{%- if not changes %}
+{%- elif changes.dates is none %}
+          <p>{{ _('The version of %(name)s of the section could not be read, so these settings may change the dates of its contents. Students of the section already have progress in it.', name=name) }}</p>
+{%- else %}
+{%-   if changes.reopened or changes.closed %}
+          <ul class="message_log">
+{%-     if changes.reopened %}
+{{- access_warning('reopened', _('These contents are already closed for the students of the section, and would open again:'), changes.reopened) }}
+{%-     endif %}
+{%-     if changes.closed %}
+{{- access_warning('closed', _('These contents would be closed for the students of the section:'), changes.closed) }}
+{%-     endif %}
+          </ul>
+{%-   endif %}
+          <p>{{ _('Students of the section already have progress in it, and these settings change these dates of the contents of %(name)s, also for the contents inside each one that do not set their own. The deadlines that you set by hand do not change.', name=name) }}</p>
+{{- macros.date_changes(changes.dates) }}
+{%- endif %}
+{%- endmacro %}
+
 {%- block main %}
       {#- Asks the professor to confirm the form of a section (Settings) when its start date, end
           date, institution, or repository change the dates of the contents, and its students have
           progress, or when the new repository lacks contents where they have grades, or changes the
-          pages that they answered (confirm_settings() of section_controller.py). Its form has the
-          values of that form in hidden fields, so Save anyway stores what the professor wrote, and
-          Cancel goes back to the stored ones. Cancel is not a link, because this page has the URL of
-          the section, and a link to it would only look for its fragment here #}
+          pages that they answered (confirm_settings() of section_settings.py), in this section, or
+          in any of the ones that share its settings, each group of them with the same changes below
+          its title. Its form has the values of that form in hidden fields, so Save anyway stores
+          what the professor wrote, and Cancel goes back to the stored ones. Cancel is not a link,
+          because this page has the URL of the section, and a link to it would only look for its
+          fragment here #}
       <main class="section_dates">
         <h2>{{ it.title }}</h2>
-{%- if it.pages is none %}
-        <p>{{ _('The contents of both repositories could not be compared, so the students may lose from their grade what the new one does not have.') }}</p>
-{%- endif %}
-{%- if it.lost %}
-        <section class="lost_contents">
-          <p>{{ _('Your students have grades in these contents, which the new repository does not have. They will not count in the section, but they stay stored, and count again if you choose the previous repository:') if it.section.course else _('Your students have grades in these contents, which the new repository does not have. They will not count in the section, but they stay stored:') }}</p>
-          <ul>
-{%-   for label in it.lost %}
-            <li>{{ label }}</li>
-{%-   endfor %}
-          </ul>
+{%- for effect in it.effects %}
+        <section class="section_effects">
+{{- section_effects(effect, it.section.course_name) }}
         </section>
-{%- endif %}
-{%- if it.pages %}
-        <p>{{ _('These changes of the pages of %(name)s affect the answers that the students of the section gave to their questions:', name=it.section.course_name) }}</p>
-{{- macros.page_changes(it.pages) }}
-{%- endif %}
-{%- if not it.changes %}
-{%- elif it.changes.dates is none %}
-        <p>{{ _('The version of %(name)s of the section could not be read, so these settings may change the dates of its contents. Students of the section already have progress in it.', name=it.section.course_name) }}</p>
-{%- else %}
-{%-   if it.changes.reopened or it.changes.closed %}
-        <ul class="message_log">
-{%-     if it.changes.reopened %}
-{{- access_warning('reopened', _('These contents are already closed for the students of the section, and would open again:'), it.changes.reopened) }}
-{%-     endif %}
-{%-     if it.changes.closed %}
-{{- access_warning('closed', _('These contents would be closed for the students of the section:'), it.changes.closed) }}
-{%-     endif %}
-        </ul>
-{%-   endif %}
-        <p>{{ _('Students of the section already have progress in it, and these settings change these dates of the contents of %(name)s, also for the contents inside each one that do not set their own. The deadlines that you set by hand do not change.', name=it.section.course_name) }}</p>
-{{- macros.date_changes(it.changes.dates) }}
-{%- endif %}
+{%- endfor %}
         <form method="post" action="{{ url_for('get_section', section_id=it.section.id, _anchor='settings') }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="confirm" value="1">

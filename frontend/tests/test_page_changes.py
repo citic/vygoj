@@ -9,7 +9,7 @@ import support
 import vyg
 from test_page_questions import answer, commit_page, needs_asciidoctor
 from test_pages import PageChecker
-from courses import section_controller
+from courses import section_update
 from courses.course_section import CourseSection
 from db import db
 from pages.fields import NumberField, TextField
@@ -152,7 +152,7 @@ def test_confirmation_of_the_update_of_a_section(client, professor, student, cou
     assert not checker.check(), checker.check()
     with app.app_context():
         assert db.session.get(CourseSection, section_id).commit == old_commit
-    monkeypatch.setattr(section_controller, 'section_changes', lambda _section, _course: None)
+    monkeypatch.setattr(section_update, 'section_changes', lambda _section, _course: None)
     response = client.post(f'/section/{section_id}/update')
     assert response.status_code == 200 and 'could not be compared' in response.text
     response = client.post(f'/section/{section_id}/update', data={ 'return_to': 'section' })

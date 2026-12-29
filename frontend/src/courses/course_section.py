@@ -92,8 +92,9 @@ SECTION_CODE_FIELDS = ('year', 'term', 'campus_code', 'number')
 NO_SECTION_CODE = '0000x00000'
 # Largest cost (the column has 12 digits, 2 of them decimals)
 MAX_COST = 10 ** 10 - 1
-# Sections that a course may have, so a professor cannot fill the database nor the clone with refs
-# of commits (repos/professor_repo.py)
+# Sections that the professors may offer of a course of a repo, so they cannot fill the database nor
+# the clone with refs of commits (repos/professor_repo.py). The ones of the offers of the units,
+# which the coordinator of a course may give the same repo term after term, do not count
 MAX_SECTIONS_PER_COURSE = 100
 
 class CourseSection(SectionPeriod, OfferedByUnits, OfferedInTerm, db.Model):
@@ -268,9 +269,10 @@ class CourseSection(SectionPeriod, OfferedByUnits, OfferedInTerm, db.Model):
 
     @staticmethod
     def count(course_id: int) -> int:
-        """ Return the number of sections of the course """
+        """ Return the number of sections of the course that its professors offered, without the
+        ones of the units, which decide how many there are (MAX_SECTIONS_PER_COURSE) """
         return db.session.scalar(db.select(db.func.count()).select_from(CourseSection)
-            .where(CourseSection.course_id == course_id))
+            .where(CourseSection.course_id == course_id, CourseSection.offer_id.is_(None)))
 
     @staticmethod
     def shows_commit(repo_id: int, commit: str) -> bool:

@@ -28,6 +28,7 @@ from degrees.degree import Degree, StudyPlan
 from degrees.plan_course import InstitutionCourse, PlanCourse, is_slot
 from degrees.plan_emphasis import PlanEmphasis
 from offers.plan_offer import PlanOffer
+from offers.teaching_team import TeachingTeam
 from repos.git_repo import GitError, user_folder
 from repos.git_tree import GitTree
 from repos.professor_repo import ProfessorRepo
@@ -514,6 +515,30 @@ def add_offered_section(app: flask.Flask, offer_id: int, code: str, professors: 
         db.session.commit()
         return section.id
 
+def add_team(app: flask.Flask, code: str, coordinator: TestUser | None, year: int = NEXT_YEAR,
+        term: str = 'I'):
+    """ Make the user coordinate the course of the given code in the term, instead of who did, as
+    the form of the unit does, or nobody (None) """
+    with app.app_context():
+        course_id = db.session.scalar(db.select(InstitutionCourse.id).filter_by(code=code))
+        team = db.session.scalar(db.select(TeachingTeam).filter_by(course_id=course_id, year=year,
+            term=term)) or TeachingTeam(course_id=course_id, year=year, term=term)
+        team.coordinator_id = coordinator and coordinator.id
+        db.session.add(team)
+        db.session.commit()
+
+def add_team_sections(app: flask.Flask, coordinator: TestUser, ann: TestUser, bob: TestUser):
+    """ Add the school of add_school() with its published offer 1, in the term I of NEXT_YEAR, with
+    three sections of CI-0112, which the user coordinates: 1 of ann, and 2 and 3 of bob, whose
+    lessons start two weeks later in the last one """
+    start = datetime.date(NEXT_YEAR, 3, 8)
+    add_school(app)
+    add_offer(app, 1, year=NEXT_YEAR, start_date=start, weeks=16)
+    for number, professor, weeks in ((1, ann, 0), (2, bob, 0), (3, bob, 2)):
+        add_offered_section(app, 1, 'CI-0112', [professor], number=number,
+            start_date=start + datetime.timedelta(weeks=weeks))
+    add_team(app, 'CI-0112', coordinator)
+
 def add_plan_courses(app: flask.Flask, plan_id: int, courses: list):
     """ Add courses to the study plan of the given id, as tuples (code, name, credits, term) or
     (code, name, credits, term, unit id), taught by the unit of the plan without one, in the order
@@ -636,7 +661,8 @@ def cells(response, name: str, tag: str = 'td') -> list:
         for text in re.findall(pattern, response.text, re.DOTALL)]
 
 # Lists of courses of the home page, in the order of the page
-COURSE_LISTS = ('prepared_courses', 'taught_courses', 'enrolled_courses', 'available_courses')
+COURSE_LISTS = ('prepared_courses', 'taught_courses', 'coordinated_courses', 'enrolled_courses',
+    'available_courses')
 
 def course_lists(response) -> dict:
     """ Return the HTML of each list of courses of the home page (the panel of its tab), as

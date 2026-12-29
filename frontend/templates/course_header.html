@@ -117,14 +117,16 @@
 
 {#- The notice below the header of a section whose lessons ended: until when its students may solve
     what is still open, or that it is archived, so they only read the course (#96). Its professor
-    (professor_view) only gets the latter, with how to open it again. Nothing without section #}
-{%- macro archive_notice(section, professor_view=false) %}
+    (professor_view) only gets the latter, with how to open it again, if they may
+    (may_configure). Nothing without section #}
+{%- macro archive_notice(section, professor_view=false, may_configure=true) %}
 {%- set archived = section and section.is_archived() %}
 {%- if archived or section and section.archive_date and section.has_ended() and not professor_view %}
 {%- set date = section.archive_date.isoformat() %}
           <ul class="message_log archive_notice">
             <li data-category="{{ 'warning' if archived else 'info' }}"><span class="icon" aria-hidden="true">{{ 'lock' if archived else 'info' }}</span><p>
-{%-   if archived and professor_view %}{{ _('The section is archived since %(date)s: its students can read the course and their solutions, but not solve anything else. To open it again, change its archive date in Settings.', date=date) }}
+{%-   if archived and professor_view and not may_configure %}{{ _('The section is archived since %(date)s: its students can read the course and their solutions, but not solve anything else. Only who coordinates the course opens it again.', date=date) }}
+{%-   elif archived and professor_view %}{{ _('The section is archived since %(date)s: its students can read the course and their solutions, but not solve anything else. To open it again, change its archive date in Settings.', date=date) }}
 {%-   elif archived %}{{ _('The section is archived since %(date)s: you can read the course, your solutions, and your grades, but not solve anything else.', date=date) }}
 {%-   else %}{{ _('The lessons ended on %(end)s. You can solve what is still open until the section is archived on %(date)s.', end=section.end_date.isoformat(), date=date) }}
 {%-   endif %}</p></li>

@@ -6,9 +6,12 @@ from flask_babel import gettext
 from courses.class_list import MAX_STUDENTS, ClassListError, read_class_list
 from courses.course_controller import CourseController
 from courses.course_section import CourseSection, Enrollment, section_code
-from courses.section_controller import NO_STORE, SectionController
+from courses.section_controller import SectionController
+from courses.section_form import SectionForm
 from courses.section_invitation import SectionInvitation, log_student
 from courses.section_roster import RosterChange, SectionRoster
+from courses.section_settings import NO_STORE
+from courses.section_team import SectionTeam
 from courses.signature_sheet import SignatureForm, signature_header, signature_rows
 from db import db, is_id
 from table_file import ENCODINGS, read_table_file
@@ -60,7 +63,7 @@ class RosterController:
     def show(section: CourseSection, **shown):
         """ Show the Students tab of the page of the section, with a report or a text
         (SectionRoster) """
-        return SectionController.render(SectionController.section_form(section, sent=False),
+        return SectionController.render(SectionForm.of_team(SectionTeam(section), sent=False),
             section, tab='students', roster=SectionRoster(section, **shown))
 
     @staticmethod

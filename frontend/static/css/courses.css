@@ -492,8 +492,9 @@
     color: var(--muted-text);
   }
 
-  /* What the unit that offers the section decided */
-  & .offered_note {
+  /* What the unit that offers the section decided, and who changes its settings */
+  & .offered_note,
+  & .team_note {
     margin-block: 0.5rem 1rem;
     padding: 0.5rem 0.75rem;
     border: 1px solid var(--card-border);
@@ -517,7 +518,7 @@
     margin: 1rem 0 0;
   }
 
-  & .check:first-of-type {
+  & .check:first-of-type:not(.share_period) {
     margin-top: 0;
   }
 
@@ -2012,6 +2013,12 @@
     border-color: var(--label-color);
     background-color: color-mix(in srgb, var(--accent) 25%, Canvas);
   }
+}
+
+/* Out of the card of the course, which the page of a section does not have for who only coordinates
+   it, or when its version cannot be read */
+.section_page > h2 ~ .section_choice {
+  padding-inline: 0;
 }
 
 /* The controls above the contents of the course: the menu of the columns, and the search at the

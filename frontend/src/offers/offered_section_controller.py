@@ -9,8 +9,9 @@ from flask_babel import gettext, ngettext
 from activity_log import log_event
 from courses.course_section import CourseSection
 from courses.section_assistant import SectionAssistant
-from courses.section_controller import SectionController
+from courses.section_repository import join_team, release_version
 from courses.section_roster import is_used
+from courses.section_team import lock_teams
 from courses.section_work import delete_section
 from db import commit_unique, db
 from degrees.curriculum import chosen_emphasis
@@ -90,6 +91,10 @@ class OfferedSectionController:
         section.number, section.virtuality = form.number.data, form.virtuality.data
         section.room, section.lesson_times = form.room.data, form.lesson_times
         section.professor_ids = form.professor_ids.data
+        if is_new:
+            # The coordinator of the course may be configuring the others
+            lock_teams([section.offered_course_id], section.year, section.term)
+            join_team(section)
         db.session.add(section)
         if not is_new:
             SectionAssistant.refresh(section)
@@ -136,6 +141,6 @@ class OfferedSectionController:
         delete_section(section)
         delete_unused_courses(institution_id)
         db.session.commit()
-        SectionController.release(repo_course, commit)
+        release_version(repo_course, commit)
         log_event('offered_section', { 'action': 'delete', 'section_id': section_id, **values })
         return OfferedSectionController.answer(offer)

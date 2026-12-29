@@ -37,15 +37,17 @@
     the actions of the call block, such as Offer and Enter, and the banner of the course, if any,
     which fades into the card. entry has the course, the number of its students, and its sections, if
     any. statistics replaces the numbers of sections and students, e.g. with the section of a
-    student, whose next section, if they take the course again, follows it #}
+    student, whose next section, if they take the course again, follows it. A professor who does not
+    see the course (is_visible), but only coordinates it, does not get its images either #}
 {%- macro course_entry(entry, grade=none, statistics=none, sections=none) %}
 {%- set course = entry.course %}
                   <article class="course_item">
                     <header>
-{%- if course.banner %}
+{%- set has_images = entry.is_visible|default(true) %}
+{%- if course.banner and has_images %}
                       <img class="banner" src="{{ course.file_url(course.banner) }}" alt="">
 {%- endif %}
-                      <img class="picture" src="{{ course.file_url(course.image) }}" data-fallback="/img/logo2.svg" alt="" width="64" height="60">
+                      <img class="picture" src="{{ course.file_url(course.image) if has_images else '/img/logo2.svg' }}" data-fallback="/img/logo2.svg" alt="" width="64" height="60">
                       <h3><span class="code">{{ course.name }}</span> <span class="course_title"{{ content_lang(course) }}>{{ course.title }}</span></h3>
                       <p class="description"{{ content_lang(course) }}>{{ course.description }}</p>
                       <ul class="facts">
@@ -61,9 +63,8 @@
 {%- elif entry.version and not entry.repo_course %}
                         <li class="course_repo">{{ _('No repository') }}</li>
 {%- endif %}
-{%- set unconfigured = shown|rejectattr('configured')|list|length if entry.version else 0 %}
-{%- if unconfigured %}
-                        <li class="unconfigured">{{ ngettext('%(num)d section to configure', '%(num)d sections to configure', unconfigured) }}</li>
+{%- if entry.unconfigured %}
+                        <li class="unconfigured">{{ ngettext('%(num)d section to configure', '%(num)d sections to configure', entry.unconfigured) }}</li>
 {%- endif %}
 {%- if statistics is not none %}
                         <li class="statistics">{{ statistics }}</li>
@@ -99,8 +100,18 @@
                         <a class="offer button small quiet action material-symbols-outlined" href="{{ url_for('offer_course', name=entry.course.name, **version_args(entry.version)) }}" title="{{ _('Offer') }}" aria-label="{{ _('Offer %(name)s in new sections', name=entry.course.name) }}">add_circle</a>
 {%- endmacro %}
 
+{#- The question before the update of a section to the last pull of its repo, or of the given number
+    of sections of its course, which the coordinator updates at once #}
+{%- macro update_question(section, name, count=1) -%}
+{%- if count > 1 -%}
+{{ ngettext('Update the %(num)d section of %(name)s that you coordinate in %(period)s to the last version of the course? Its students will see the changes of the last pull of the repository.', 'Update the %(num)d sections of %(name)s that you coordinate in %(period)s to the last version of the course? Their students will see the changes of the last pull of the repository.', count, name=name, period=section.period()) }}
+{%- else -%}
+{{ _('Update section %(number)s of %(name)s to the last version of the course? Its students will see the changes of the last pull of the repository.', number=section.padded_number(), name=name) }}
+{%- endif -%}
+{%- endmacro %}
+
 {#- What changes in the pages that the students of a section answered, with another version of its
-    course or another repo ([(page, [text])], page_warnings() of section_controller.py) #}
+    course or another repo ([(page, [text])], page_warnings() of section_settings.py) #}
 {%- macro page_changes(changes) %}
 {%-   for page, texts in changes %}
         <section class="page_changes">
@@ -145,12 +156,13 @@
     the version of the course (the commit that the section shows), and makes its number a link to
     the page of the section, which covers the row, so any part of it but the actions opens it. The
     schedule has a column only if a unit told the one of a section.
+    coordinated adds the professors of each section, for who coordinates the course.
     enrolled has the grade of a student in each section instead of its cost. On
     narrow cards each row is a few lines of its data. Beyond page_size sections, a search above
     them keeps the ones that match it, page_size at a time, with the pages below them
     (courses.js). name tells the list of the card, so the ids of the search of each card are
     unique #}
-{%- macro section_table(entry, name, page_size, taught=false, enrolled=false) %}
+{%- macro section_table(entry, name, page_size, taught=false, enrolled=false, coordinated=false) %}
 {%- set paged = entry.sections|length > page_size %}
 {%- set scheduled = entry.sections|selectattr('section.has_schedule')|first is defined %}
                     <section class="sections" aria-label="{{ _('Sections of %(name)s', name=entry.course.name) }}">
@@ -164,6 +176,9 @@
                           <tr>
                             <th scope="col" class="number">{{ _('Section') }}</th>
                             <th scope="col" class="period">{{ _('Period') }}</th>
+{%- if coordinated %}
+                            <th scope="col" class="professors">{{ _('Professors') }}</th>
+{%- endif %}
                             <th scope="col" class="campus">{{ _('Institution and campus') }}</th>
 {%- if scheduled %}
                             <th scope="col" class="schedule">{{ _('Schedule') }}</th>
@@ -188,11 +203,14 @@
 {%- set section = row.section %}
                           <tr>
 {%- if taught %}
-                            <th scope="row" class="number"><a class="open" href="{{ url_for('get_section', section_id=section.id) }}" title="{{ _('Progress of the students of the section') }}">{{ section.padded_number() }}</a></th>
+                            <th scope="row" class="number"><a class="open" href="{{ url_for('get_section', section_id=section.id) }}" title="{{ _('Settings of the section') if coordinated else _('Progress of the students of the section') }}">{{ section.padded_number() }}</a></th>
 {%- else %}
                             <th scope="row" class="number">{{ section.padded_number() }}</th>
 {%- endif %}
                             <td class="period">{{ section.period() }}</td>
+{%- if coordinated %}
+                            <td class="professors">{{ section.professor_names() }}</td>
+{%- endif %}
                             <td class="campus">{{ section_place(section) }}</td>
 {%- if scheduled %}
                             <td class="schedule">{{ section_schedule(section) }}</td>

@@ -3,7 +3,8 @@
 // campus code (05) with zeros, estimates the end and archive dates, skipping the weeks without
 // lessons of the chosen institution, tells its other days without lessons, finds its academic
 // units (section-units.js), remembers its values for the next new section, and asks before Cancel
-// leaves it changed. The fields that a unit decides in a section of its offers are read only. The
+// leaves it changed. The fields that a unit decides in a section of its offers are read only, and
+// so are all but the password for its professors when somebody else coordinates the course. The
 // server checks every field again
 import copyField from '../copy-field.js';
 import { LessonCalendar, addDays } from './lesson-calendar.js';
@@ -85,8 +86,8 @@ class SectionFormManager {
   // Values of the form when the page was ready, to know if Cancel loses changes, string
   initialValues = '';
 
-  // Field of the password, and its icon buttons that show it and copy it, HTMLInputElement and
-  // HTMLButtonElement
+  // Field of the password, if the form has it, and its icon buttons that show it and copy it,
+  // HTMLInputElement and HTMLButtonElement
   password;
 
   showButton;
@@ -133,9 +134,13 @@ class SectionFormManager {
   }
 
   // The buttons of the password work only with scripts, so they are shown here. Copy is enabled
-  // while the field has a password
+  // while the field has a password. Who coordinates the course of a section that they do not teach
+  // does not get its password
   setupPassword() {
     this.password = this.form.elements.password;
+    if (!this.password) {
+      return;
+    }
     this.showButton = this.form.querySelector('.show_password');
     this.copyButton = this.form.querySelector('.copy_password');
     this.showButton.hidden = false;
@@ -202,14 +207,14 @@ class SectionFormManager {
   // is compared with the one of the page
   hasChanges() {
     return this.currentValues() !== this.initialValues
-      || this.password.value !== this.password.defaultValue;
+      || (this.password && this.password.value !== this.password.defaultValue);
   }
 
   // The button is enabled when the required fields are valid and a method of enrollment is chosen.
   // checkValidity() would expand the collapsed fieldsets with fields that are not valid
-  // (fieldset-toggles.js)
+  // (fieldset-toggles.js). Who only changes the password does not choose the methods
   updateSaveButton() {
-    const method = this.methods.some((checkbox) => checkbox.checked);
+    const method = this.methods.some((checkbox) => checkbox.checked || checkbox.disabled);
     this.saveButton.disabled = !method || this.form.matches(':invalid');
   }
 

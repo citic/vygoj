@@ -1,28 +1,34 @@
-""" The repo whose course a section shows (#176), which its professors choose in the Settings tab of
-its page (courses/section_controller.py) among their own ones that have the course, by its code. A
-section of an offer may have none: its students have no contents nor concepts, but its professors
-grade the tasks that they add to its assessment scheme. The grades of the students are kept by the
-name of the course and the code of the section, so the ones of what another repo does not have stay
-stored, and count again if the previous repo comes back. See "Repository of a section" in
-design/readme.adoc """
+""" The repo whose course a section shows (#176), which its professors, or who coordinates its
+course, choose in its settings (courses/section_form.py) among their own ones that have the course,
+by its code. A section of an offer may have none: its students have no contents nor concepts, but
+its professors grade the tasks that they add to its assessment scheme. The grades of the students
+are kept by the name of the course and the code of the section, so the ones of what another repo
+does not have stay stored, and count again if the previous repo comes back. See "Repository of a
+section" in design/readme.adoc """
 import typing
 
-from flask_babel import get_locale, gettext
+import flask
+from flask import current_app as app
+from flask_babel import get_locale, gettext, ngettext
 
 import vyg
 from courses.assessment_form import course_counts
 from courses.concept_assessment import ConceptAssessment
 from courses.course_contents import list_materials
-from courses.course_controller import CourseController, empty_course
-from courses.course_section import MAX_SECTIONS_PER_COURSE, CourseSection, section_code
+from courses.course_controller import CourseController
+from courses.course_section import (MAX_SECTIONS_PER_COURSE, CourseSection, section_code,
+    section_labels)
 from courses.material_dates import material_label
-from courses.repo_course import RepoCourse
+from courses.material_points import drafts_of, language_conflicts_of, problem_values
+from courses.repo_course import RepoCourse, reported_names
 from courses.section_grade import default_weights
 from courses.section_roster import has_student_work
+from courses.section_team import SHARED_FIELDS, SectionTeam
 from db import db
 from degrees.plan_course import bare_code
 from pages.page_changes import section_changes
-from users import Progress
+from repos.git_repo import GitError
+from users import Progress, User
 
 def available_courses(section: CourseSection, user_id: int) -> list:
     """ Return the courses of the repos that the professor of the given id may choose for the
@@ -44,26 +50,32 @@ def repo_label(section: CourseSection, course: RepoCourse) -> str:
     return course.repo_path() if course.name == section.course_name \
         else f'{course.repo_path()} ({course.name})'
 
-def repo_error(section: CourseSection, course: RepoCourse | None) -> str | None:
-    """ Return why the section cannot show the course of another repo, or None if it can, and then a
-    pull does not delete the course until the request ends (sync_courses()) """
-    if course is None or course == section.course:
+def section_numbers(sections: list) -> str:
+    """ Return the numbers of the sections for a message, e.g. 001, 003, or their codes if two of
+    them have the same number, in different campuses """
+    return ', '.join(section_labels(sections).values())
+
+def repo_error(sections: list, course: RepoCourse | None) -> str | None:
+    """ Return why the given sections, which show another repo, cannot show the course, or None if
+    they can, and then a pull does not delete the course until the request ends (sync_courses()) """
+    if course is None or not sections:
         return None
     if db.session.scalar(db.select(RepoCourse.id).filter_by(id=course.id, hidden=False)
             .with_for_update(read=True)) is None:
         return gettext('The repository does not have this course anymore. Choose another one.')
-    if CourseSection.count(course.id) >= MAX_SECTIONS_PER_COURSE:
+    own_count = sum(section.offer_id is None for section in sections)
+    if own_count and CourseSection.count(course.id) + own_count > MAX_SECTIONS_PER_COURSE:
         return gettext('The course %(name)s has too many sections.', name=course.name)
-    if course.name != section.course_name and has_student_work(section):
-        return gettext('This repository names the course %(name)s, and the section has or had'
-            ' students, whose work is stored with the name %(old)s. Choose a repository that uses'
-            ' that name.', name=course.name, old=section.course_name)
+    renamed = [section for section in sections if section.course_name != course.name
+        and has_student_work(section)]
+    if renamed:
+        return ngettext('This repository names the course %(name)s, and section %(numbers)s has or'
+            ' had students, whose work is stored with the name %(old)s. Choose a repository that'
+            ' uses that name.', 'This repository names the course %(name)s, and sections'
+            ' %(numbers)s have or had students, whose work is stored with the name %(old)s. Choose'
+            ' a repository that uses that name.', len(renamed), name=course.name,
+            numbers=section_numbers(renamed), old=renamed[0].course_name)
     return None
-
-def last_version(section: CourseSection, course: RepoCourse | None) -> vyg.Course | None:
-    """ Return the course that the section would show with the last pull of another repo, None if it
-    cannot be loaded, or the one that it would show without a repo """
-    return empty_course(section) if course is None else CourseController.load_course(course)
 
 def first_weights(course: RepoCourse) -> tuple:
     """ Return the weights that the assessment scheme of a section starts with when it shows the
@@ -71,11 +83,10 @@ def first_weights(course: RepoCourse) -> tuple:
     version = CourseController.load_course(course)
     return default_weights(bool(version and course_counts(version)['concepts']))
 
-def show_repo(section: CourseSection, course: RepoCourse | None):
-    """ Make the section show the course of a repo, in its last pull, or no repo. If its own
+def show_repo(section: CourseSection, course: RepoCourse | None, commit: str | None):
+    """ Make the section show the course of a repo in the given commit, or no repo. If its own
     assessment scheme weighs nothing yet, it takes the default weights of the course """
-    section.course = course
-    section.commit = course and course.commit
+    section.course, section.commit = course, commit
     if course is not None and section.assessment_scheme.owner_section_id == section.id:
         section.assessment_scheme.weigh_catalog(first_weights(course))
 
@@ -87,13 +98,11 @@ class RepoChanges(typing.NamedTuple):
     # The labels of the problems, pages, and concepts with grades that the new repo does not have
     lost: list
 
-def repo_changes(section: CourseSection, course: RepoCourse | None) -> RepoChanges | None:
-    """ Return what the course of another repo, or none, would change for the students of the
-    section, which is not changed, or None if its professor has nothing to confirm """
-    if course == section.course:
-        return None
+def repo_changes(section: CourseSection, new: vyg.Course | None) -> RepoChanges | None:
+    """ Return what the course of another repo, or the one without a repo, would change for the
+    students of the section, which is not changed, or None if there is nothing to confirm """
     graded, assessed = graded_names(section)
-    old, new = CourseController.section_course(section), last_version(section, course)
+    old = CourseController.section_course(section)
     if old is None or new is None:
         return RepoChanges(None, []) if graded or assessed else None
     lost = [material_label(number, material) for number, material in list_materials(old.contents)
@@ -111,3 +120,70 @@ def graded_names(section: CourseSection) -> tuple:
     key = { 'course': section.course_name, 'section_code': section_code(section) }
     return tuple(set(db.session.scalars(db.select(column).filter_by(**key).distinct()))
         for column in (Progress.evaluation, ConceptAssessment.concept_code))
+
+def join_team(section: CourseSection):
+    """ Give a new section of an offer, not stored yet, the settings that the sections of its course
+    share in the term, if somebody coordinates it and configured another one, and their repo, if
+    its owner shares it. The coordinator only confirms the period of the new one, which may start
+    later than the others """
+    team = SectionTeam(section)
+    model = next((other for other in team.sections if other != section and other.configured), None)
+    if model is None:
+        return
+    for name in SHARED_FIELDS:
+        setattr(section, name, getattr(model, name))
+    if model.course is not None and team.shares(model.course):
+        show_repo(section, model.course, model.commit)
+
+# Versions of the repo -----------------------------------------------------------------------------
+
+def prepare_version(repo_course: RepoCourse, commit: str) -> bool:
+    """ Keep the commit in the clone of the repo of the course (CourseRepo.keep_commit()), so the
+    students of the sections that will show it see it even after a pull that drops it. Return
+    False, with a message, if it could not be done """
+    try:
+        repo_course.repo.clone().keep_commit(commit)
+        return True
+    except (GitError, ValueError):
+        app.logger.exception('could not keep the commit %s of %s', commit, repo_course.name)
+        flask.flash(gettext('The version of the course could not be prepared. Pull the'
+            ' repository and try again.'), 'error')
+        return False
+
+def release_version(repo_course: RepoCourse | None, commit: str | None):
+    """ Release the commit that a section showed, if it had a repo, and no other section of the
+    repo shows it anymore, so a pull may drop it (CourseRepo.release_commit()). A failure is
+    logged, and the clone keeps the commit """
+    if repo_course is None or CourseSection.shows_commit(repo_course.repo_id, commit):
+        return
+    try:
+        repo_course.repo.clone().release_commit(commit)
+    except (GitError, ValueError):
+        app.logger.exception('could not release the commit %s of %s', commit, repo_course.name)
+
+def tell_drafts(repo_course: RepoCourse):
+    """ Tell the professor the problems of the last version of the course that are drafts, and
+    the ones whose languages are not the ones of the course, up to MAX_REPORTED_NAMES of each,
+    after a section takes that version: its students do not see them. The other professors, who
+    do not own the repo, do not see them either """
+    course = (CourseController.load_course(repo_course)
+        if repo_course.owned_by(User.logged_id()) else None)
+    if course is None:
+        return
+    values = problem_values(course)
+    conflicts = language_conflicts_of(values)
+    drafts = drafts_of(values) - conflicts
+    # In the order of the course page
+    names = [name for name in values if name in drafts]
+    if names:
+        flask.flash(ngettext('This version of %(name)s has a problem that is a draft, which the'
+            ' students do not see: %(problems)s.', 'This version of %(name)s has %(num)s'
+            ' problems that are drafts, which the students do not see: %(problems)s.',
+            len(names), name=repo_course.name, problems=reported_names(names)), 'warning')
+    names = [name for name in values if name in conflicts]
+    if names:
+        flask.flash(ngettext('This version of %(name)s has a problem without languages in'
+            ' common with the course, which the students do not see: %(problems)s.', 'This'
+            ' version of %(name)s has %(num)s problems without languages in common with the'
+            ' course, which the students do not see: %(problems)s.',
+            len(names), name=repo_course.name, problems=reported_names(names)), 'warning')

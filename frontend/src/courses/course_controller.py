@@ -15,6 +15,7 @@ from courses.material_dates import CourseDates
 from courses.material_points import course_drafts, course_values, weights_of
 from courses.repo_course import RepoCourse, is_course_name, parse_courses
 from courses.rubric import concepts_rubric
+from courses.section_team import add_teams, coordinated_sections
 from courses.student_concepts import StudentConcepts
 from courses.student_dates import dates_for
 from courses.student_sections import StudentSections
@@ -198,11 +199,12 @@ class CourseController:
         """ Return the cards of the courses of the sections that can be loaded, in the order of
         the sections, as dictionaries with the course, its row, None without a repo, the number of
         its students in these sections, its sections, as dictionaries with the section and its
-        number of students, and whether its repo is of the professor of the given id, who teaches
-        them (is_owned). The card shows the main branch of the repo to its owner if the course is
-        not hidden, or else the commit of its last section. The professor gets a card for each repo
-        of a course that several ones have, and another one for its sections without a repo, with
-        the version that its links open (version) """
+        number of students, and whether its repo is of the professor of the given id (is_owned), and
+        whether they see its contents (is_visible): who teaches one of them, or owns the repo, but
+        not who only coordinates the course. The card shows the main branch of the repo to its
+        owner if the course is not hidden, or else the commit of its last section. The professor
+        gets a card for each repo of a course that several ones have, and another one for its
+        sections without a repo, with the version that its links open (version) """
         counts = CourseSection.student_counts(sections)
         course_counts = Enrollment.course_counts(
             CourseSection.id.in_([section.id for section in sections]))
@@ -220,6 +222,8 @@ class CourseController:
             sections = [row['section'] for row in entry['sections']]
             repo_course = entry['repo_course']
             course, whole = None, entry['is_owned'] and not repo_course.hidden
+            entry['is_visible'] = entry['is_owned'] or any(section.is_taught_by(professor_id)
+                for section in sections) if professor_id else True
             if professor_id and (course_id is None or name in repeated or names.count(name) > 1):
                 entry['version'] = repo_course if whole else current_section(sections)
             if whole:
@@ -236,18 +240,22 @@ class CourseController:
         user = flask.session.get('user')
         user_id = User.logged_id()
         professor = bool(user_id) and has_role('professor')
-        prepared = taught = enrolled = available = []
+        prepared = taught = coordinated = enrolled = available = []
         if user_id:
             if professor:
                 prepared = CourseController.prepared_entries(RepoCourse.prepared_by(user_id))
                 taught = CourseController.section_entries(CourseSection.taught_by(user_id),
                     user_id)
+                coordinated = CourseController.section_entries(coordinated_sections(user_id),
+                    user_id)
+                add_teams(taught + coordinated, user_id)
             enrolled = enrolled_entries(user_id)
             available = CourseController.section_entries(CourseSection.available_to(user_id))
         disk_report = DiskReport() if user_id and has_role('admin') else None
         report_severity, report_count = Reports.summary(disk_report) if disk_report else (None, 0)
         lists = { 'prepared_courses': prepared, 'taught_courses': taught,
-            'enrolled_courses': enrolled, 'available_courses': available }
+            'coordinated_courses': coordinated, 'enrolled_courses': enrolled,
+            'available_courses': available }
         load_instructors([entry['course'] for entries in lists.values() for entry in entries])
         it = {
             'user': user if user_id else None,
@@ -257,6 +265,9 @@ class CourseController:
             'prepared_courses': prepared if professor else None,
             # Cards of the courses with the sections that the professor teaches, None for others
             'taught_courses': taught if professor else None,
+            # Cards of the courses that the professor coordinates or coordinated, with all the
+            # sections of their terms
+            'coordinated_courses': coordinated,
             # Cards of the courses where the user is enrolled, each one with the section that they
             # see, the two that they take at once, and the next one, if any
             'enrolled_courses': enrolled,

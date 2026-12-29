@@ -32,6 +32,7 @@ from courses.section_controller import SectionController
 from courses.section_removal import SectionRemovalController
 from courses.section_invitation import accept_invitations
 from courses.section_student import SectionStudentController
+from courses.section_update import SectionUpdateController
 from courses.student_review import ReviewController
 from courses.student_sections import SectionChoiceController
 from limits import Limits
@@ -370,7 +371,7 @@ def check_scheme_name(section_id):
 @app.route('/section/<int:section_id>/update', methods=['POST'])
 def update_section(section_id):
     """ The professor of a section makes it show the last version of its course """
-    return SectionController.update(section_id)
+    return SectionUpdateController.update(section_id)
 
 @app.route('/section/<int:section_id>/delete')
 def get_section_removal(section_id):

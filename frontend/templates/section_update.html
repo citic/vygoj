@@ -3,27 +3,40 @@
 {%- block styles %}
     <link rel="stylesheet" href="/css/courses.css">
 {%- endblock %}
+{#- What the update changes for the students of some sections, with their numbers if it updates
+    several ones #}
+{%- macro update_effects(effect, name) %}
+{%- if effect.numbers %}
+          <h3 class="section_numbers">{{ ngettext('Section %(numbers)s', 'Sections %(numbers)s', effect.count, numbers=effect.numbers) }}</h3>
+{%- endif %}
+{%- if effect.changes is none %}
+          <p>{{ _('The versions of the pages of %(name)s could not be compared, so the update may change the answers that the students of the section gave to their questions.', name=name) }}</p>
+{%- elif effect.changes %}
+          <p>{{ _('These changes of the pages of %(name)s affect the answers that the students of the section gave to their questions:', name=name) }}</p>
+{{- macros.page_changes(effect.changes) }}
+{%- endif %}
+{%- if effect.dates is none %}
+          <p>{{ _('The versions of %(name)s could not be compared, so the update may change the dates of its contents.', name=name) }}</p>
+{%- elif effect.dates %}
+          <p>{{ _('These dates of the contents of %(name)s change for the students of the section, also for the contents inside each one that do not set their own:', name=name) }}</p>
+{{- macros.date_changes(effect.dates) }}
+{%- endif %}
+{%- endmacro %}
+
 {%- block main %}
-      {#- Asks the professor to confirm the update of a section to the last version of its course
-          when the changes of its pages would affect the answers that its students gave to their
-          questions, when the dates of its contents change (SectionController.confirm_update()), or
-          when they could not be compared. Its
-          form and its Cancel go back where the update came from: the home page, or the page of
-          the section (return_to) #}
+      {#- Asks the professor to confirm the update of a section, and of the ones that share its
+          settings, to the last version of its course when the changes of its pages would affect the
+          answers that its students gave to their questions, when the dates of its contents change,
+          or when they could not be compared (confirm_update() of section_update.py). Its form and
+          its Cancel go back where the update came from: the home page, or the page of the section
+          (return_to) #}
       <main class="section_update">
         <h2>{{ it.title }}</h2>
-{%- if it.changes is none %}
-        <p>{{ _('The versions of the pages of %(name)s could not be compared, so the update may change the answers that the students of the section gave to their questions.', name=it.section.course_name) }}</p>
-{%- elif it.changes %}
-        <p>{{ _('These changes of the pages of %(name)s affect the answers that the students of the section gave to their questions:', name=it.section.course_name) }}</p>
-{{- macros.page_changes(it.changes) }}
-{%- endif %}
-{%- if it.dates is none %}
-        <p>{{ _('The versions of %(name)s could not be compared, so the update may change the dates of its contents.', name=it.section.course_name) }}</p>
-{%- elif it.dates %}
-        <p>{{ _('These dates of the contents of %(name)s change for the students of the section, also for the contents inside each one that do not set their own:', name=it.section.course_name) }}</p>
-{{- macros.date_changes(it.dates) }}
-{%- endif %}
+{%- for effect in it.effects %}
+        <section class="section_effects">
+{{- update_effects(effect, it.section.course_name) }}
+        </section>
+{%- endfor %}
         <form method="post" action="{{ url_for('update_section', section_id=it.section.id) }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="confirm" value="1">

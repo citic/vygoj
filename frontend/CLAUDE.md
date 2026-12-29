@@ -207,7 +207,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     take the name of the course from `section.course_name`, and its contents from
     `CourseController.section_course()`, which gives an empty course. `repo_changes()` tells what
     the students would lose with another repo, and `show_repo()` changes it (see "Repository of a
-    section" in `design/readme.adoc`).
+    section" in `design/readme.adoc`). A new section of an offer takes the settings and repo of its
+    team with `join_team()`.
     `section_schedule.py`: the lessons (`section_lessons` table), `parse_schedule()`, which reads
     the text that people write (`K-V 17-18:50` is Tuesday and Friday), and `write_schedule()`.
   - `section_unit.py`: `OfferedByUnits`, the part of `CourseSection` about who offers it: its
@@ -302,9 +303,30 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `choosable_roots()` and `choose_scheme()`, the schemes with a name that a section may use
     instead of its own; and the number of tasks of the components of the catalog in the course
     (`course_counts()`, `catalog_counts()`).
-  - `section_controller.py`: `SectionForm` and `SectionController`, the form where professors offer
-    a course in new sections (several numbers at once), each with an assessment scheme with the
-    defaults (`default_weights()`), the page of a section for its professor
+  - `section_team.py`: `SectionTeam`, a section with the ones that share its settings, all the ones
+    of its course in the term if somebody coordinates it (#176), or only itself, and what the
+    logged user may do with it: `teaches` (its professors, who see its students), `coordinates`,
+    and `may_configure` (the coordinator, or its professors without one), which the settings, the
+    update, and the archive ask. `find()` stops the others, and locks the team before a change
+    (`lock_teams()`, after the units, if both). A new setting goes to `SHARED_FIELDS`, the same in
+    all the sections, or to `OWN_PERIOD_FIELDS`, or is of each section, as the password, which who
+    coordinates never sees (see "Settings of a team" in `design/readme.adoc`).
+  - `section_form.py`: `SectionForm`, the form of new sections (several numbers at once) and of the
+    settings of a section (`of_team()`), with the fields that the logged user cannot change read
+    only, whatever a request sends (`fix()`).
+  - `section_settings.py`: `save_settings()`, which stores that form in every section of the team or
+    in none (`SettingsChange`), after a confirmation of what it changes for the students of each
+    group of sections (`confirm_settings()`, `period_changes.py`, `section_repository.py`,
+    `templates/section_dates.html`), and logs each one.
+  - `section_update.py`: `SectionUpdateController`, the update of a section, with the ones of its
+    team that show the same repo, to the last pull, confirmed first when the changes of its pages
+    affect answers of its students or when its dates change (`update_changes()`,
+    `templates/section_update.html`, `pages/page_changes.py`, `date_changes()` of
+    `material_dates.py`), which goes back to the home page or to the page of the section
+    (`return_to=section`).
+  - `section_controller.py`: `SectionController`, which offers a course in new sections, each with
+    an assessment scheme with the defaults (`default_weights()`), the page of a section for its
+    professor
     (`templates/section.html`), with the progress of its students in the exercises, in the
     concepts, and in the tasks of the other components of its scheme, in tabs, with three more
     tabs: Students (`section_roster.py`), Settings, the form of the section, and Assessment, the
@@ -316,15 +338,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     check of the names of the schemes, rubrics, and scales while the professor types them
     (`GET /section/<id>/assessment/name`, by the kind of their ref)
     (`static/js/section/section-page.js`, `section.js`, and `assessment.js`; the fields of the
-    code of a section with students are read only), the update
-    of a section to the last pull, confirmed first when the changes of its pages affect answers of
-    its students or when its dates change (`update_changes()`, `templates/section_update.html`,
-    `pages/page_changes.py`, `date_changes()` of `material_dates.py`), which goes back to the
-    home page or to the page of the section (`return_to=section`), the confirmation of the form of
-    a section that changes the dates of students with progress, or takes graded contents from them
-    with another repo (`confirm_settings()`, `period_changes.py`, `section_repository.py`,
-    `templates/section_dates.html`), and the enrollment in open sections
-    (from their start date, password limited as logins).
+    code of a section with students are read only), only its settings for who coordinates its course
+    without teaching it (`coordinator_page()`), and the enrollment in open sections (from their
+    start date, password limited as logins).
   - `section_assistant.py`: `SectionAssistant` (`section_assistants` table), the users whom the
     professors of a section name as its assistants (#243), with a copy of the section for their
     résumés (`section_copy()`, made again by `refresh()` after a change of the section), which
@@ -927,7 +943,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     (`professor_search.py`). See "Sections of an offer" in `design/readme.adoc`.
   - `teaching_team.py`: `TeachingTeam` (`teaching_teams` table), who coordinates a course of an
     institution in a term (#176), whatever unit or campus offers its sections, and `find_teams()`.
-    It gives no permissions yet. `coordinator_controller.py`: `CoordinatorController`, which names
+    They change the settings of all those sections (`courses/section_team.py`), and see no students
+    of the ones that they do not teach: keep it so. `coordinator_controller.py`: `CoordinatorController`, which names
     the coordinator (`CoordinatorForm`, `coordinator_form.py`), logged as `teaching_team`. The teams
     are of no offer: `own_teams()` and `move_teams()` (`offered_course.py`) find the ones to delete
     with an offer, or to take with it to another term. See "Teaching teams" in

@@ -7,11 +7,14 @@
 
 {#- The button that updates the section to the last pull of its course, when the repo has a newer
     one than the version that its students see: the commit of the last pull when the section was
-    offered or updated. It asks first (confirm.js), and comes back to the page (return_to) #}
+    offered or updated. It asks first (confirm.js), and comes back to the page (return_to). Who
+    coordinates the course updates all the sections of the term that show the repo, and their
+    professors do not #}
 {%- macro section_update() %}
 {%- set repo_course = it.section.course %}
-{%- if repo_course and it.section.commit != repo_course.commit and not repo_course.hidden %}
-                  <form class="update" method="post" action="{{ url_for('update_section', section_id=it.section.id) }}" data-confirm="{{ _('Update section %(number)s of %(name)s to the last version of the course? Its students will see the changes of the last pull of the repository.', number=it.section.padded_number(), name=it.course_name) }}">
+{%- if repo_course and it.team.may_configure and it.section.commit != repo_course.commit and not repo_course.hidden %}
+{%- set updated = it.team.shown_sections|selectattr('course', 'eq', repo_course)|list|length %}
+                  <form class="update" method="post" action="{{ url_for('update_section', section_id=it.section.id) }}" data-confirm="{{ macros.update_question(it.section, it.course_name, updated) }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <input type="hidden" name="return_to" value="section">
                     <button type="submit" class="button small outline action" title="{{ _('Show the last version of the course') }}"><span class="symbol material-symbols-outlined" aria-hidden="true">sync</span> {{ _('Update') }}</button>
@@ -56,10 +59,32 @@
         </div>
 {%- endmacro %}
 
+{#- What the settings of a section of a team tell: to who coordinates the course, which sections
+    share them, and to the other professors, who changes them #}
+{%- macro team_note(team) %}
+{%- if team.coordinates %}
+        <div class="team_note">
+{%-   if team.shown_sections|length > 1 %}
+          <p>{{ _('You coordinate %(name)s in %(period)s: these settings are the ones of all its sections, %(numbers)s. Only their periods may differ, and each one has its own password, which its professors choose.', name=it.course_name, period=it.section.period(), numbers=it.team_numbers) }}</p>
+{%-   else %}
+          <p>{{ _('You coordinate %(name)s in %(period)s, so only you change these settings. The other sections that the course gets in the term will share them, but their periods and passwords.', name=it.course_name, period=it.section.period()) }}</p>
+{%-   endif %}
+        </div>
+{%- elif team.coordinator %}
+        <div class="team_note">
+          <p>{{ _('%(coordinator)s coordinates %(name)s in %(period)s, and changes these settings, which all its sections share. You only change the enrollment password of yours: ask them for any other change.', coordinator=team.coordinator.fullname or team.coordinator.username, name=it.course_name, period=it.section.period()) }}</p>
+        </div>
+{%- endif %}
+{%- endmacro %}
+
 {#- The form of a new section, or of the one of the page, in its Settings tab #}
 {%- macro section_form() %}
 {%- set offered = it.section and it.section.offer_id %}
-{%- if it.section and not it.section.configured %}
+{%- if it.form.read_only and not it.section.configured %}
+        <ul class="message_log unconfigured_note">
+          <li data-category="info"><span class="icon" aria-hidden="true">info</span><p>{{ _('The coordinator has not saved these settings yet. Until then, your students cannot enroll by themselves.') }}</p></li>
+        </ul>
+{%- elif it.section and not it.section.configured %}
         <ul class="message_log unconfigured_note">
           <li data-category="info"><span class="icon" aria-hidden="true">info</span><p>{{ _('Check these settings and save them. Until then, your students cannot enroll by themselves.') }}</p></li>
         </ul>
@@ -69,7 +94,10 @@
 {%- elif it.form.locked %}
         <p class="locked_note">{{ _('The section has or had students, so its year, term, campus code, and number cannot change: they make its code, which names the folders of their solutions.') }}</p>
 {%- endif %}
-{%- if it.section and it.section.professors|length > 1 %}
+{%- if it.team %}
+{{- team_note(it.team) }}
+{%- endif %}
+{%- if it.section and it.section.professors|length > 1 and it.team.teaches %}
         <p class="professors_note">{{ _('Professors of the section, all of them with the same permissions: %(names)s.', names=it.section.professor_names()) }}</p>
 {%- endif %}
         {#- section.js enables the button of the form when its required fields are filled, writes
@@ -81,7 +109,7 @@
             Cancel leaves a changed form.
             The form of a section posts to its page with #settings, so the browser shows that tab
             again #}
-        <form method="post" id="section_form" class="fieldset_columns"{% if it.section %} action="{{ url_for('get_section', section_id=it.section.id, _anchor='settings') }}"{% endif %} data-weeks='{{ it.weeks|tojson }}' data-calendar='{{ it.calendar|tojson }}'{% if not it.form.is_submitted() and not (it.section and it.section.configured) %} data-{{ 'unconfigured' if it.section else 'new' }}{% endif %}>
+        <form method="post" id="section_form" class="fieldset_columns"{% if it.section %} action="{{ url_for('get_section', section_id=it.section.id, _anchor='settings') }}"{% endif %} data-weeks='{{ it.weeks|tojson }}' data-calendar='{{ it.calendar|tojson }}'{% if not it.form.is_submitted() and not it.form.read_only and not (it.section and it.section.configured) %} data-{{ 'unconfigured' if it.section else 'new' }}{% endif %}>
           {{ it.form.hidden_tag() }}
           <p class="required_note">{{ _('Fields marked with * are required.') }}</p>
           <fieldset class="period">
@@ -101,6 +129,10 @@
             <small class="hint skipped_weeks" hidden>{{ _('The estimate skips the weeks without lessons of the institution:') }} <span class="dates"></span></small>
             <small class="hint holidays" hidden>{{ _('Other days without lessons, which do not move the dates of the contents:') }} <span class="dates"></span></small>
             {{ macros.form_field(it.form.archive_date, _('Optional. From this date, the course becomes read-only: students cannot do activities or assignments anymore.')) }}
+{%- if it.form.share_period %}
+            <p class="check share_period">{{ it.form.share_period() }} {{ it.form.share_period.label }}</p>
+            <small class="hint">{{ _('Uncheck it if this section has other dates, e.g. because it starts later.') }}</small>
+{%- endif %}
           </fieldset>
           <fieldset class="group">
             {{ macros.fieldset_legend(_('Section')) }}
@@ -112,12 +144,18 @@
             {{ macros.form_field(it.form.modality) }}
 {%- if it.form.course_id %}
             {{ macros.form_field(it.form.course_id, _('The one with the contents and exercises that the students see, of your professor repositories with this course. Without one, the section only has the assessments that you grade by other means.') if offered else _('The one with the contents and exercises that the students see, of your professor repositories with this course.')) }}
+{%-   if it.other_repos and it.other_repos.is_shared %}
+            <small class="hint other_repos">{{ _('Sections that show another repository, and will show this one when you save: %(numbers)s.', numbers=it.other_repos.numbers) }}</small>
+{%-   elif it.other_repos %}
+            <small class="hint other_repos">{{ _('Sections that show another repository, and keep it until you choose one of yours here: %(numbers)s.', numbers=it.other_repos.numbers) }}</small>
+{%-   endif %}
 {%- endif %}
           </fieldset>
           {#- At least one method of enrollment is required (data-required) #}
           <fieldset class="enrollment" data-required>
             {{ macros.fieldset_legend(_('Enrollment')) }}
             <p class="check">{{ it.form.self_enroll() }} {{ it.form.self_enroll.label }}</p>
+{%- if it.form.password %}
             {#- The password with two icon buttons of section.js: show or hide it, and copy it. The
                 field has the stored password, which the professor changes, or removes by emptying it #}
             {{ it.form.password.label }}
@@ -127,11 +165,17 @@
               <button type="button" class="copy_password button neutral small symbol material-symbols-outlined" title="{{ _('Copy the password') }}" aria-label="{{ _('Copy the password') }}" data-done="{{ _('Copied') }}" hidden>content_copy</button>
             </p>
             <small class="hint" id="password_hint">{{ _('Optional. Students type it to enroll; without it, any user may enroll. The server stores it as you write it, so do not use a personal password.') }}</small>
-{%- for error in it.form.password.errors %}
+{%-   for error in it.form.password.errors %}
             <small class="field_error">{{ error }}</small>
-{%- endfor %}
+{%-   endfor %}
+{%- else %}
+            {#- Who coordinates the course without teaching the section #}
+            <small class="hint">{{ _('The professors of each section choose its enrollment password. Without it, any user may enroll.') }}</small>
+{%- endif %}
             <p class="check">{{ it.form.manual_enroll() }} {{ it.form.manual_enroll.label }}</p>
+{%- if not it.team or it.team.teaches %}
             <small class="hint">{{ _('You add the students in the Students tab of the section, with their emails or with a CSV or TSV file.') }}</small>
+{%- endif %}
 {%- for error in it.form.manual_enroll.errors %}
             <small class="field_error">{{ error }}</small>
 {%- endfor %}
@@ -230,7 +274,8 @@
           section_assessment.html), each one in a tab. The server selects the first tab, or the
           settings that the professor has not saved yet, or the tab of a form after it was sent, and section-page.js the one of the URL, e.g.
           /section/5#settings from the Edit icon of the home page, #assessment, or #concepts and
-          #others from the page of a student #}
+          #others from the page of a student. Who coordinates the course of the section without
+          teaching it only gets its settings (coordinator_page() of section_controller.py) #}
       <main class="section_page">
         {#- The header of the course page, with the average of the students of the section instead of
             the grade of the user, and the number of its students in the title of the average. Its
@@ -247,12 +292,19 @@
 {%- endcall %}
 {%- else %}
         <h2>{{ it.title }}</h2>
+{%-   if not it.team.teaches %}
+        <p class="section_professors">{{ _('Professors: %(names)s', names=it.section.professor_names() or _('not assigned')) }}</p>
+{%-   endif %}
 {{- headers.version_facts(it.section.commit, it.section_code, section_update()) }}
+{%-   if it.sees_course %}
+{{- headers.view_button(url_for('get_course', name=it.course_name, section=it.section.id), _('Switch to the student view'), 'person') }}
+{%-   endif %}
+{{- headers.section_choice(it.course_name, it.sections, it.section_labels, it.section, professor_view=true) }}
 {%- endif %}
-{{- headers.archive_notice(it.section, professor_view=true) }}
+{{- headers.archive_notice(it.section, professor_view=true, may_configure=it.team.may_configure) }}
         <tab-control class="section_tabs">
           <div class="tabs" role="tablist" aria-label="{{ _('Parts of the section') }}">
-{%- if it.section.course %}
+{%- if it.team.teaches and it.section.course %}
             <button type="button" id="exercises_tab" role="tab" aria-controls="exercises" aria-selected="{{ 'true' if it.selected_tab == 'exercises' else 'false' }}">{{ _('Exercises') }}</button>
 {%- endif %}
 {%- if it.progress and it.progress.concepts %}
@@ -261,11 +313,15 @@
 {%- if it.progress and it.progress.others %}
             <button type="button" id="others_tab" role="tab" aria-controls="others" aria-selected="{{ 'true' if it.selected_tab == 'others' else 'false' }}">{{ _('Others') }}</button>
 {%- endif %}
+{%- if it.team.teaches %}
             <button type="button" id="students_tab" role="tab" aria-controls="students" aria-selected="{{ 'true' if it.selected_tab == 'students' else 'false' }}">{{ _('Students') }}</button>
+{%- endif %}
             <button type="button" id="settings_tab" role="tab" aria-controls="settings" aria-selected="{{ 'true' if it.selected_tab == 'settings' else 'false' }}">{{ _('Settings') }}</button>
+{%- if it.team.teaches %}
             <button type="button" id="assessment_tab" role="tab" aria-controls="assessment" aria-selected="{{ 'true' if it.selected_tab == 'assessment' else 'false' }}">{{ _('Assessment') }}</button>
+{%- endif %}
           </div>
-{%- if it.section.course %}
+{%- if it.team.teaches and it.section.course %}
           <section id="exercises" class="student_progress" role="tabpanel" aria-labelledby="exercises_tab"{% if it.selected_tab != 'exercises' %} hidden{% endif %}>
 {{- progress_panel('exercises', _('Progress of the students in the exercises of the course'), _('Filter, e.g. student:ana or exercise:2.3'), _('The course has no graded exercises yet: problems with test cases or pages with questions.')) }}
           </section>
@@ -280,16 +336,22 @@
 {{- progress_panel('others', _('Scores of the students in the assessment tasks of the section'), _('Filter, e.g. student:ana or task:3.2')) }}
           </section>
 {%- endif %}
+{%- if it.team.teaches %}
           <section id="students" class="section_students" role="tabpanel" aria-labelledby="students_tab"{% if it.selected_tab != 'students' %} hidden{% endif %}>
 {% include 'section_students.html' %}
           </section>
+{%- endif %}
           <section id="settings" class="section_form" role="tabpanel" aria-labelledby="settings_tab"{% if it.selected_tab != 'settings' %} hidden{% endif %}>
 {{- section_form() }}
+{%- if it.team.teaches %}
 {{- assistant_list() }}
+{%- endif %}
           </section>
+{%- if it.team.teaches %}
           <section id="assessment" class="section_form" role="tabpanel" aria-labelledby="assessment_tab"{% if it.selected_tab != 'assessment' %} hidden{% endif %}>
 {% include 'section_assessment.html' %}
           </section>
+{%- endif %}
         </tab-control>
       </main>
 {%- else %}
@@ -306,6 +368,8 @@
     <script src="/js/section/section.js" type="module" async></script>
 {%- if it.section %}
     <script src="/js/section/section-page.js" type="module" async></script>
+{%- endif %}
+{%- if it.section and it.team.teaches %}
     <script src="/js/section/assessment.js" type="module" async></script>
     <script src="/js/section/student-list.js" type="module" async></script>
     <script src="/js/section/signature-form.js" type="module" async></script>

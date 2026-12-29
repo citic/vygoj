@@ -307,6 +307,7 @@
                 {{ form.coordinator_id() }}
                 <output class="state" for="{{ form.coordinator.id }}"></output>
               </div>
+              <small class="hint">{{ _('Only who coordinates the course changes the settings of its sections and updates them, all at once. Their professors only see the settings.') }}</small>
               <p class="remove">{{ form.remove_coordinator() }} {{ form.remove_coordinator.label }}</p>
 {{- degree_macros.form_actions() }}
             </form>

@@ -1,0 +1,183 @@
+""" The sections that a teaching team configures together (#176): the ones of a course of an
+institution in a term, whatever unit or campus offers them. Once somebody coordinates the course
+(offers/teaching_team.py), only they change the settings of its sections and update them, from any
+of them, and all of them change at once; the professors of each section only see its settings, and
+change its password. Without a coordinator, or out of the offers of the units, a section is
+configured alone by its professors. See "Settings of a team" in design/readme.adoc """
+import collections
+import functools
+
+import flask
+from sqlalchemy.orm import joinedload, selectinload
+
+from courses.course_section import CourseSection
+from courses.offered_section import SectionProfessor
+from courses.repo_course import RepoCourse
+from db import db, is_id
+from offers.teaching_team import TeachingTeam, find_teams
+from users import User, has_role
+
+# The settings that all the sections of a team have, with their repo
+SHARED_FIELDS = ('modality', 'self_enroll', 'manual_enroll', 'cost', 'currency')
+# The period of a section, which may be another one in some sections of a team, e.g. the ones that
+# start two weeks later for the students who could not enroll before
+OWN_PERIOD_FIELDS = ('duration', 'weeks', 'start_date', 'end_date', 'archive_date')
+
+class SectionTeam:
+    """ A section with the other ones that its settings are shared with, and what the logged user
+    may do with them """
+
+    def __init__(self, section: CourseSection):
+        self.section = section
+        self.user_id = User.logged_id()
+        # Who coordinates the course of the section in its term, or None if nobody does, or if no
+        # unit offers the section
+        teams = [] if section.offer_id is None else find_teams([section.offered_course_id],
+            section.year, section.term)
+        self.team = teams[0] if teams and teams[0].coordinator else None
+
+    @staticmethod
+    def find(section_id: int, to_change: bool = False) -> 'SectionTeam':
+        """ Return the section of the given id with its team, if the logged user is a professor who
+        teaches it or coordinates its course, or else stop the request with 404 if it does not
+        exist, or 403. If the request changes it, the other ones that change any section of the
+        team wait until it ends """
+        if to_change and is_id(section_id):
+            # Only the columns, so the section is read after the other requests
+            row = db.session.execute(db.select(CourseSection.offered_course_id,
+                CourseSection.year, CourseSection.term).filter_by(id=section_id)).one_or_none()
+            if row is not None and row.offered_course_id is None:
+                CourseSection.lock(section_id)
+            elif row is not None:
+                lock_teams([row.offered_course_id], row.year, row.term)
+        section = CourseSection.find(section_id)
+        if not User.logged_id() or not section:
+            flask.abort(404)
+        team = SectionTeam(section)
+        if not team.teaches and not team.coordinates:
+            flask.abort(403)
+        return team
+
+    @property
+    def coordinator(self) -> User | None:
+        """ Who coordinates the course of the section in its term, or None """
+        return self.team and self.team.coordinator
+
+    @property
+    def teaches(self) -> bool:
+        """ Whether the logged user is a professor of the section, who sees its students """
+        return has_role('professor') and self.section.is_taught_by(self.user_id)
+
+    @property
+    def coordinates(self) -> bool:
+        """ Whether the logged user coordinates the course of the section, also if they do not teach
+        it, and then they only see its settings """
+        return (has_role('professor') and self.team is not None
+            and self.team.coordinator_id == self.user_id)
+
+    @property
+    def may_configure(self) -> bool:
+        """ Whether the logged user changes the settings of the section, updates it, and archives
+        it: who coordinates its course, or its professors if nobody does """
+        return self.coordinates or (self.teaches and self.team is None)
+
+    @functools.cached_property
+    def sections(self) -> list:
+        """ The sections that share their settings, by their numbers: the ones of the course in the
+        term, also of the offers in preparation, which have them when they are published, or only
+        this one if nobody coordinates it """
+        if self.team is None:
+            return [self.section]
+        return db.session.scalars(db.select(CourseSection)
+            .options(joinedload(CourseSection.course).joinedload(RepoCourse.repo),
+                selectinload(CourseSection.professor_links).joinedload(SectionProfessor.user))
+            .where(team_condition([self.team.course_id], self.team.year, self.team.term))
+            .order_by(CourseSection.number, CourseSection.campus_code)).all()
+
+    @property
+    def shown_sections(self) -> list:
+        """ The sections without the ones of the offers in preparation, for the pages """
+        return [section for section in self.sections if section.is_shown()]
+
+    def in_same_period(self) -> list:
+        """ Return the other sections whose period is the one of this section, which change with it
+        if the coordinator wants. Nobody confirmed the ones of the sections to configure, so they
+        only go together """
+        return [section for section in self.shown_sections if section != self.section
+            and own_period(section) == own_period(self.section)]
+
+    def to_move(self, course: RepoCourse | None) -> list:
+        """ Return the sections that would show the course of another repo, or none, once the
+        settings of this one choose the given one. A repo that was not chosen now, but is the one
+        that this section had, goes to the others only if its owner shares it (shares()): else each
+        section keeps its own """
+        others = [section for section in self.sections if section.course != course]
+        if course == self.section.course and (course is None or not self.shares(course)):
+            return []
+        return others
+
+    def shares(self, course: RepoCourse) -> bool:
+        """ Return whether the owner of the repo of the course shares it with the team: they
+        coordinate it, or did, so a section that they do not teach shows it. The professors of the
+        other sections would see what is in the repo of a colleague who only uses it in theirs """
+        owner_id = course.repo.user_id
+        return self.team is not None and (owner_id == self.team.coordinator_id
+            or any(section.course == course and not section.is_taught_by(owner_id)
+                for section in self.sections))
+
+def own_period(section: CourseSection) -> tuple:
+    """ Return whether the section is configured, and its period, to compare it """
+    return section.configured, *(getattr(section, name) for name in OWN_PERIOD_FIELDS)
+
+def team_condition(course_ids, year: int, term: str):
+    """ Return the SQL condition of the sections of the courses of the institution of the given ids
+    in the term """
+    return db.and_(CourseSection.offered_course_id.in_(course_ids), CourseSection.year == year,
+        CourseSection.term == term)
+
+def lock_teams(course_ids: list, year: int, term: str):
+    """ Make the requests that configure the sections of the courses of the given ids in the term
+    wait until this one ends. Call it before reading them, but after locking the units, if the
+    request does, as CourseSection.lock() """
+    db.session.execute(db.select(CourseSection.id).where(team_condition(course_ids, year, term))
+        .order_by(CourseSection.id).with_for_update())
+
+def coordinated_sections(user_id: int) -> list:
+    """ Return the sections of the courses that the user of the given id coordinates or
+    coordinated, in every term, but the ones of the offers in preparation """
+    return db.session.scalars(db.select(CourseSection).options(*CourseSection.card_options())
+        .join(TeachingTeam, team_of_section()).where(TeachingTeam.coordinator_id == user_id,
+            CourseSection.shown_condition())
+        .order_by(*CourseSection.order())).all()
+
+def team_of_section():
+    """ Return the SQL condition that joins each section with its team """
+    return db.and_(TeachingTeam.course_id == CourseSection.offered_course_id,
+        TeachingTeam.year == CourseSection.year, TeachingTeam.term == CourseSection.term)
+
+def add_teams(entries: list, user_id: int):
+    """ Add to the rows of the sections of the cards of a professor (section_entries() of
+    course_controller.py), the ones that they teach and the ones that they coordinate, whether they
+    configure each one (may_configure), and how many sections an update of it changes (updated),
+    and to each card how many of its sections they have to configure (unconfigured), with a single
+    query """
+    rows = [row for entry in entries for row in entry['sections']]
+    sections = { row['section'].id: row['section'] for row in rows }
+    coordinators = dict(db.session.execute(db.select(CourseSection.id,
+        TeachingTeam.coordinator_id).join(TeachingTeam, team_of_section())
+        .where(CourseSection.id.in_(list(sections)),
+            TeachingTeam.coordinator_id.is_not(None))).all())
+    # The sections of each team that show each repo, which an update changes at once
+    together = collections.Counter(update_key(section) for section in sections.values()
+        if coordinators.get(section.id) == user_id)
+    for entry in entries:
+        for row in entry['sections']:
+            coordinator_id = coordinators.get(row['section'].id)
+            row['may_configure'] = coordinator_id in (None, user_id)
+            row['updated'] = together[update_key(row['section'])] if coordinator_id else 1
+        entry['unconfigured'] = sum(row['may_configure'] and not row['section'].configured
+            for row in entry['sections'])
+
+def update_key(section: CourseSection) -> tuple:
+    """ Return what the sections that are updated at once have in common """
+    return section.offered_course_id, section.year, section.term, section.course_id

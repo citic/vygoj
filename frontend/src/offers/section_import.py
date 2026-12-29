@@ -15,6 +15,8 @@ from werkzeug.datastructures import MultiDict
 from activity_log import log_event
 from courses.course_section import CourseSection
 from courses.offered_section import MAX_SECTION_PROFESSORS, VIRTUALITIES
+from courses.section_repository import join_team
+from courses.section_team import lock_teams
 from data_table import fold
 from db import commit_unique, db
 from degrees.plan_course import InstitutionCourse, bare_code
@@ -76,7 +78,9 @@ class SectionImport: # pylint: disable=too-many-instance-attributes
     def __init__(self, offer: PlanOffer, access: UnitAccess, rows: list):
         self.offer, self.access = offer, access
         courses = taught_courses(offer.plan)
-        lock_sections(offer, list(courses))
+        # The professors and coordinators who configure the sections of these courses wait until the
+        # request ends, so the import changes the ones that it read
+        lock_teams(list(courses), offer.year, offer.term)
         # The courses of the offer by their codes, and its sections by their course and number. The
         # course may have sections with the same number in the campus of another unit
         self.courses = { bare_code(offered.course.code): offered.course
@@ -210,7 +214,9 @@ class SectionImport: # pylint: disable=too-many-instance-attributes
         for imported in new + changed:
             for name, value in imported.changes.items():
                 setattr(imported.section, name, value)
-        db.session.add_all(imported.section for imported in new)
+        for imported in new:
+            join_team(imported.section)
+            db.session.add(imported.section)
         if not commit_unique():
             return False
         log_event('plan_offer', event)
@@ -218,14 +224,6 @@ class SectionImport: # pylint: disable=too-many-instance-attributes
             OfferedSection.log(imported.section, 'update',
                 changes=changed_values(old, OfferedSection.values(imported.section)))
         return True
-
-def lock_sections(offer: PlanOffer, course_ids: list):
-    """ Make the professors who configure a section of the courses of the given ids in the term
-    of the offer wait until the request ends (CourseSection.lock()), so the import changes the ones
-    that it read. The units are locked before, as always """
-    db.session.execute(db.select(CourseSection.id).where(
-        CourseSection.offered_course_id.in_(course_ids), CourseSection.year == offer.year,
-        CourseSection.term == offer.term).order_by(CourseSection.id).with_for_update())
 
 def virtuality_names() -> dict:
     """ Return the levels of virtuality by their values and by their names in any language of the

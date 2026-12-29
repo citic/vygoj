@@ -72,6 +72,16 @@ msgid "%(component)s, task %(number)s"
 msgstr "%(component)s, actividad %(number)s"
 
 #, python-format
+msgid ""
+"%(coordinator)s coordinates %(name)s in %(period)s, and changes these "
+"settings, which all its sections share. You only change the enrollment "
+"password of yours: ask them for any other change."
+msgstr ""
+"%(coordinator)s coordina %(name)s en %(period)s y cambia esta "
+"configuración, que comparten todos los grupos. Usted solo cambia la "
+"contraseña de inscripción del suyo: solicítele cualquier otro cambio."
+
+#, python-format
 msgid "%(count)s versions"
 msgstr "%(count)s versiones"
 
@@ -1075,6 +1085,12 @@ msgstr "Ya existe"
 msgid "Already in the section"
 msgstr "Ya está en el grupo"
 
+#, python-format
+msgid "Also change the period of section %(numbers)s, which has the same one"
+msgid_plural "Also change the period of sections %(numbers)s, which have the same one"
+msgstr[0] "Cambiar también el periodo del grupo %(numbers)s, que tiene el mismo"
+msgstr[1] "Cambiar también el periodo de los grupos %(numbers)s, que tienen el mismo"
+
 msgid "An academic unit is repeated."
 msgstr "Una unidad académica está repetida."
 
@@ -1740,6 +1756,9 @@ msgstr "Siglas de sus cursos"
 msgid "Courses"
 msgstr "Cursos"
 
+msgid "Courses I coordinate"
+msgstr "Cursos que coordino"
+
 msgid "Courses and sections"
 msgstr "Cursos y grupos"
 
@@ -1827,6 +1846,10 @@ msgstr "Fecha de inicio"
 
 msgid "Dates"
 msgstr "Fechas"
+
+#, python-format
+msgid "Dates of %(name)s"
+msgstr "Fechas de %(name)s"
 
 #, python-format
 msgid "Dates of section %(number)s"
@@ -3549,6 +3572,13 @@ msgid "Only the best tasks of each student count; empty: all of them"
 msgstr "Solo cuentan las mejores actividades de cada estudiante; vacío: todas"
 
 msgid ""
+"Only who coordinates the course changes the settings of its sections and "
+"updates them, all at once. Their professors only see the settings."
+msgstr ""
+"Solo quien coordina el curso cambia la configuración de los grupos y los "
+"actualiza, todos a la vez. Sus docentes solo ven la configuración."
+
+msgid ""
 "Only with empty rows, and a column for the section, e.g. for a make-up "
 "exam with students of several sections in a classroom."
 msgstr ""
@@ -3942,6 +3972,10 @@ msgid ""
 "%(names)s."
 msgstr "Docentes del grupo, todos con los mismos permisos: %(names)s."
 
+#, python-format
+msgid "Professors: %(names)s"
+msgstr "Docentes: %(names)s"
+
 msgid "Profile"
 msgstr "Perfil"
 
@@ -4169,6 +4203,10 @@ msgstr "Repositorios"
 
 msgid "Repository"
 msgstr "Repositorio"
+
+#, python-format
+msgid "Repository of %(name)s"
+msgstr "Repositorio de %(name)s"
 
 #, python-format
 msgid "Repository of section %(number)s"
@@ -4461,14 +4499,6 @@ msgstr ""
 " página de sus grupos."
 
 #, python-format
-msgid "Section %(number)s of %(name)s saved."
-msgstr "Grupo %(number)s de %(name)s guardado."
-
-#, python-format
-msgid "Section %(number)s of %(name)s updated."
-msgstr "Grupo %(number)s de %(name)s actualizado."
-
-#, python-format
 msgid "Section %(number)s of %(name)s was already archived."
 msgstr "El grupo %(number)s de %(name)s ya estaba archivado."
 
@@ -4479,6 +4509,24 @@ msgid ""
 msgstr ""
 "El grupo %(number)s de %(name)s no se eliminó, porque sus estudiantes "
 "tienen trabajo en él. Mejor archívelo."
+
+#, python-format
+msgid "Section %(numbers)s"
+msgid_plural "Sections %(numbers)s"
+msgstr[0] "Grupo %(numbers)s"
+msgstr[1] "Grupos %(numbers)s"
+
+#, python-format
+msgid "Section %(numbers)s of %(name)s saved."
+msgid_plural "Sections %(numbers)s of %(name)s saved."
+msgstr[0] "Grupo %(numbers)s de %(name)s guardado."
+msgstr[1] "Grupos %(numbers)s de %(name)s guardados."
+
+#, python-format
+msgid "Section %(numbers)s of %(name)s updated."
+msgid_plural "Sections %(numbers)s of %(name)s updated."
+msgstr[0] "Grupo %(numbers)s de %(name)s actualizado."
+msgstr[1] "Grupos %(numbers)s de %(name)s actualizados."
 
 msgid "Section number"
 msgstr "Número de grupo"
@@ -4500,6 +4548,22 @@ msgstr "Grupos de %(name)s"
 msgid "Sections of %(unit)s"
 msgstr "Grupos de %(unit)s"
 
+#, python-format
+msgid ""
+"Sections that show another repository, and keep it until you choose one "
+"of yours here: %(numbers)s."
+msgstr ""
+"Grupos que muestran otro repositorio, y lo conservan hasta que usted "
+"escoja aquí uno de los suyos: %(numbers)s."
+
+#, python-format
+msgid ""
+"Sections that show another repository, and will show this one when you "
+"save: %(numbers)s."
+msgstr ""
+"Grupos que muestran otro repositorio, y mostrarán este cuando usted "
+"guarde: %(numbers)s."
+
 msgid "See the courses of the offer"
 msgstr "Ver los cursos de la oferta"
 
@@ -4509,6 +4573,13 @@ msgstr "Ver la malla curricular del plan"
 #, python-format
 msgid "See the sections of %(unit)s"
 msgstr "Ver los grupos de %(unit)s"
+
+msgid "See the settings"
+msgstr "Ver la configuración"
+
+#, python-format
+msgid "See the settings of section %(number)s"
+msgstr "Ver la configuración del grupo %(number)s"
 
 msgid "Self-enrollment"
 msgstr "Autoinscripción"
@@ -4544,6 +4615,9 @@ msgstr ""
 
 msgid "Settings"
 msgstr "Configuración"
+
+msgid "Settings of the section"
+msgstr "Configuración del grupo"
 
 msgid "Share"
 msgstr "Compartir"
@@ -5405,6 +5479,13 @@ msgstr ""
 "Recargue la página e intente de nuevo."
 
 msgid ""
+"The coordinator has not saved these settings yet. Until then, your "
+"students cannot enroll by themselves."
+msgstr ""
+"Quien coordina el curso aún no ha guardado esta configuración. Mientras "
+"tanto, sus estudiantes no se pueden matricular por su cuenta."
+
+msgid ""
 "The corequisites of the course, and the courses that have it as a "
 "corequisite"
 msgstr "Los correquisitos del curso, y los cursos que lo tienen como correquisito"
@@ -5594,6 +5675,10 @@ msgstr "La matrícula de %(name)s abre el %(date)s."
 
 msgid "The enrollment password is not valid."
 msgstr "La contraseña de inscripción no es válida."
+
+#, python-format
+msgid "The enrollment password of section %(number)s of %(name)s was saved."
+msgstr "Se guardó la contraseña de inscripción del grupo %(number)s de %(name)s."
 
 msgid ""
 "The entry of the page in the configuration file of the course has no "
@@ -6044,6 +6129,13 @@ msgstr "El docente ya está en la lista."
 msgid "The professors could not be searched. Try again later."
 msgstr "No se pudieron buscar los docentes. Intente de nuevo más tarde."
 
+msgid ""
+"The professors of each section choose its enrollment password. Without "
+"it, any user may enroll."
+msgstr ""
+"Los docentes de cada grupo escogen su contraseña de inscripción. Sin ella, "
+"cualquier usuario se puede inscribir."
+
 msgid "The public link does not work anymore."
 msgstr "El enlace público ya no funciona."
 
@@ -6366,6 +6458,16 @@ msgid "The section is archived since %(date)s: its students can only read it."
 msgstr ""
 "El grupo está archivado desde el %(date)s: sus estudiantes solo pueden "
 "leerlo."
+
+#, python-format
+msgid ""
+"The section is archived since %(date)s: its students can read the course "
+"and their solutions, but not solve anything else. Only who coordinates "
+"the course opens it again."
+msgstr ""
+"El grupo está archivado desde el %(date)s: sus estudiantes pueden leer el"
+" curso y sus soluciones, pero no resolver nada más. Solo quien coordina "
+"el curso lo abre de nuevo."
 
 #, python-format
 msgid ""
@@ -6863,13 +6965,21 @@ msgstr "Esta pregunta no admite más respuestas."
 
 #, python-format
 msgid ""
-"This repository names the course %(name)s, and the section has or had "
-"students, whose work is stored with the name %(old)s. Choose a repository"
-" that uses that name."
-msgstr ""
-"Este repositorio llama al curso %(name)s, y el grupo tiene o tuvo "
-"estudiantes, cuyo trabajo se guarda con el nombre %(old)s. Escoja un "
-"repositorio que use ese nombre."
+"This repository names the course %(name)s, and section %(numbers)s has or"
+" had students, whose work is stored with the name %(old)s. Choose a "
+"repository that uses that name."
+msgid_plural ""
+"This repository names the course %(name)s, and sections %(numbers)s have "
+"or had students, whose work is stored with the name %(old)s. Choose a "
+"repository that uses that name."
+msgstr[0] ""
+"Este repositorio llama al curso %(name)s, y el grupo %(numbers)s tiene o "
+"tuvo estudiantes, cuyo trabajo se guarda con el nombre %(old)s. Escoja un"
+" repositorio que use ese nombre."
+msgstr[1] ""
+"Este repositorio llama al curso %(name)s, y los grupos %(numbers)s tienen"
+" o tuvieron estudiantes, cuyo trabajo se guarda con el nombre %(old)s. "
+"Escoja un repositorio que use ese nombre."
 
 msgid "This résumé is empty."
 msgstr "Este currículo está vacío."
@@ -7008,6 +7118,11 @@ msgstr ""
 msgid "Type your full name"
 msgstr "Escriba su nombre completo"
 
+msgid "Uncheck it if this section has other dates, e.g. because it starts later."
+msgstr ""
+"Desmárquelo si este grupo tiene otras fechas, por ejemplo, porque inicia "
+"después."
+
 msgid "Undo"
 msgstr "Deshacer"
 
@@ -7047,6 +7162,28 @@ msgid ""
 msgstr ""
 "¿Actualizar el grupo %(number)s de %(name)s a la última versión del "
 "curso? Sus estudiantes verán los cambios del último Pull del repositorio."
+
+#, python-format
+msgid ""
+"Update the %(num)d section of %(name)s that you coordinate in %(period)s "
+"to the last version of the course? Its students will see the changes of "
+"the last pull of the repository."
+msgid_plural ""
+"Update the %(num)d sections of %(name)s that you coordinate in %(period)s"
+" to the last version of the course? Their students will see the changes "
+"of the last pull of the repository."
+msgstr[0] ""
+"¿Actualizar el %(num)d grupo de %(name)s que usted coordina en %(period)s"
+" a la última versión del curso? Sus estudiantes verán los cambios del "
+"último pull del repositorio."
+msgstr[1] ""
+"¿Actualizar los %(num)d grupos de %(name)s que usted coordina en "
+"%(period)s a la última versión del curso? Sus estudiantes verán los "
+"cambios del último pull del repositorio."
+
+#, python-format
+msgid "Update the sections of %(name)s"
+msgstr "Actualizar los grupos de %(name)s"
 
 #, python-format
 msgid "Use the scheme %(name)s"
@@ -7644,6 +7781,26 @@ msgstr "No puede quitar su propio rol de administrador."
 
 msgid "You cannot suspend nor delete yourself."
 msgstr "No puede suspenderse ni eliminarse a sí mismo."
+
+#, python-format
+msgid ""
+"You coordinate %(name)s in %(period)s, so only you change these settings."
+" The other sections that the course gets in the term will share them, but"
+" their periods and passwords."
+msgstr ""
+"Usted coordina %(name)s en %(period)s, así que solo usted cambia esta "
+"configuración. Los otros grupos que el curso tenga en el ciclo la "
+"compartirán, salvo el periodo y la contraseña."
+
+#, python-format
+msgid ""
+"You coordinate %(name)s in %(period)s: these settings are the ones of all"
+" its sections, %(numbers)s. Only their periods may differ, and each one "
+"has its own password, which its professors choose."
+msgstr ""
+"Usted coordina %(name)s en %(period)s: esta configuración es la de todos "
+"los grupos, %(numbers)s. Solo pueden variar los periodos, y cada grupo "
+"tiene su propia contraseña, que escogen sus docentes."
 
 msgid "You do not teach any section yet: offer one of your prepared courses."
 msgstr "Aún no imparte ningún grupo: ofrezca uno de sus cursos preparados."
@@ -9992,4 +10149,35 @@ msgstr ""
 #~ " un repositorio de docente con el "
 #~ "curso en la página principal, y "
 #~ "luego ofrézcalo en este grupo."
+
+#~ msgid "Section %(number)s of %(name)s saved."
+#~ msgstr "Grupo %(number)s de %(name)s guardado."
+
+#~ msgid "Section %(number)s of %(name)s updated."
+#~ msgstr "Grupo %(number)s de %(name)s actualizado."
+
+#~ msgid ""
+#~ "This repository names the course "
+#~ "%(name)s, and the section has or "
+#~ "had students, whose work is stored "
+#~ "with the name %(old)s. Choose a "
+#~ "repository that uses that name."
+#~ msgstr ""
+#~ "Este repositorio llama al curso "
+#~ "%(name)s, y el grupo tiene o tuvo"
+#~ " estudiantes, cuyo trabajo se guarda "
+#~ "con el nombre %(old)s. Escoja un "
+#~ "repositorio que use ese nombre."
+
+#~ msgid ""
+#~ "These sections show another repository, "
+#~ "and keep it until you choose one"
+#~ " of yours here: %(numbers)s."
+#~ msgstr ""
+
+#~ msgid ""
+#~ "These sections show another repository, "
+#~ "and will show this one when you"
+#~ " save: %(numbers)s."
+#~ msgstr ""
 

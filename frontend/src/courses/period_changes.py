@@ -4,6 +4,7 @@ While the students have no progress, the professor is still preparing the sectio
 move without asking; later, the professor sees first the ones that change, and confirms them, but
 for the start date of an indefinite section, which students join at any time. See "Dates of the
 contents" in design/readme.adoc """
+import datetime
 import typing
 
 import vyg
@@ -32,13 +33,14 @@ def keeps_period(section: CourseSection, period: dict) -> bool:
     return period['end_date'] == section.end_date and (period['start_date'] == section.start_date
         or section.duration == period['duration'] == INDEFINITE)
 
-def period_changes(section: CourseSection, period: dict, moved: bool = False,
-        new_course: vyg.Course | None = None) -> PeriodChanges | None:
+def period_changes(section: CourseSection, period: dict, now: datetime.datetime,
+        moved: bool = False, new_course: vyg.Course | None = None) -> PeriodChanges | None:
     """ Return what the given values of the form (PERIOD_FIELDS), and the course of another repo if
     the section moves to it (moved), change in the dates of the contents of the stored section,
-    which is not changed, or None if its professor has nothing to confirm: no date changes, only the
-    start date of a section that is and stays indefinite, or no student has progress in the
-    section """
+    which is not changed, at the moment now, the same one for all the sections that change at once,
+    so their equal changes are equal, or None if its professor has nothing to confirm: no date
+    changes, only the start date of a section that is and stays indefinite, or no student has
+    progress in the section """
     old_calendar = InstitutionCalendar.of_unit(section.institution)
     new_calendar = InstitutionCalendar.of_unit(AcademicUnit.find(period['institution_id']))
     if (not moved and keeps_period(section, period)
@@ -52,9 +54,8 @@ def period_changes(section: CourseSection, period: dict, moved: bool = False,
     # It keeps the id, by which its dates by hand are found
     new_section = CourseSection(id=section.id, start_date=period['start_date'],
         end_date=period['end_date'], assessment_scheme_id=section.assessment_scheme_id)
-    old_dates = CourseDates(course, section, institution=old_calendar)
-    # Both at the same moment
-    new_dates = CourseDates(new_course, new_section, now=old_dates.now, institution=new_calendar)
+    old_dates = CourseDates(course, section, now, old_calendar)
+    new_dates = CourseDates(new_course, new_section, now, new_calendar)
     dates = date_changes(old_dates, new_dates)
     if not dates:
         return None

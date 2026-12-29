@@ -201,13 +201,18 @@ def test_name_of_a_section_without_students(teaching, professor, make_repo):
     with app.app_context():
         assert CourseSection.find(1).course_name == 'CI-0112'
 
-def test_course_with_too_many_sections(teaching, course_repo, monkeypatch):
-    """ The course of a repo has a limit of sections """
+def test_course_with_too_many_sections(teaching, professor, course_repo, make_repo, monkeypatch):
+    """ The course of a repo has a limit of sections, which the ones of the offers of the units do
+    not reach, since the units decide how many there are """
     assert course_repo
     monkeypatch.setattr(section_repository, 'MAX_SECTIONS_PER_COURSE', 0)
-    response = teaching.post('/section/1', data={ **FORM, 'course_id': '1' })
+    assert teaching.post('/section/1', data={ **FORM, 'course_id': '1' }).status_code == 302
+    assert shown_repo()[0] == 'courses'
+    other = make_repo(professor, support.SAMPLE_FILES, 'others')
+    section_id = support.add_section(app, repo_id=other.repo_id)
+    response = teaching.post(f'/section/{section_id}', data={ **FORM, 'course_id': '1',
+        'year': '2026', 'term': 'II', 'number': '1' })
     assert response.status_code == 200 and 'has too many sections' in response.text
-    assert shown_repo()[0] is None
 
 def test_repo_that_loses_the_course_meanwhile(teaching, course_repo):
     """ A pull that takes the course from the repo while a section chooses it waits for the section,
@@ -218,8 +223,8 @@ def test_repo_that_loses_the_course_meanwhile(teaching, course_repo):
             sync_courses(db.session.get(ProfessorRepo, 1), [], 'def')
     with app.app_context():
         section, course = CourseSection.find(1), db.session.get(RepoCourse, 1)
-        assert section_repository.repo_error(section, course) is None
-        section_repository.show_repo(section, course)
+        assert section_repository.repo_error([section], course) is None
+        section_repository.show_repo(section, course, course.commit)
         pull = threading.Thread(target=sync)
         pull.start()
         # The pull waits for the lock of the course

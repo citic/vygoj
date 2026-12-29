@@ -103,7 +103,7 @@ The tests send requests to the Flask application with its test client, in the sa
 | The `DATA_FOLDER` of the test, used by every test.
 |===
 
-`support.add_section()`, `support.enroll()`, `support.add_unit()`, `support.add_professor()`, `support.add_degree()`, `support.add_plan_courses()`, `support.set_requisites()`, and `support.add_emphasis()` add sections, enrollments, academic units, their professors, degrees with their study plans, and the courses of a plan with their requisites and emphases without the forms, the `units` fixture is the tree of an institution, and another one without units, `support.cells()` reads the cells of the tables of a page, and `support.course_lists()` the lists of courses of the home page.
+`support.add_section()`, `support.enroll()`, `support.add_unit()`, `support.add_professor()`, `support.add_degree()`, `support.add_plan_courses()`, `support.set_requisites()`, and `support.add_emphasis()` add sections, enrollments, academic units, their professors, degrees with their study plans, and the courses of a plan with their requisites and emphases without the forms, `support.add_team()` names who coordinates a course, and `support.add_team_sections()` adds an offer with three sections of a coordinated course, the `units` fixture is the tree of an institution, and another one without units, `support.cells()` reads the cells of the tables of a page, and `support.course_lists()` the lists of courses of the home page.
 
 A test fails if a request raised an exception that Flask answered with HTTP 500, unless the test is marked `server_errors`, because a page that fails must not go unnoticed when the test only checks a part of it.
 
@@ -211,6 +211,9 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 
 | `test_section_repository.py`
 | The repo that a section shows (#176): the ones that its professor may choose, the change of repo with its commit, weights, and events, the graded contents that it asks about first, the names and limits that it checks, and a pull that takes the course meanwhile; and the sections without a repo: their pages, scheme, grades, and enrollment.
+
+| `test_section_team.py`
+| The settings that the sections of a coordinated course share (#176): the ones that the coordinator changes in all of them or in none, with the dates of only some, the ones that the professors see read only, but the password, what the coordinator does not see of the sections that they do not teach, the list of the home page, the repos that reach the other sections and the ones that do not, the confirmations of the settings and of the update by groups of sections, the sections of offers in preparation, the ones that the unit adds later, the change and removal of the coordinator, and the requests that wait for each other.
 
 | `test_section_schedule.py`
 | The schedules as people write them (#249): the days and hours that are read, the texts that are refused, and the ones that the pages show in each language.
@@ -482,6 +485,9 @@ The tests of the client are in `browser/` (<<browser>>):
 
 | `browser/test_assigned_sections.py`
 | A professor who finds a section of an offer in their home page and configures it with their repo, with the fields of the unit read only and the dates estimated from the ones of the offer (#249, #176), the scheme of a section without a repo, the question that the unit answers to remove them, and the pages in a phone.
+
+| `browser/test_section_team.py`
+| Who coordinates a course configures and updates all its sections from the page of one that they do not teach (#176), a professor of it only changes the password of their section, and the pages in a phone.
 
 | `browser/test_curriculum.py`
 | The curriculum of a study plan in the page of a unit (#246): the widths and colors of its boxes, the form that adds, changes, and deletes a course, with the courses and units found while the user writes, and the unit that the code chooses, the boxes dragged with the mouse and moved with the keyboard, the moves that fail, the arrows of the requisites, which no box covers, and their highlight, the requisites to review, the emphases, whose changes the address of the page follows, and the dots of their courses, the electives, the list of a phone, the copy of a plan, and the import of its courses from a file.
