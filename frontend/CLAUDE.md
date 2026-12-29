@@ -964,6 +964,10 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     that left the plan with sections. `OfferedSection.find()` finds a section of an offer,
     `new_section()` makes one with what it takes from the unit and the offer, and `next_numbers()`
     suggests its number, from 999 down in the offers of free courses.
+  - `section_adoption.py`: `adoptable_sections()`, the sections that professors offer by themselves
+    and that the unit may take into an offer (#253): only the ones whose professors chose the unit,
+    in the year and term of the offer, since the code of a section never changes. `adopt()` puts one
+    in it with all that it has (see "Sections of professors in an offer" in `design/readme.adoc`).
   - `offered_section_controller.py`: `OfferedSectionController`, the changes of the sections, logged
     as `offered_section`, which answer again their two views, a table and the curriculum of the plan
     (`templates/offered_sections.html`, `templates/offered_section_macros.html`), with

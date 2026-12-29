@@ -41,7 +41,7 @@
                 <input type="text" id="{{ field.id }}" maxlength="200" autocomplete="off" aria-describedby="{{ field.id }}_hint"{% if field.errors %} aria-invalid="true"{% endif %} hidden>
               </div>
               <output class="state" for="{{ field.id }}"></output>
-              <small class="hint" id="{{ field.id }}_hint"{% if fixed %} hidden{% endif %}>{{ _('Optional. The units of the institution that offer the section, e.g. a school or its programs. Write the name or acronym of each one, and choose it. The logo of the first one represents the section.') }}</small>
+              <small class="hint" id="{{ field.id }}_hint"{% if fixed %} hidden{% endif %}>{{ _('Optional. The units of the institution that offer the section, e.g. a school or its programs. Write the name or acronym of each one, and choose it. The logo of the first one represents the section. A unit may add the section to its offer of courses, and then it manages the section.') }}</small>
 {%- for error in field.errors %}
               <small class="field_error">{{ error }}</small>
 {%- endfor %}

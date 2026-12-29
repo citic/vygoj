@@ -299,6 +299,12 @@ def edit_offered_section(offer_id, section_id):
     offer shows """
     return OfferedSectionController.edit_section(offer_id, section_id)
 
+@route('/admin/offers/<int:offer_id>/sections/<int:section_id>/adopt', methods=['POST'])
+def adopt_section(offer_id, section_id):
+    """ Administrator, or the head of its unit or of one that contains it, takes into an offer a
+    section that a professor offers by themselves """
+    return OfferedSectionController.adopt_section(offer_id, section_id)
+
 @route('/admin/offers/<int:offer_id>/sections/<int:section_id>/delete', methods=['POST'])
 def delete_offered_section(offer_id, section_id):
     """ Administrator, or the head of its unit or of one that contains it, deletes a section that an

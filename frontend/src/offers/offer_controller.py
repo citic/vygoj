@@ -26,6 +26,7 @@ from offers.offered_section_form import OfferedSectionForm, form_values
 from offers.plan_offer import (MAX_OFFER_SECTIONS, MAX_OFFERS, OFFER_STATES, PlanOffer,
     first_values, offers_of)
 from offers.professor_search import professor_view
+from offers.section_adoption import adoptable_sections
 from offers.week_schedule import week_schedule
 from units.unit_change import changed_values, find_for_change, refuse, refuse_form
 from units.unit_viewer import UnitViewer
@@ -85,6 +86,8 @@ def offer_view(offer: PlanOffer, viewer: UnitViewer) -> dict:
             # What the form of the coordinator of each course starts with, by the id of the course
             coordinated={ offered.course.id: coordinator_values(offered.coordinator)
                 for offered in courses if viewer.access.may_add(offered.course.unit) },
+            # The ones that professors offer by themselves, which the offer may take
+            adoptable=adoptable_sections(offer),
             # The courses with sections that nobody configures: without professors nor coordinator
             unattended=[offered.course.code for offered in courses if not offered.coordinator
                 and any(section.is_self_taught for section in offered.sections)])

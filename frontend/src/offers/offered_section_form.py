@@ -90,6 +90,8 @@ class OfferedSectionForm(flask_wtf.FlaskForm):
 
 def form_values(section: CourseSection) -> dict:
     """ Return the fields of the form of the section for its script, but the professors, which the
-    script shows by their names (offers/professor_search.py) """
-    return { 'number': section.padded_number(), 'virtuality': section.virtuality,
+    script shows by their names (offers/professor_search.py). Nobody told the level of virtuality of
+    a section that a professor made by themselves """
+    return { 'number': section.padded_number(),
+        'virtuality': section.virtuality or OfferedSectionForm.DEFAULT_VIRTUALITY,
         'schedule': section.schedule(), 'room': section.room }

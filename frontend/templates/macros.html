@@ -52,6 +52,10 @@
                       <p class="description"{{ content_lang(course) }}>{{ course.description }}</p>
                       <ul class="facts">
 {%- set shown = [entry.shown_section] if entry.shown_section else entry.sections|default([], true)|map(attribute='section')|list %}
+{%- if shown and shown|selectattr('is_free')|list|length == shown|length %}
+                        {#- For people who are in no degree. If only some sections are, their rows tell it #}
+                        <li class="open_course">{{ _('Open course') }}</li>
+{%- endif %}
 {%- set instructors = course_instructors(course, shown) %}
 {%- if instructors %}
                         <li class="instructors"><span class="symbol material-symbols-outlined" aria-hidden="true">person</span>
@@ -165,6 +169,7 @@
 {%- macro section_table(entry, name, page_size, taught=false, enrolled=false, coordinated=false) %}
 {%- set paged = entry.sections|length > page_size %}
 {%- set scheduled = entry.sections|selectattr('section.has_schedule')|first is defined %}
+{%- set mixed = entry.sections|map(attribute='section.is_free')|unique|list|length > 1 %}
                     <section class="sections" aria-label="{{ _('Sections of %(name)s', name=entry.course.name) }}">
 {%- if paged %}
                       <form class="list_search" role="search" hidden>
@@ -207,7 +212,7 @@
 {%- else %}
                             <th scope="row" class="number">{{ section.padded_number() }}</th>
 {%- endif %}
-                            <td class="period">{{ section.period() }}</td>
+                            <td class="period">{{ section.period() }}{% if mixed and section.is_free %} <small class="open_course">{{ _('Open course') }}</small>{% endif %}</td>
 {%- if coordinated %}
                             <td class="professors">{{ section.professor_names() or section.no_professors() }}</td>
 {%- endif %}

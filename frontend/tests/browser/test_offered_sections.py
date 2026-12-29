@@ -191,6 +191,35 @@ def import_file(page: Page, text: str):
     button.click()
     page.wait_for_url('**/admin/offers/1/import')
 
+@pytest.mark.parametrize('width', [1200, 360])
+def test_add_the_section_of_a_professor(page: Page, admin, course_repo, width):
+    """ The sections that professors offer by themselves with the unit go into the offer, one by
+    one, after a confirmation, in the views that the user is seeing """
+    assert course_repo
+    unit_id = support.add_school(app)
+    support.add_offer(app, 1)
+    for number in (7, 8):
+        support.add_section(app, unit_ids=[unit_id], year=2027, term='I', number=number)
+    page.set_viewport_size({ 'width': width, 'height': 800 })
+    rows = open_sections(page, admin, f'/unit/{unit_id}?offer=1#offered_courses')
+    questions, buttons = answer_confirmations(page), page.locator('.adopt_section')
+    expect(buttons).to_have_text(['Add to the offer'] * 2)
+    assert page.evaluate('document.documentElement.scrollWidth') <= width
+    count = rows.count()
+    buttons.first.click()
+    expect(buttons).to_have_count(2)
+    buttons.first.click()
+    expect(buttons).to_have_count(1)
+    assert 'Add section 007 of CI-0112 to the offer?' in questions[1]
+    expect(rows).to_have_count(count + 1)
+    expect(page.locator('.table_view .offered_section .choose')).to_have_text('007')
+    page.locator('.views [data-view="curriculum"]').click()
+    buttons.first.click()
+    expect(page.locator('.adoptable_sections')).to_have_count(0)
+    # The curriculum shows the tab of the section that it got
+    expect(page.locator('.course_tabs [data-section][aria-selected="true"]').first).to_have_text(
+        '08')
+
 def test_import_sections(page: Page, admin, offer_url):
     """ The sections of a file show before their import, with the accounts of their professors and
     what is left out, and then the offer has them """

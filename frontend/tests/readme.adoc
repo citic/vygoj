@@ -203,6 +203,9 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | `test_self_taught_sections.py`
 | The sections of the free courses without a professor (#253): the modality and weights that they start with, in the form of the unit, an import, and a copy, the warning of the ones that nobody configures, their settings and password, which who coordinates their course changes without seeing their students, their enrollment, only by themselves, and the sections of the degrees that wait for a professor.
 
+| `test_adopted_sections.py`
+| The sections that professors offer by themselves, which a unit takes into an offer (#253) with their code, students, grades, and repo: the ones that it may take, by their unit, course, term, and dates, what their professors and students do then, the offers in preparation, the full ones, and the repeated numbers, who coordinates the course, who may take them, and the marks of the open courses in the home page.
+
 | `test_offered_sections.py`
 | The sections of the offers in the page of their unit (#249): the forms that add, change, and delete them, with their errors and limits, what they take from the unit and the offer, the courses that several plans share, the ones that leave their plan, the offers deleted with sections, the tabs of the courses in the curriculum of the plan, in each emphasis, the neighbors, corequisites, and lessons of the schedule of the week, also the ones that other units published, who sees and changes them, the names that are not public, the search of professors, the pages and lists of sections that never show the ones of an offer in preparation, the unused schemes, and the events of the log.
 
@@ -487,7 +490,7 @@ The tests of the client are in `browser/` (<<browser>>):
 | The offers of courses in the page of a unit (#249): the form that floats over the table, with the values of the rows, the focus, and the errors of the server, the permanent offer of the free courses with its first section, the copy of an offer, the confirmations that publish and delete an offer, the courses of the chosen one, whose title follows its row, the plans that fold, and the table and its forms in a phone.
 
 | `browser/test_offered_sections.py`
-| The sections of an offer in the page of a unit (#249): the form that adds and changes them, with the professors that it finds, up to 5, and the errors of the server, the courses that fold their sections, the confirmation that deletes one, the form that names who coordinates a course, the import of a file, and the table and its forms in a phone.
+| The sections of an offer in the page of a unit (#249): the form that adds and changes them, with the professors that it finds, up to 5, and the errors of the server, the courses that fold their sections, the confirmation that deletes one, the one that adds the section of a professor to the offer, in both views, the form that names who coordinates a course, the import of a file, and the table and its forms in a phone.
 
 | `browser/test_offered_curriculum.py`
 | The sections of an offer in the curriculum of its plan (#249): the buttons that choose the view, which the browser remembers, the tabs of the courses, the button that adds the next section, the form over the box of a section, the one that names, changes, and removes who coordinates a course, the dots of the courses of an emphasis, the error of a number that another user took, the tabs that stay after a change, and the page in a phone.

@@ -55,7 +55,9 @@ export default class OfferedSections extends EditableTree {
       } else if (button?.matches('.add_section')) {
         this.addSection(button);
       } else if (button?.matches('.delete_section')) {
-        this.deleteSection(button);
+        this.ask(button, button.dataset.deleteUrl, button.dataset.deleteQuestion);
+      } else if (button?.matches('.adopt_section')) {
+        this.ask(button, button.dataset.url, button.dataset.question);
       }
     });
     // The change events of the tab controls do not bubble
@@ -73,7 +75,7 @@ export default class OfferedSections extends EditableTree {
     super.setup();
     const list = this.section.querySelector(this.list);
     if (list.querySelector('.views')) {
-      list.querySelectorAll('.views, .delete_section').forEach((element) => {
+      list.querySelectorAll('.views, .delete_section, .adopt_section').forEach((element) => {
         element.hidden = false;
       });
       this.grid.setup();
@@ -169,12 +171,12 @@ export default class OfferedSections extends EditableTree {
     await this.save(button, button.dataset.url, data);
   }
 
-  // Deletes the section of the row of the button, after asking
-  async deleteSection(button) {
-    const { deleteUrl, deleteQuestion } = button.dataset;
+  // Sends the change of a button, which deletes a section, or takes the one of a professor into the
+  // offer, after asking
+  async ask(button, url, question) {
     // eslint-disable-next-line no-alert -- as the other buttons that delete (confirm.js)
-    if (window.confirm(deleteQuestion)) {
-      await this.save(button, deleteUrl, new FormData());
+    if (window.confirm(question)) {
+      await this.save(button, url, new FormData());
     }
   }
 

@@ -1312,7 +1312,7 @@
     font-variant-numeric: tabular-nums;
   }
 
-  & :is(.weeks, .archive, .opens, .version code) {
+  & :is(.weeks, .archive, .opens, .open_course, .version code) {
     color: var(--muted-text);
   }
 

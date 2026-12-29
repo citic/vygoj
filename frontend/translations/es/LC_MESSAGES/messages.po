@@ -90,6 +90,14 @@ msgstr ""
 " cambia la evaluación de sus grupos: solicítele cualquier cambio."
 
 #, python-format
+msgid ""
+"%(coordinator)s coordinates the course, so only they will change the "
+"settings of the section."
+msgstr ""
+"%(coordinator)s coordina el curso, así que será la única persona que cambie "
+"la configuración del grupo."
+
+#, python-format
 msgid "%(count)s versions"
 msgstr "%(count)s versiones"
 
@@ -330,6 +338,14 @@ msgstr "%(jobs)s de %(slots)s en ejecución"
 #, python-format
 msgid "%(month)s-%(day)s"
 msgstr "%(day)s-%(month)s"
+
+#, python-format
+msgid ""
+"%(name)s already has a section %(number)s in the offer. Change the number"
+" of that one first."
+msgstr ""
+"%(name)s ya tiene un grupo %(number)s en la oferta. Cambie primero el "
+"número de ese grupo."
 
 #, python-format
 msgid "%(name)s is a professor of the section."
@@ -1054,6 +1070,22 @@ msgstr "Agregar repositorio"
 msgid "Add section %(number)s of %(name)s"
 msgstr "Agregar el grupo %(number)s de %(name)s"
 
+#, python-format
+msgid "Add section %(number)s of %(name)s to the offer"
+msgstr "Incorporar el grupo %(number)s de %(name)s a la oferta"
+
+#, python-format
+msgid ""
+"Add section %(number)s of %(name)s to the offer? It keeps its students, "
+"grades, repository, and settings. From then on, the unit decides its "
+"number, schedule, and professors. The section cannot leave the offer, and"
+" its professors may archive it, but not delete it."
+msgstr ""
+"¿Incorporar el grupo %(number)s de %(name)s a la oferta? Conserva sus "
+"estudiantes, calificaciones, repositorio y configuración. A partir de "
+"entonces, la unidad decide su número, horario y docentes. El grupo no puede "
+"salir de la oferta, y sus docentes pueden archivarlo, pero no eliminarlo."
+
 msgid "Add students"
 msgstr "Agregar estudiantes"
 
@@ -1073,6 +1105,9 @@ msgstr ""
 "Agregue esta clave pública a sus repositorios en su servicio de Git (p. "
 "ej. una deploy key en GitHub): con acceso de escritura al origen de su "
 "repositorio de estudiante, y de lectura a sus repositorios de docente."
+
+msgid "Add to the offer"
+msgstr "Incorporar a la oferta"
 
 msgid "Added"
 msgstr "Se agrega"
@@ -2825,8 +2860,8 @@ msgid ""
 "In the sections without a professor, nobody adds the students: they only "
 "enroll by themselves."
 msgstr ""
-"En los grupos sin docente nadie agrega a los estudiantes: solo se inscriben "
-"por sí mismos."
+"En los grupos sin docente nadie agrega a los estudiantes: solo se "
+"inscriben por sí mismos."
 
 msgid "Inactive"
 msgstr "Inactivo"
@@ -3428,9 +3463,9 @@ msgid ""
 "without a professor, and students cannot enroll in them. Press “not "
 "assigned” to choose who coordinates each course."
 msgstr ""
-"Nadie coordina %(courses)s, así que nadie puede configurar los grupos sin "
-"docente, ni los estudiantes inscribirse en ellos. Presione «no asignado» "
-"para escoger quién coordina cada curso."
+"Nadie coordina %(courses)s, así que nadie puede configurar los grupos sin"
+" docente, ni los estudiantes inscribirse en ellos. Presione «no asignado»"
+" para escoger quién coordina cada curso."
 
 msgid ""
 "Nobody has worked in this section, so it can be deleted. This cannot be "
@@ -3645,6 +3680,9 @@ msgstr "Abrir"
 msgid "Open %(version)s"
 msgstr "Abrir %(version)s"
 
+msgid "Open course"
+msgstr "Curso libre"
+
 msgid "Open courses"
 msgstr "Cursos libres"
 
@@ -3793,11 +3831,13 @@ msgstr ""
 msgid ""
 "Optional. The units of the institution that offer the section, e.g. a "
 "school or its programs. Write the name or acronym of each one, and choose"
-" it. The logo of the first one represents the section."
+" it. The logo of the first one represents the section. A unit may add the"
+" section to its offer of courses, and then it manages the section."
 msgstr ""
-"Opcional. Las unidades de la institución que imparten el grupo, por "
-"ejemplo una escuela o sus carreras. Escriba el nombre o las siglas de "
-"cada una, y escójala. El logotipo de la primera representa al grupo."
+"Opcional. Las unidades de la institución que imparten el grupo, por ejemplo "
+"una escuela o sus carreras. Escriba el nombre o las siglas de cada una, y "
+"escójala. El logotipo de la primera representa al grupo. Una unidad puede "
+"incorporar el grupo a su oferta de cursos, y entonces lo administra."
 
 msgid "Optional. With a name, other sections may use the rubric."
 msgstr "Opcional. Con un nombre, otros grupos pueden usar la rúbrica."
@@ -4051,6 +4091,14 @@ msgid ""
 "%(names)s."
 msgstr "Docentes del grupo, todos con los mismos permisos: %(names)s."
 
+msgid ""
+"Professors offer these sections by themselves, and chose this unit in "
+"their settings. Add them to the offer to manage them with the others."
+msgstr ""
+"Los docentes ofrecen estos grupos por su cuenta y escogieron esta unidad en "
+"la configuración. Incorpórelos a la oferta para administrarlos junto con "
+"los demás."
+
 #, python-format
 msgid "Professors: %(names)s"
 msgstr "Docentes: %(names)s"
@@ -4109,6 +4157,16 @@ msgid "Publish offer %(offer)s of plan %(plan)s? Everybody will see it."
 msgstr ""
 "¿Publicar la oferta %(offer)s del plan %(plan)s? Todas las personas la "
 "verán."
+
+msgid ""
+"Publish the offer before you add the sections of the professors, so their"
+" students do not lose them."
+msgstr ""
+"Publique la oferta antes de incorporar los grupos de los docentes, para que "
+"sus estudiantes no los pierdan."
+
+msgid "Publish the offer first, so their students do not lose them."
+msgstr "Publique primero la oferta, para que sus estudiantes no los pierdan."
 
 msgid "Published"
 msgstr "Publicada"
@@ -4712,6 +4770,9 @@ msgstr "Grupos de %(name)s"
 #, python-format
 msgid "Sections of %(unit)s"
 msgstr "Grupos de %(unit)s"
+
+msgid "Sections of the professors"
+msgstr "Grupos de los docentes"
 
 #, python-format
 msgid ""
@@ -7174,6 +7235,13 @@ msgid "This scheme is read only: copy it to change it."
 msgstr "Este esquema es de solo lectura: cópielo para cambiarlo."
 
 msgid ""
+"This section can no longer be added to the offer, because something "
+"changed meanwhile. Reload the page."
+msgstr ""
+"Este grupo ya no se puede incorporar a la oferta, porque algo cambió "
+"mientras tanto. Recargue la página."
+
+msgid ""
 "This section has no contents in VygOJ, and its professor has not added "
 "assessments yet."
 msgstr ""
@@ -7778,8 +7846,7 @@ msgid "Without a professor"
 msgstr "Sin docente"
 
 msgid "Without a professor, nobody adds the students. Enable self-enrollment."
-msgstr ""
-"Sin docente, nadie agrega a los estudiantes. Active la autoinscripción."
+msgstr "Sin docente, nadie agrega a los estudiantes. Active la autoinscripción."
 
 #, python-format
 msgid "Without schedule: %(sections)s"
@@ -8021,7 +8088,8 @@ msgid ""
 msgstr ""
 "Usted coordina %(name)s en %(period)s: esta configuración es la de todos "
 "los grupos, %(numbers)s. Solo pueden variar los periodos, y cada grupo "
-"tiene su propia contraseña, que escogen sus docentes, o usted si no tiene."
+"tiene su propia contraseña, que escogen sus docentes, o usted si no "
+"tiene."
 
 #, python-format
 msgid ""
@@ -10589,3 +10657,18 @@ msgstr ""
 #~ "variar los periodos, y cada grupo "
 #~ "tiene su propia contraseña, que escogen"
 #~ " sus docentes."
+
+#~ msgid ""
+#~ "Optional. The units of the institution"
+#~ " that offer the section, e.g. a "
+#~ "school or its programs. Write the "
+#~ "name or acronym of each one, and"
+#~ " choose it. The logo of the "
+#~ "first one represents the section."
+#~ msgstr ""
+#~ "Opcional. Las unidades de la institución"
+#~ " que imparten el grupo, por ejemplo"
+#~ " una escuela o sus carreras. Escriba"
+#~ " el nombre o las siglas de cada"
+#~ " una, y escójala. El logotipo de "
+#~ "la primera representa al grupo."

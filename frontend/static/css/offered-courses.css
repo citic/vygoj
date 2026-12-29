@@ -104,6 +104,41 @@
     }
   }
 
+  /* The sections that professors offer by themselves, which the unit may add to the offer: a line
+     each, with its button at the end */
+  & .adoptable_sections {
+    margin-block: 1rem;
+
+    & ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    & li {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.25rem 1rem;
+      align-items: center;
+      padding-block: 0.4rem;
+      border-top: 1px solid rgb(128 128 128 / 25%);
+    }
+
+    & .section_professors {
+      flex: 1 1 12rem;
+      overflow-wrap: anywhere;
+    }
+
+    & .button {
+      margin-inline-start: auto;
+    }
+
+    & .students {
+      color: var(--muted-text);
+      white-space: nowrap;
+    }
+  }
+
   /* The buttons that choose the view, the one that shows in the color of the labels */
   & .views {
     display: flex;

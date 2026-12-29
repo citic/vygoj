@@ -566,6 +566,9 @@ The rest is the same: a plan is duplicated, its courses are imported from a file
 * The new sections are numbered from 999 down, as `999` and `998`, so they are told apart from the ones of the degrees. You may write another number, if no other section of the course has it in the same term.
 * If a course is also in the study plan of a degree, its open sections and the other ones are never together, though they are in the same term: each offer shows only its own ones, and each kind has its own coordinator.
 * A section may have no professor, for the people who learn by themselves. Add it without choosing professors, and name who coordinates the course, because they configure it (<<self_taught_sections>>). Until then, the page tells you which courses nobody coordinates, and nobody can enroll in those sections.
+* If professors already have sections of open courses, which they offered by themselves, add them to the offer with their students and grades (<<adopted_sections>>).
+
+The home page tells which courses are open ones: _Open course_ is in their cards, or in the rows of their sections if the user has other sections of the same course.
 
 [[curriculum]]
 ===== Curriculum of a study plan
@@ -635,6 +638,14 @@ The buttons above the courses choose between two views of the same sections:
 
 * _Table_ lists the courses with their sections, as described above.
 * _Curriculum_ shows them in the curriculum of the study plan (<<curriculum>>), in the emphasis that you choose. Each course that the unit teaches has small tabs: _C_ is the course, and each number is one of its sections, whose box shows its professors, schedule, room, and level of virtuality. The last number, in gray, adds that section at once. Press the box of a section to change it, with the same form as in the table, or to delete it. The box of the course has its coordinator, which you change in the same way as in the table.
+
+[[adopted_sections]]
+Professors may also offer sections by themselves, without waiting for the unit (<<professor_repos>>). _Sections of the professors_, above the courses, lists the ones that the offer may take, and _Add to the offer_ takes one, after a confirmation. The section keeps its students, grades, repository, and settings, and from then on the unit manages it with the others: it decides the number, until the section has students, the schedule, the room, and the professors. The section cannot leave the offer, and its professors may archive it, but not delete it. The list has the sections that meet all of this:
+
+* Their professors chose the unit in the _Academic units_ of their settings. If a section is missing, ask them to do it.
+* The unit teaches their course in the study plan, with the same code, with or without hyphens. If the course is missing, add it to the curriculum of the plan first.
+* They have the year and term of the offer. The sections without year nor term go in the permanent offer of the open courses (<<free_courses>>).
+* They have not ended, and the offer is published. If it is in preparation, the list has no buttons, because the students would lose the section until you publish the offer.
 
 If you have the sections in a spreadsheet, save it as CSV or TSV, and choose the file or drop it in _Import sections_, below the courses. The first line has the names of the columns, and each of the others a section. The form has examples to download:
 
@@ -894,7 +905,7 @@ The _Repository_ field of the _Settings_ tab tells which of your professor repos
 Two fields tell who offers the section, both optional:
 
 * _Institution_: choose it in the list, or _(No institution)_ if the course does not belong to any. Its calendar tells the weeks without lessons.
-* _Academic units_: write the name or the acronym of a unit of the institution, e.g. a school, and choose it among the ones found. It joins the list, with an (x) that removes it. A section may have up to 10 units, e.g. when two schools offer it together, or when it is a course of several programs. The logo of the first unit represents the section. If a unit is missing, ask the administrators, or the head of the unit that contains it, to add it (<<academic_units>>).
+* _Academic units_: write the name or the acronym of a unit of the institution, e.g. a school, and choose it among the ones found. It joins the list, with an (x) that removes it. A section may have up to 10 units, e.g. when two schools offer it together, or when it is a course of several programs. The logo of the first unit represents the section. If a unit is missing, ask the administrators, or the head of the unit that contains it, to add it (<<academic_units>>). A unit that you choose may add the section to its offer of courses, and then it manages the section (<<adopted_sections>>).
 
 [[section_students]]
 The _Students_ tab of the page of a section lists its students, with their email, their student code and type of enrollment, if you gave them, the date when they enrolled, or when you invited them if they are pending, and their last activity: how long ago they opened the course, or solved something in it. Its filter finds them while you type. To find out who may have left the course, choose the _Last activity_ header, which puts first the students who never opened it and the ones who have not come back for longer; the name of a student opens their _Profile_, with their activity week by week (<<user_page>>). If _Manual enrollment by the professor_ is checked in the _Settings_ tab, you also add students there, below the list, in two ways that may go together:
@@ -925,6 +936,7 @@ An academic unit may assign sections to you in its offer of courses (<<offers>>)
 * The repository is optional (<<section_repository>>). A section with _(No repository)_ has no exercises nor concepts, but it serves to record the assessments that you make by other means, e.g. the exams and quizzes of a course that is not about programming. Add them in the _Assessment_ tab, with their weights, and grade them in the _Others_ tab. Your students see their grades in the page of the course. You may choose a repository later.
 * If the section has several professors, any of them configures it (<<section_professors>>).
 * If somebody else coordinates the course, they configure the section instead of you, and you only choose its enrollment password (<<coordinated_courses>>).
+* A unit may also add to its offer a section that you offered by yourself, if you chose the unit in its _Academic units_ (<<adopted_sections>>). It is the same section, with your repository, settings, students, and grades, but from then on the unit decides what this list tells. If you do not want it, remove the unit from the settings before.
 * You cannot delete the section, only archive it. If the unit assigns it to another professor instead of you, the section goes on with them, with its students and grades, and you do not see it anymore. Your repository and your other sections do not change.
 
 [[coordinated_courses]]
