@@ -6,7 +6,7 @@ import flask
 from flask_babel import gettext
 
 from activity_log import log_event
-from courses.course_section import CourseSection
+from courses.course_section import DURATIONS, CourseSection
 from courses.offered_section import MAX_SECTION_PROFESSORS, VIRTUALITIES
 from courses.rubric import delete_unused_schemes
 from courses.section_repository import release_version
@@ -19,11 +19,12 @@ from degrees.degree import PLAN_STATES, StudyPlan, degrees_of
 from degrees.plan_course import delete_unused_courses
 from offers.coordinator_form import CoordinatorForm, coordinator_values
 from offers.offer_copy import OfferCopy
-from offers.offer_form import OfferForm
-from offers.offered_course import move_teams, offered_courses, own_teams, taught_courses
+from offers.offer_form import FreeOfferForm, OfferForm, form_of
+from offers.offered_course import (move_teams, next_numbers, offered_courses, own_teams,
+    taught_courses)
 from offers.offered_section_form import OfferedSectionForm, form_values
-from offers.plan_offer import (MAX_OFFER_SECTIONS, MAX_OFFERS, OFFER_DURATIONS, OFFER_STATES,
-    PlanOffer, next_term, offers_of)
+from offers.plan_offer import (MAX_OFFER_SECTIONS, MAX_OFFERS, OFFER_STATES, PlanOffer,
+    first_values, offers_of)
 from offers.professor_search import professor_view
 from offers.week_schedule import week_schedule
 from units.unit_change import changed_values, find_for_change, refuse, refuse_form
@@ -35,17 +36,19 @@ MAX_NAMED_SECTIONS = 10
 def offer_tab(viewer: UnitViewer) -> dict:
     """ Return what the Offer tab of the page of a unit shows (offer_macros.html) to the user or
     visitor: the study plans that started or will, with the offers that they see, as [(plan, state,
-    [PlanOffer])], and the form only for who changes them. The others only get the plans that have
-    offers. The form is empty: the script fills it with the values of the row """
+    [PlanOffer])], and the forms only for who changes them, with what the one of a new offer of each
+    plan suggests. The others only get the plans that have offers. The forms are empty: the script
+    fills them with the values of the row """
     offers = offers_of(viewer.unit)
     plans = [(plan, state, list(filter(viewer.sees_offer, offers.get(plan.id, ()))))
         for degree in degrees_of(viewer.unit) for plan, state in degree.plan_rows()]
     tab = { 'unit': viewer.unit, 'can_edit': viewer.can_edit, 'plan_states': PLAN_STATES,
-        'states': OFFER_STATES, 'durations': OFFER_DURATIONS,
+        'states': OFFER_STATES, 'durations': DURATIONS,
         'plans': [(plan, state, seen) for plan, state, seen in plans
             if seen or viewer.can_edit and state != 'preparation'] }
     if viewer.can_edit:
-        tab.update(form=OfferForm(formdata=None), next_term=next_term())
+        tab.update(form=OfferForm(formdata=None), free_form=FreeOfferForm(formdata=None),
+            first_values={ plan.id: first_values(plan, seen) for plan, _, seen in tab['plans'] })
     return tab
 
 def chosen_offer(viewer: UnitViewer) -> dict | None:
@@ -65,7 +68,7 @@ def offer_view(offer: PlanOffer, viewer: UnitViewer) -> dict:
     and the forms, and the sections and coordinators that they change. A section of a course that
     another plan shares may be of another offer: its unit changes it, and the public sees it once
     that offer is published """
-    courses, campus_code = offered_courses(offer), offer.unit.own_campus()[1]
+    courses = offered_courses(offer)
     curriculum = Curriculum.chosen(offer.plan)
     view = { 'offer': offer, 'courses': courses, 'virtualities': VIRTUALITIES,
         'can_edit': viewer.can_edit, 'curriculum': curriculum.view(can_edit=False),
@@ -73,8 +76,7 @@ def offer_view(offer: PlanOffer, viewer: UnitViewer) -> dict:
     if viewer.can_edit:
         sections = [section for offered in courses for section in offered.sections]
         view.update(form=OfferedSectionForm(formdata=None), max_professors=MAX_SECTION_PROFESSORS,
-            next_numbers={ offered.course.id: offered.next_number(campus_code)
-                for offered in courses },
+            next_numbers=next_numbers(offer, [offered.course for offered in courses]),
             # What the form of each section that they change starts with, by the id of the section
             changeable={ section.id: { 'values': form_values(section),
                 'professors': [professor_view(link.user) for link in section.professor_links] }
@@ -144,14 +146,14 @@ class OfferController:
         """ Store the data of the form in the offer, new or not, and answer the table of the offers
         of the unit, or the errors of the form. A new offer takes the sections of the source, if
         any """
-        form = OfferForm()
+        form = form_of(offer)
         if form.validate_on_submit():
             form.check(offer)
         if form.errors:
             return refuse_form(form)
         is_new, old_values = offer.id is None, offer.values()
         teams = [] if is_new else own_teams(offer)
-        form.populate_obj(offer)
+        form.store_in(offer)
         copy = OfferCopy(source, offer) if source else None
         if copy and len(copy.sections) > MAX_OFFER_SECTIONS:
             return refuse({ 'term': gettext('An offer has at most %(count)d sections.',
@@ -261,7 +263,7 @@ class OfferController:
         has their course, as [(section, offer)], and the other ones, which are deleted with it """
         others = [(other, taught_courses(other.plan)) for plan_offers in offers_of(offer.unit)
             .values() for other in plan_offers if other.id != offer.id
-            and other.term_name() == offer.term_name()]
+            and (other.year, other.term, other.is_free) == (offer.year, offer.term, offer.is_free)]
         moved, alone = [], []
         for section in OfferController.lock_sections(offer):
             other = next((other for other, courses in others

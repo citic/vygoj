@@ -1,10 +1,10 @@
 """ The sections that a teaching team configures together (#176): the ones of a course of an
-institution in a term, whatever unit or campus offers them. Once somebody coordinates the course
-(offers/teaching_team.py), only they change the settings of its sections, their assessment
-(courses/scheme_owner.py), and their version, from any of them, and all of them change at once; the
-professors of each section only see it, and change its password. Without a coordinator, or out of
-the offers of the units, a section is configured alone by its professors. See "Settings of a team"
-in design/readme.adoc """
+institution in a term, whatever unit or campus offers them, but the free ones (#253), which have a
+team of their own. Once somebody coordinates the course (offers/teaching_team.py), only they change
+the settings of its sections, their assessment (courses/scheme_owner.py), and their version, from
+any of them, and all of them change at once; the professors of each section only see it, and change
+its password. Without a coordinator, or out of the offers of the units, a section is configured
+alone by its professors. See "Settings of a team" in design/readme.adoc """
 import collections
 import functools
 
@@ -12,7 +12,7 @@ import flask
 from sqlalchemy.orm import joinedload, selectinload
 
 from courses.course_section import CourseSection, taught_ids
-from courses.offered_section import SectionProfessor
+from courses.offered_section import SectionProfessor, in_term_of
 from courses.repo_course import RepoCourse
 from db import db, is_id
 from offers.teaching_team import TeachingTeam, find_teams
@@ -34,7 +34,7 @@ class SectionTeam:
         # Who coordinates the course of the section in its term, or None if nobody does, or if no
         # unit offers the section
         teams = [] if section.offer_id is None else find_teams([section.offered_course_id],
-            section.year, section.term)
+            section)
         self.team = teams[0] if teams and teams[0].coordinator else None
 
     @staticmethod
@@ -46,11 +46,12 @@ class SectionTeam:
         if to_change and is_id(section_id):
             # Only the columns, so the section is read after the other requests
             row = db.session.execute(db.select(CourseSection.offered_course_id,
-                CourseSection.year, CourseSection.term).filter_by(id=section_id)).one_or_none()
+                CourseSection.year, CourseSection.term, CourseSection.is_free)
+                .filter_by(id=section_id)).one_or_none()
             if row is not None and row.offered_course_id is None:
                 CourseSection.lock(section_id)
             elif row is not None:
-                lock_teams([row.offered_course_id], row.year, row.term)
+                lock_teams([row.offered_course_id], row)
         section = CourseSection.find(section_id)
         if not User.logged_id() or not section:
             flask.abort(404)
@@ -92,7 +93,7 @@ class SectionTeam:
         return db.session.scalars(db.select(CourseSection)
             .options(joinedload(CourseSection.course).joinedload(RepoCourse.repo),
                 selectinload(CourseSection.professor_links).joinedload(SectionProfessor.user))
-            .where(team_condition([self.team.course_id], self.team.year, self.team.term))
+            .where(team_condition([self.team.course_id], self.team))
             .order_by(CourseSection.number, CourseSection.campus_code)).all()
 
     @property
@@ -135,17 +136,17 @@ def own_period(section: CourseSection) -> tuple:
     """ Return whether the section is configured, and its period, to compare it """
     return section.configured, *(getattr(section, name) for name in OWN_PERIOD_FIELDS)
 
-def team_condition(course_ids, year: int, term: str):
+def team_condition(course_ids, item):
     """ Return the SQL condition of the sections of the courses of the institution of the given ids
-    in the term """
-    return db.and_(CourseSection.offered_course_id.in_(course_ids), CourseSection.year == year,
-        CourseSection.term == term)
+    in the term of the given section, team, or offer """
+    return db.and_(CourseSection.offered_course_id.in_(course_ids),
+        in_term_of(CourseSection, item))
 
-def lock_teams(course_ids: list, year: int, term: str):
+def lock_teams(course_ids: list, item):
     """ Make the requests that configure the sections of the courses of the given ids in the term
-    wait until this one ends. Call it before reading them, but after locking the units, if the
-    request does, as CourseSection.lock() """
-    db.session.execute(db.select(CourseSection.id).where(team_condition(course_ids, year, term))
+    of the given section, team, or offer wait until this one ends. Call it before reading them, but
+    after locking the units, if the request does, as CourseSection.lock() """
+    db.session.execute(db.select(CourseSection.id).where(team_condition(course_ids, item))
         .order_by(CourseSection.id).with_for_update())
 
 def coordinated_sections(user_id: int) -> list:
@@ -159,7 +160,7 @@ def coordinated_sections(user_id: int) -> list:
 def team_of_section():
     """ Return the SQL condition that joins each section with its team """
     return db.and_(TeachingTeam.course_id == CourseSection.offered_course_id,
-        TeachingTeam.year == CourseSection.year, TeachingTeam.term == CourseSection.term)
+        in_term_of(TeachingTeam, CourseSection))
 
 def coordinator_ids(section_ids: list) -> dict:
     """ Return who coordinates the courses of the sections of the given ids, as {section id: user
@@ -199,4 +200,5 @@ def add_teams(entries: list, user_id: int):
 
 def update_key(section: CourseSection) -> tuple:
     """ Return what the sections that are updated at once have in common """
-    return section.offered_course_id, section.year, section.term, section.course_id
+    return (section.offered_course_id, section.year, section.term, section.is_free,
+        section.course_id)

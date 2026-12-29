@@ -93,7 +93,7 @@ class OfferedSectionController:
         section.professor_ids = form.professor_ids.data
         if is_new:
             # The coordinator of the course may be configuring the others
-            lock_teams([section.offered_course_id], section.year, section.term)
+            lock_teams([section.offered_course_id], section)
             join_team(section)
         db.session.add(section)
         if not is_new:

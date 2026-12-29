@@ -8,7 +8,7 @@ import itertools
 from sqlalchemy.orm import selectinload
 
 from courses.course_section import CourseSection
-from courses.offered_section import VIRTUALITIES, SectionProfessor
+from courses.offered_section import VIRTUALITIES, SectionProfessor, in_term_of
 from db import db
 from degrees.curriculum import Curriculum
 from degrees.plan_course import InstitutionCourse, PlanCourse
@@ -55,8 +55,8 @@ def other_sections(offer: PlanOffer, course_ids: list) -> list:
     return db.session.scalars(db.select(CourseSection).join(CourseSection.offer)
         .options(selectinload(CourseSection.lessons), selectinload(CourseSection.professor_links)
             .joinedload(SectionProfessor.user))
-        .where(CourseSection.offered_course_id.in_(course_ids), CourseSection.year == offer.year,
-            CourseSection.term == offer.term, PlanOffer.published_at.is_not(None),
+        .where(CourseSection.offered_course_id.in_(course_ids),
+            in_term_of(CourseSection, offer), PlanOffer.published_at.is_not(None),
             CourseSection.campus_code == offer.unit.own_campus()[1])
         .order_by(CourseSection.number, CourseSection.id)).all() if course_ids else []
 

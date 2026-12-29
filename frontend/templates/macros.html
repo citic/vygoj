@@ -104,7 +104,7 @@
     of sections of its course, which the coordinator updates at once #}
 {%- macro update_question(section, name, count=1) -%}
 {%- if count > 1 -%}
-{{ ngettext('Update the %(num)d section of %(name)s that you coordinate in %(period)s to the last version of the course? Its students will see the changes of the last pull of the repository.', 'Update the %(num)d sections of %(name)s that you coordinate in %(period)s to the last version of the course? Their students will see the changes of the last pull of the repository.', count, name=name, period=section.period()) }}
+{{ ngettext('Update the %(num)d section of %(name)s that you coordinate in %(period)s to the last version of the course? Its students will see the changes of the last pull of the repository.', 'Update the %(num)d sections of %(name)s that you coordinate in %(period)s to the last version of the course? Their students will see the changes of the last pull of the repository.', count, name=name, period=section.team_period()) }}
 {%- else -%}
 {{ _('Update section %(number)s of %(name)s to the last version of the course? Its students will see the changes of the last pull of the repository.', number=section.padded_number(), name=name) }}
 {%- endif -%}

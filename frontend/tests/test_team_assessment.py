@@ -27,6 +27,7 @@ from courses.rubric import Rubric, Scale
 from courses.section_team import lock_teams
 from courses.task_grade import TaskGrade, now
 from db import db
+from offers.plan_offer import PlanOffer
 from offers.teaching_team import TeachingTeam
 
 app = conftest.app
@@ -263,7 +264,8 @@ def test_sections_keep_the_rubric_of_their_concepts(configured, people):
     assert apply_quizzes(configured, 2, **fields).status_code == 302
     assert scheme_ids()[:3] == [before[1]] * 3 and owners(Rubric)[rubric_id] == (None, 1)
 
-def test_grades_wait_for_the_coordinator(configured, people):
+@pytest.mark.usefixtures('configured')
+def test_grades_wait_for_the_coordinator(people):
     """ A grade that a professor stores while the coordinator applies another scheme to the section
     waits, and is refused if its component is not in the new one, instead of being deleted """
     component_id = add_component(2)
@@ -273,7 +275,7 @@ def test_grades_wait_for_the_coordinator(configured, people):
     professor.login(people['bob'])
     url = f'/section/2/student/{people["student"].id}/task/{component_id}/1'
     with app.app_context():
-        lock_teams([course_id], YEAR, 'I')
+        lock_teams([course_id], PlanOffer.find(1))
         save = threading.Thread(target=lambda: answers.append(
             professor.post_json(url, { 'score': 90 })))
         save.start()

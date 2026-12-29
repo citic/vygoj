@@ -539,6 +539,46 @@ def test_downgrade_of_the_schemes_of_teams(empty_database):
         assert connection.scalar(sqlalchemy.text('SELECT owner_section_id FROM assessment_schemes'
             ' WHERE id = :id'), { 'id': second[1] }) == first[0]
 
+# Revision before the offers of free courses, and the one of its migration
+BEFORE_FREE_OFFERS = '7c40e9b2f8d1'
+FREE_OFFERS = 'e52b8d3f7a14'
+
+def test_free_offers(empty_database):
+    """ The migration tells the sections of the offers of free courses, whose teams are apart from
+    the other ones of their courses, and lets those offers have no term. Its downgrade leaves one
+    team in each term """
+    flask_db, engine = empty_database
+    process = flask_db('upgrade', BEFORE_GRADING_SCHEMES)
+    assert process.returncode == 0, process.stderr
+    add_sections(engine)
+    process = flask_db('upgrade', BEFORE_NO_REPO)
+    assert process.returncode == 0, process.stderr
+    with engine.begin() as connection:
+        add_offered_sections(connection, 1)
+    process = flask_db('upgrade', BEFORE_FREE_OFFERS)
+    assert process.returncode == 0, process.stderr
+    with engine.begin() as connection:
+        connection.execute(sqlalchemy.text("UPDATE degrees SET level = 'free'"))
+    process = flask_db('upgrade', FREE_OFFERS)
+    assert process.returncode == 0, process.stderr
+    with engine.begin() as connection:
+        assert connection.execute(sqlalchemy.text('SELECT DISTINCT is_free, offer_id IS NOT NULL'
+            ' FROM course_sections ORDER BY is_free')).all() == [(False, False), (True, True)]
+        connection.execute(sqlalchemy.text("INSERT INTO teaching_teams (id, course_id, year, term,"
+            " is_free) VALUES (1, 1, 2027, 'I', true), (2, 1, 2027, 'I', false),"
+            " (3, 1, 0, '', true)"))
+        connection.execute(sqlalchemy.text("UPDATE plan_offers SET year = 0, term = ''"))
+    for statement in ("UPDATE plan_offers SET term = 'I'",
+            'UPDATE course_sections SET is_free = true',
+            "INSERT INTO teaching_teams (course_id, year, term, is_free) VALUES (1, 0, '', true)"):
+        with pytest.raises(sqlalchemy.exc.IntegrityError), engine.begin() as connection:
+            connection.execute(sqlalchemy.text(statement))
+    process = flask_db('downgrade', BEFORE_FREE_OFFERS)
+    assert process.returncode == 0, process.stderr
+    with engine.connect() as connection:
+        assert connection.scalars(sqlalchemy.text(
+            'SELECT id FROM teaching_teams ORDER BY id')).all() == [2, 3]
+
 def test_sections_with_the_same_code_stop_the_migration(empty_database):
     """ The migration stops, and tells which, if a section that nobody opened has the code of one of
     a repo, since both would be the same one """

@@ -559,7 +559,12 @@ An academic unit may also offer courses to people who are not enrolled in any de
 * The credits are 0 unless you write them, and the page does not show them if no course has them.
 * The plan has neither emphases nor courses that each student chooses in a group (`OPT-`), because nobody has to complete it.
 
-The rest is the same: a plan is duplicated, its courses are imported from a file, and they are offered in the _Course offer_ tab (<<offers>>).
+The rest is the same: a plan is duplicated, its courses are imported from a file, and they are offered in the _Course offer_ tab (<<offers>>), where the offers of open courses have some differences:
+
+* An offer may be of a term, as the ones of a degree, of a whole year, if you leave its term empty, or _Permanent_, if you also leave its year empty, for the courses that people take at any time. The form suggests the permanent offer first. A plan has one permanent offer, and one for each year and each term.
+* The duration may be any of them, e.g. _Monthly_ or _Indefinite_, which has no weeks. Who configures each section may change its duration and its dates.
+* The new sections are numbered from 999 down, as `999` and `998`, so they are told apart from the ones of the degrees. You may write another number, if no other section of the course has it in the same term.
+* If a course is also in the study plan of a degree, its open sections and the other ones are never together, though they are in the same term: each offer shows only its own ones, and each kind has its own coordinator.
 
 [[curriculum]]
 ===== Curriculum of a study plan
@@ -608,7 +613,7 @@ _Review_ shows the courses as the plan would have them, or the errors of the fil
 
 The _Course offer_ tab of the page of a unit has the courses that it teaches each term, for the students of each of its study plans. Administrators make the offers, and so do the head of the unit and the heads of the units that contain it. The table has the study plans that are not in preparation, each one with its offers, the last one first:
 
-* The (+) button of a plan adds the offer of a term, with its year and term. The day when the lessons start and their number of weeks are optional. A plan has one offer in each term.
+* The (+) button of a plan adds the offer of a term, with its year and term. The day when the lessons start and their number of weeks are optional. A plan has one offer in each term. The one of the open courses may also have offers without a term (<<free_courses>>).
 * The term of an offer, e.g. `2027-I`, opens below the table the courses of the plan that the unit, or the units inside it, teach. Courses of other units, e.g. the ones of mathematics, are in the offers of those units.
 * A new offer is _In preparation_: only who manages the unit and its professors see it. The button with an arrow up publishes it, and then everybody sees it, also without an account in VygOJ. A published offer has in its place the button that takes it back to its preparation.
 * The pencil changes an offer, and the trash can deletes it with its sections, after a confirmation. While some of its sections have or had students, the offer can neither be deleted nor taken back to its preparation: VygOJ tells you which ones. An offer that has sections keeps its year and term.
@@ -922,7 +927,7 @@ An academic unit may assign sections to you in its offer of courses (<<offers>>)
 * You cannot delete the section, only archive it. If the unit assigns it to another professor instead of you, the section goes on with them, with its students and grades, and you do not see it anymore. Your repository and your other sections do not change.
 
 [[coordinated_courses]]
-An academic unit may name who coordinates a course in a term (<<offers>>), so all its sections, of any campus or unit, follow the same guidelines. If you coordinate one, your home page has the list _Courses I coordinate_, with all the sections of the course and their professors. Open any of them, though you do not teach it, and change its _Settings_ once for all:
+An academic unit may name who coordinates a course in a term (<<offers>>), so all its sections, of any campus or unit, follow the same guidelines. The open sections of the course (<<free_courses>>) have a coordinator of their own. If you coordinate one, your home page has the list _Courses I coordinate_, with all the sections of the course and their professors. Open any of them, though you do not teach it, and change its _Settings_ once for all:
 
 * The modality, the repository, how the students enroll, and the cost are the same in all the sections. You choose one of your own repositories: to use the one of a colleague, they give you access to it in the Git service, and you add it to your repositories.
 * The dates may be different, e.g. in the sections that start two weeks later for late enrollments. When you save the dates of a section, the ones with the same dates change too, unless you uncheck _Also change the period_. The others wait until you save their own: the list tells how many sections are left to configure.

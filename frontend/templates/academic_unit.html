@@ -110,7 +110,7 @@
           <section class="offers" id="offer" role="tabpanel" aria-labelledby="offer_tab"{{ token }} hidden>
 {{- offer_macros.offer_table(it.offers) }}
 {%-   if it.can_edit %}
-{{- offer_macros.offer_form(it.offers) }}
+{{- offer_macros.offer_forms(it.offers) }}
 {%-   endif %}
 {%-   if it.chosen_offer %}
 {{- offered_section_macros.offered_courses(it.chosen_offer) }}

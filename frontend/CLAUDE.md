@@ -197,10 +197,12 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     and lessons, and the professors of every section (`SectionProfessor`, #176), all with the same
     permissions, whoever owns the repo of the course. The sections of an offer in preparation do
     not exist out of it: `CourseSection.find()` never returns them, and a query of sections must
-    leave them out (`shown_condition()`). The unit always decides their `UNIT_FIELDS`, read only in
-    the form of the professor. They never leave the offer, which is not deleted nor unpublished
-    while they have students (`is_used()` of `section_roster.py`), and students enroll by
-    themselves only once a professor saved their settings (`configured`).
+    leave them out (`shown_condition()`). The free sections (`is_free`, #253) are never mixed with
+    the other ones of their course: find the sections or the team of a course in a term with
+    `in_term_of()`, never only by the year and term. The unit always decides their `UNIT_FIELDS`,
+    read only in the form of the professor. They never leave the offer, which is not deleted nor
+    unpublished while they have students (`is_used()` of `section_roster.py`), and students enroll
+    by themselves only once a professor saved their settings (`configured`).
   - `section_repository.py`: the repo of a section (#176), which its professors choose among their
     own ones with the code of its course (`available_courses()`), or none in the sections of the
     offers: `course` and `commit` are None then, so never read `section.course` without asking,
@@ -310,7 +312,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     may use instead of its own, and why it cannot; and the number of tasks of the components of the
     catalog in the course (`course_counts()`, `catalog_counts()`).
   - `section_team.py`: `SectionTeam`, a section with the ones that share its settings, all the ones
-    of its course in the term if somebody coordinates it (#176), or only itself, and what the
+    of its course in the term and of its kind, free or not (`in_term_of()` of
+    `offered_section.py`), if somebody coordinates it (#176), or only itself, and what the
     logged user may do with it: `teaches` (its professors, who see its students), `coordinates`,
     and `may_configure` (the coordinator, or its professors without one), which the settings, the
     assessment, the update, and the archive ask. `find()` stops the others, and locks the team
@@ -943,7 +946,10 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   `offers.plan_offer`...), see "Offers of courses" in `design/readme.adoc`.
   - `plan_offer.py`: `PlanOffer` (`plan_offers` table: the plan, year, term, and what its sections
     start with), in preparation until it is published, and `offers_of()`, the ones of a unit. A
-    plan with offers is never deleted. `offer_form.py`: `OfferForm`.
+    plan with offers is never deleted. The ones of free courses (`is_free`, #253) may be of a year,
+    or permanent, without year nor term: write their terms with `term_name()`. `offer_form.py`:
+    `OfferForm`, and `FreeOfferForm`, the one of these offers (`form_of()`). See "Offers of free
+    courses" in `design/readme.adoc`.
   - `offer_controller.py`: `OfferController`, the changes of the offers, logged as `plan_offer`,
     which answer the table again (`templates/offers.html`), and what the _Offer_ tab of the page of
     a unit shows (`offer_tab()`, `chosen_offer()`, `offer_view()`). `offer_copy.py`: `OfferCopy`, the
@@ -952,15 +958,17 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     professors" in `design/readme.adoc`.
   - `offered_course.py`: `OfferedCourse`, a course of an offer with its sections
     (`offered_courses()`): the ones that the unit itself teaches (`taught_courses()`), and the ones
-    that left the plan with sections. `OfferedSection.find()` finds a section of an offer, and
-    `new_section()` makes one with what it takes from the unit and the offer.
+    that left the plan with sections. `OfferedSection.find()` finds a section of an offer,
+    `new_section()` makes one with what it takes from the unit and the offer, and `next_numbers()`
+    suggests its number, from 999 down in the offers of free courses.
   - `offered_section_controller.py`: `OfferedSectionController`, the changes of the sections, logged
     as `offered_section`, which answer again their two views, a table and the curriculum of the plan
     (`templates/offered_sections.html`, `templates/offered_section_macros.html`), with
     `OfferedSectionForm` (`offered_section_form.py`) and the search of their professors
     (`professor_search.py`). See "Sections of an offer" in `design/readme.adoc`.
   - `teaching_team.py`: `TeachingTeam` (`teaching_teams` table), who coordinates a course of an
-    institution in a term (#176), whatever unit or campus offers its sections, and `find_teams()`.
+    institution in a term (#176), whatever unit or campus offers its sections, another one for its
+    free sections (`is_free`), and `find_teams()`.
     They change the settings and assessment of all those sections (`courses/section_team.py`,
     `courses/scheme_owner.py`), and see no students of the ones that they do not teach: keep it so.
     `coordinator_controller.py`: `CoordinatorController`, which names

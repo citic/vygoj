@@ -406,9 +406,9 @@
 {%- if team.coordinates %}
         <div class="team_note">
 {%-   if team.shown_sections|length > 1 %}
-          <p>{{ _('You coordinate %(name)s in %(period)s: this assessment is the one of all its sections, %(numbers)s.', name=it.course_name, period=it.section.period(), numbers=it.team_numbers) }}</p>
+          <p>{{ _('You coordinate %(name)s in %(period)s: this assessment is the one of all its sections, %(numbers)s.', name=it.course_name, period=it.section.team_period(), numbers=it.team_numbers) }}</p>
 {%-   else %}
-          <p>{{ _('You coordinate %(name)s in %(period)s, so only you change this assessment. The other sections that the course gets in the term will have it too.', name=it.course_name, period=it.section.period()) }}</p>
+          <p>{{ _('You coordinate %(name)s in %(period)s, so only you change this assessment. The sections that the course gets later will have it too.', name=it.course_name, period=it.section.team_period()) }}</p>
 {%-   endif %}
 {%-   if it.to_move.count and not previewing %}
           <p class="other_assessments">{{ ngettext('Section %(numbers)s still has its own assessment. When you apply this one, it replaces it, unless the section would lose grades.', 'Sections %(numbers)s still have other assessments. When you apply this one, it replaces them, unless some section would lose grades.', it.to_move.count, numbers=it.to_move.numbers) }}</p>
@@ -416,7 +416,7 @@
         </div>
 {%- elif team.coordinator %}
         <div class="team_note">
-          <p>{{ _('%(coordinator)s coordinates %(name)s in %(period)s, and only they change the assessment of its sections: ask them for any change.', coordinator=team.coordinator.fullname or team.coordinator.username, name=it.course_name, period=it.section.period()) }}</p>
+          <p>{{ _('%(coordinator)s coordinates %(name)s in %(period)s, and only they change the assessment of its sections: ask them for any change.', coordinator=team.coordinator.fullname or team.coordinator.username, name=it.course_name, period=it.section.team_period()) }}</p>
         </div>
 {%- endif %}
 {%- endmacro %}

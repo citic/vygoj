@@ -1,20 +1,21 @@
 """ The courses of an offer (offers/plan_offer.py) with their sections: the ones that the unit
 teaches in the study plan, and the ones that left it but have sections. A course that several plans
-share has its sections once, so the offers of those plans in the term show the same ones. See
+share has its sections once, so the offers of those plans in the term show the same ones, but the
+sections of free courses (#253) and the other ones are never in the same offer. See
 "Sections of an offer" in design/readme.adoc """
+import collections
 import dataclasses
-import itertools
 
 from flask import current_app as app
 from flask_babel import gettext
 from sqlalchemy.orm import joinedload, selectinload
 
 from activity_log import log_event
-from courses.course_section import MAX_NUMBER, CourseSection
-from courses.offered_section import SectionProfessor
+from courses.course_section import MAX_NUMBER, MIN_NUMBER, CourseSection
+from courses.offered_section import SectionProfessor, in_term_of
 from db import db, is_id
 from degrees.curriculum import Curriculum
-from degrees.degree import StudyPlan
+from degrees.degree import FREE_LEVEL, Degree, StudyPlan
 from degrees.plan_course import ELECTIVES, InstitutionCourse, PlanCourse, term_name
 from offers.plan_offer import PlanOffer
 from offers.teaching_team import TeachingTeam, find_teams
@@ -41,13 +42,6 @@ class OfferedCourse:
         """ Return the names of its terms in the plan of the offer, e.g. Term IV """
         return ', '.join(term_name(term, plan) for term in self.terms) \
             or gettext('No longer in the plan')
-
-    def next_number(self, campus_code: int) -> int | None:
-        """ Return the first number that no section has in the campus, or None without any """
-        taken = { section.number for section in self.sections
-            if section.campus_code == campus_code }
-        return next((number for number in itertools.count(1) if number not in taken), None) \
-            if len(taken) < MAX_NUMBER else None
 
 class OfferedSection:
     """ The sections of the offers, for the requests that change them (find_for_change()), and the
@@ -96,17 +90,47 @@ def new_section(offer: PlanOffer, course_id: int) -> CourseSection:
     unit, (campus, campus_code) = offer.unit, offer.unit.own_campus()
     return CourseSection(offer_id=offer.id, offered_course_id=course_id, configured=False,
         course_name=db.session.get(InstitutionCourse, course_id).section_name(),
-        year=offer.year, term=offer.term, campus=campus, campus_code=campus_code,
+        is_free=offer.is_free, year=offer.year, term=offer.term, campus=campus,
+        campus_code=campus_code,
         institution_id=unit.institution().id, modality='regular',
         # An institution that offers degrees by itself is not one of its units
         unit_ids=[unit.id] if unit.parent_id is not None else [],
         currency=app.config['SECTION_CURRENCIES'][0], **offer.section_dates())
 
+def taken_in_term(offer: PlanOffer, courses: list) -> dict:
+    """ Return the numbers that a new section of each course (InstitutionCourse) cannot have in the
+    offer, as {course id: set}: the ones of every section of the course in its term and campus,
+    also of the free courses, or of the others, which the offer does not show, and of the ones that
+    professors offer out of the units, since they would have the same code """
+    ids, names = [course.id for course in courses], collections.defaultdict(list)
+    for course in courses:
+        names[course.section_name()].append(course.id)
+    taken = { course_id: set() for course_id in ids }
+    for number, course_id, name in db.session.execute(db.select(CourseSection.number,
+            CourseSection.offered_course_id, CourseSection.course_name).where(
+            CourseSection.year == offer.year, CourseSection.term == offer.term,
+            CourseSection.campus_code == offer.unit.own_campus()[1],
+            db.or_(CourseSection.offered_course_id.in_(ids),
+                CourseSection.course_name.in_(list(names))))):
+        for same_id in { course_id, *names.get(name, ()) } & taken.keys():
+            taken[same_id].add(number)
+    return taken
+
+def next_numbers(offer: PlanOffer, courses: list) -> dict:
+    """ Return the number that the form of a new section of each course (InstitutionCourse)
+    suggests, as {course id: number}, None without any: the first one that nobody has from 001 up,
+    or, in the offers of free courses, from 999 down, so both kinds do not meet """
+    numbers = range(MIN_NUMBER, MAX_NUMBER + 1)
+    if offer.is_free:
+        numbers = numbers[::-1]
+    return { course_id: next((number for number in numbers if number not in taken), None)
+        for course_id, taken in taken_in_term(offer, courses).items() }
+
 def offer_sections(offer: PlanOffer, course_ids) -> list:
     """ Return the sections of the offer, and the ones of the courses of the given ids that other
-    offers have in its term, by their numbers """
+    offers of its kind, of free courses or not, have in its term, by their numbers """
     shared = db.and_(CourseSection.offered_course_id.in_(course_ids),
-        CourseSection.year == offer.year, CourseSection.term == offer.term)
+        in_term_of(CourseSection, offer))
     return db.session.scalars(db.select(CourseSection)
         .options(joinedload(CourseSection.offer), joinedload(CourseSection.offered_course),
             joinedload(CourseSection.course),
@@ -123,20 +147,21 @@ def offered_courses(offer: PlanOffer) -> list:
     for section in offer_sections(offer, list(courses)):
         courses.setdefault(section.offered_course_id, OfferedCourse(section.offered_course)) \
             .sections.append(section)
-    for team in find_teams(list(courses), offer.year, offer.term):
+    for team in find_teams(list(courses), offer):
         courses[team.course_id].team = team
     return list(courses.values())
 
 def own_teams(offer: PlanOffer) -> list:
     """ Return the teams of the courses of the offer that only it has in its term: no other offer
-    has the course, nor a section of it. They follow the offer to another term, and are deleted with
-    it """
+    of its kind has the course, nor a section of it. They follow the offer to another term, and are
+    deleted with it """
     in_offer = db.exists().where(PlanCourse.course_id == TeachingTeam.course_id,
         PlanOffer.plan_id == PlanCourse.plan_id, PlanOffer.id != offer.id,
-        PlanOffer.year == offer.year, PlanOffer.term == offer.term)
+        PlanOffer.year == offer.year, PlanOffer.term == offer.term,
+        StudyPlan.id == PlanOffer.plan_id, Degree.id == StudyPlan.degree_id,
+        (Degree.level == FREE_LEVEL).is_(offer.is_free))
     in_section = db.exists().where(CourseSection.offered_course_id == TeachingTeam.course_id,
-        CourseSection.offer_id != offer.id, CourseSection.year == offer.year,
-        CourseSection.term == offer.term)
+        CourseSection.offer_id != offer.id, in_term_of(CourseSection, offer))
     team_ids = [offered.team.id for offered in offered_courses(offer) if offered.team]
     return db.session.scalars(db.select(TeachingTeam)
         .where(TeachingTeam.id.in_(team_ids), ~in_offer, ~in_section)).all()
@@ -145,8 +170,7 @@ def move_teams(teams: list, offer: PlanOffer):
     """ Take the teams to the term of their offer, if it is another one now. The ones of the courses
     that already have a team there are deleted """
     moved = [team for team in teams if (team.year, team.term) != (offer.year, offer.term)]
-    taken = { team.course_id for team in find_teams([team.course_id for team in moved], offer.year,
-        offer.term) }
+    taken = { team.course_id for team in find_teams([team.course_id for team in moved], offer) }
     for team in moved:
         if team.course_id in taken:
             db.session.delete(team)

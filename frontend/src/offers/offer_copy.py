@@ -43,8 +43,8 @@ class OfferCopy:
             if course_id in busy_ids & copied_ids]
         # The coordinators that the courses have in the term of the new offer, in the one of another
         # plan, stay
-        named_ids = { team.course_id for team in find_teams(ids, offer.year, offer.term) }
-        self.teams = [team for team in find_teams(ids, source.year, source.term)
+        named_ids = { team.course_id for team in find_teams(ids, offer) }
+        self.teams = [team for team in find_teams(ids, source)
             if team.course_id not in named_ids]
 
     def add(self):
@@ -58,7 +58,8 @@ class OfferCopy:
         for team in self.teams:
             if team.coordinator_id in professor_ids:
                 db.session.add(TeachingTeam(course_id=team.course_id, year=self.offer.year,
-                    term=self.offer.term, coordinator_id=team.coordinator_id))
+                    term=self.offer.term, is_free=self.offer.is_free,
+                    coordinator_id=team.coordinator_id))
         copied = []
         for section in self.sections:
             copy = new_section(self.offer, section.offered_course_id)

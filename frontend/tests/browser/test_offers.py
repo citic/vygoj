@@ -58,6 +58,27 @@ def test_add_and_edit_offers(page: Page, admin, unit_id):
     expect(rows.nth(1).locator('.name')).to_have_text('2027-I')
     assert page.evaluate('window.isSamePage')
 
+def test_add_a_permanent_offer(page: Page, admin, unit_id):
+    """ The free courses have a form of their own, which suggests a permanent offer, without year
+    nor term. The first section of a course in it gets the number 999 """
+    support.add_degree(app, unit_id, code='ECCI99', level='free', title='Free',
+        plans=[{ 'code': 'ECCI9901', 'start_year': 2020 }])
+    support.add_plan_courses(app, 2, [('PY-1', 'Python', 0, 1)])
+    open_offers(page, admin, unit_id)
+    form, names = page.locator('.floating_form'), page.locator('.offer_list td.name')
+    page.locator('.offer_list [data-form="free_offer_form"]').click()
+    for name, value in (('year', ''), ('term', ''), ('duration', 'indefinite')):
+        expect(form.locator(f'[name="{name}"]')).to_have_value(value)
+    expect(form.locator('[name="year"]')).to_have_attribute('placeholder', 'Permanent')
+    form.locator('[type="submit"]').click()
+    expect(names).to_have_text(['Permanent'])
+    names.locator('a').click()
+    expect(page.locator('#offered_courses_title .term')).to_have_text('Permanent')
+    page.locator('#offered_courses .actions .open_form').first.click()
+    expect(form.locator('[name="number"]')).to_have_value('999')
+    form.locator('[type="submit"]').click()
+    expect(page.locator('.offered_section .choose')).to_have_text('999')
+
 def test_copy_an_offer(page: Page, admin, unit_id):
     """ The button that duplicates an offer suggests the same term of the next year, and tells what
     it copied. The new offer has its sections """

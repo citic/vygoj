@@ -6,6 +6,11 @@ import datetime
 from db import db
 from courses.section_calendar import local_date, today
 
+def period_name(year: int, term: str) -> str:
+    """ Return the name of a term of a year, e.g. 2026-I, or 2026 without term, I without year (0),
+    or an empty text without both """
+    return '-'.join(part for part in (str(year) if year else '', term) if part)
+
 class SectionPeriod:
     """ The part of a section (CourseSection) about its dates, which count in the time zone of the
     judge """

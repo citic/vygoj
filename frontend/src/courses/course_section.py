@@ -34,7 +34,7 @@ from courses.offered_section import OfferedInTerm, SectionProfessor, assigned_id
 from courses.repo_course import RepoCourse, is_course_name, now
 from courses.section_calendar import today
 from courses.section_grade import NO_WEIGHTS
-from courses.section_period import SectionPeriod
+from courses.section_period import SectionPeriod, period_name
 from courses.section_unit import OfferedByUnits, SectionUnit
 from repos.professor_repo import ProfessorRepo
 from units.academic_unit import MAX_CAMPUS_LENGTH, AcademicUnit
@@ -115,6 +115,8 @@ class CourseSection(SectionPeriod, OfferedByUnits, OfferedInTerm, db.Model):
         # Only the units offer sections without a repo
         db.CheckConstraint('course_id IS NOT NULL OR offer_id IS NOT NULL',
             name='course_sections_origin_check'),
+        db.CheckConstraint('NOT is_free OR offer_id IS NOT NULL',
+            name='course_sections_free_check'),
     )
     id = db.Column(db.Integer, primary_key=True)
     # The course of the repo that the section shows, or None in one of an offer whose professors
@@ -332,7 +334,7 @@ class CourseSection(SectionPeriod, OfferedByUnits, OfferedInTerm, db.Model):
     def period(self) -> str:
         """ Return the year and term of the section, e.g. 2026-I, 2026 without term, I without
         year, or an empty text without both """
-        return '-'.join(part for part in (str(self.year) if self.year else '', self.term) if part)
+        return period_name(self.year, self.term)
 
     def values(self) -> dict:
         """ Return the fields of the section that the professor fills in its form, for the
@@ -355,13 +357,14 @@ def current_professors(condition):
     and have not ended. The sections that nobody configured have no end date: they end twice their
     weeks after they start, when the form of a section suggests to archive them, or with their year
     if the unit did not tell when they start. The third term of a year is often in the first months
-    of the next one """
+    of the next one. The ones of indefinite duration, or without a year, do not end """
     date = today()
     weeks = db.func.coalesce(CourseSection.weeks,
         db.case(DURATION_WEEKS, value=CourseSection.duration))
-    in_year = db.or_(CourseSection.year >= date.year,
+    in_year = db.or_(CourseSection.year >= date.year, CourseSection.year == NO_YEAR,
         db.and_(CourseSection.year == date.year - 1, CourseSection.term == TERMS[-1]))
-    in_term = db.or_(CourseSection.start_date + weeks * 14 >= date,
+    in_term = db.or_(CourseSection.duration == INDEFINITE,
+        CourseSection.start_date + weeks * 14 >= date,
         db.and_(CourseSection.start_date.is_(None), in_year))
     return db.select(SectionProfessor.user_id).join(CourseSection,
         CourseSection.id == SectionProfessor.section_id).where(condition,

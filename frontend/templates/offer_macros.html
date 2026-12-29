@@ -11,6 +11,11 @@
 <span class="code">{{ _('Plan %(code)s', code=plan.code) }}</span> {{ plan.title or plan.degree.short_title() }}
 {%- endmacro %}
 
+{#- The id of the template of the form of the offers of a study plan #}
+{%- macro form_id(plan) -%}
+{{ 'free_offer_form' if plan.is_free else 'offer_form' }}
+{%- endmacro %}
+
 {#- The row of a study plan, whose title folds the ones of its offers #}
 {%- macro plan_row(plan, state, tab) %}
                 <tr class="plan" id="offers_of_plan_{{ plan.id }}" data-level="1" data-state="{{ state }}">
@@ -20,7 +25,7 @@
 {%- if tab.can_edit %}
                   <td class="actions">
 {%-   if state != 'preparation' %}
-{{- degree_macros.form_button('add_circle', _('Add an offer'), _('Add an offer to plan %(plan)s', plan=plan.code), 'offer_form', url_for('add_offer', plan_id=plan.id), tab.next_term) }}
+{{- degree_macros.form_button('add_circle', _('Add an offer'), _('Add an offer to plan %(plan)s', plan=plan.code), form_id(plan), url_for('add_offer', plan_id=plan.id), tab.first_values[plan.id]) }}
 {%-   endif %}
                   </td>
 {%- endif %}
@@ -49,8 +54,8 @@
 {%- if tab.can_edit %}
                   <td class="actions">
 {{- publish_button(offer, names) }}
-{{- degree_macros.form_button('edit', _('Edit'), _('Edit offer %(offer)s of plan %(plan)s', **names), 'offer_form', url_for('edit_offer', offer_id=offer.id), offer.values()) }}
-{{- degree_macros.form_button('content_copy', _('Duplicate'), _('Duplicate offer %(offer)s of plan %(plan)s in another term, with its sections', **names), 'offer_form', url_for('copy_offer', offer_id=offer.id), {'year': offer.year + 1, 'term': offer.term, 'duration': offer.duration, 'weeks': offer.weeks}) }}
+{{- degree_macros.form_button('edit', _('Edit'), _('Edit offer %(offer)s of plan %(plan)s', **names), form_id(offer.plan), url_for('edit_offer', offer_id=offer.id), offer.form_values()) }}
+{{- degree_macros.form_button('content_copy', _('Duplicate'), _('Duplicate offer %(offer)s of plan %(plan)s in another term, with its sections', **names), form_id(offer.plan), url_for('copy_offer', offer_id=offer.id), offer.copy_values()) }}
 {{- degree_macros.delete_button(url_for('delete_offer', offer_id=offer.id), _('Delete offer %(offer)s of plan %(plan)s with its sections, also the ones that their professors already configured?', **names), _('Delete offer %(offer)s of plan %(plan)s', **names)) }}
                   </td>
 {%- endif %}
@@ -90,15 +95,21 @@
           </div>
 {%- endmacro %}
 
-{#- The form of an offer, which the buttons of the table open #}
-{%- macro offer_form(tab) %}
-          <template id="offer_form">
+{#- The form of an offer, and the one of an offer of free courses, which may have neither year nor
+    term, which the buttons of the table open #}
+{%- macro offer_forms(tab) %}
+{{- offer_form('offer_form', tab.form) }}
+{{- offer_form('free_offer_form', tab.free_form, {'placeholder': _('Permanent'), 'title': _('An offer without a year is permanent, and one without a term is of the whole year')}) }}
+{%- endmacro %}
+
+{%- macro offer_form(id, form, year_help={}) %}
+          <template id="{{ id }}">
             <form class="floating_form" aria-label="{{ _('Course offer') }}">
-{{- degree_macros.floating_field(tab.form.year) }}
-{{- degree_macros.floating_field(tab.form.term) }}
-{{- degree_macros.floating_field(tab.form.start_date, title=_('Optional. The first day of the lessons')) }}
-{{- degree_macros.floating_field(tab.form.duration) }}
-{{- degree_macros.floating_field(tab.form.weeks, placeholder=_('Optional')) }}
+{{- degree_macros.floating_field(form.year, **year_help) }}
+{{- degree_macros.floating_field(form.term) }}
+{{- degree_macros.floating_field(form.start_date, title=_('Optional. The first day of the lessons')) }}
+{{- degree_macros.floating_field(form.duration) }}
+{{- degree_macros.floating_field(form.weeks, placeholder=_('Optional')) }}
 {{- degree_macros.form_actions() }}
             </form>
           </template>

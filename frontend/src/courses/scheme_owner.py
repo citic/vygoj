@@ -9,6 +9,7 @@ students of others. See "Assessment of a team" in design/readme.adoc """
 from flask_babel import gettext
 
 from courses.assessment_scheme import AssessmentScheme
+from courses.offered_section import team_period
 from courses.rubric import Rubric, sections_using_items, tree_items
 from courses.scheme_tree import section_label, sections_using
 from courses.section_team import SectionTeam, configured_ids
@@ -114,7 +115,7 @@ def owner_label(item) -> str:
     text if it was deleted """
     if item.owner_team is not None:
         return gettext('the sections of %(name)s in %(period)s', name=item.owner_team.course.code,
-            period=item.owner_team.period())
+            period=team_period(item.owner_team))
     return section_label(item.owner_section) if item.owner_section is not None else ''
 
 def applied_scheme(sections: list) -> AssessmentScheme | None:

@@ -424,7 +424,7 @@ def test_requests_wait_for_each_other(configured, people):
     answers = []
     course_id = support.institution_course_id(app, 'CI-0112')
     with app.app_context():
-        lock_teams([course_id], YEAR, 'I')
+        lock_teams([course_id], PlanOffer.find(1))
         change = threading.Thread(target=lambda: answers.append(save(configured, 2, cost='8')))
         change.start()
         change.join(0.5)

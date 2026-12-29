@@ -21,7 +21,8 @@ from data_table import fold
 from db import commit_unique, db
 from degrees.plan_course import InstitutionCourse, bare_code
 from forms import clean_line
-from offers.offered_course import OfferedSection, new_section, offer_sections, taught_courses
+from offers.offered_course import (OfferedSection, new_section, offer_sections, taken_in_term,
+    taught_courses)
 from offers.offered_section_form import OfferedSectionForm
 from offers.plan_offer import MAX_OFFER_SECTIONS, PlanOffer
 from offers.professor_search import ProfessorIndex, professor_view
@@ -80,7 +81,7 @@ class SectionImport: # pylint: disable=too-many-instance-attributes
         courses = taught_courses(offer.plan)
         # The professors and coordinators who configure the sections of these courses wait until the
         # request ends, so the import changes the ones that it read
-        lock_teams(list(courses), offer.year, offer.term)
+        lock_teams(list(courses), offer)
         # The courses of the offer by their codes, and its sections by their course and number. The
         # course may have sections with the same number in the campus of another unit
         self.courses = { bare_code(offered.course.code): offered.course
@@ -89,6 +90,9 @@ class SectionImport: # pylint: disable=too-many-instance-attributes
         self.stored = { (section.offered_course_id, section.number): section
             for section in sections
             if section.campus_code == campus_code or section.unit.id == offer.unit.id }
+        # The numbers of the sections of the courses in the term, also of the ones that the offer
+        # does not show, e.g. the free ones
+        self.taken = taken_in_term(offer, [offered.course for offered in courses.values()])
         self.count = sum(section.offer_id == offer.id for section in sections)
         self.professors = ProfessorIndex()
         self.virtualities = virtuality_names()
@@ -142,6 +146,9 @@ class SectionImport: # pylint: disable=too-many-instance-attributes
             told = { 'virtuality': 'virtuality', 'room': 'room', 'lesson_times': 'schedule' }
             return self.compare(self.stored[key], { name: value for name, value in values.items()
                 if row.values.get(told[name]) }, found, missing)
+        if form.number.data in self.taken[course.id]:
+            raise SectionError(gettext('the course has another section with this number, which is'
+                ' not of the offer'))
         section = new_section(self.offer, course.id)
         section.number = form.number.data
         return ImportedSection(course, section, { **values, 'professor_ids': list(found) },

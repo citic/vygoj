@@ -65,14 +65,14 @@
 {%- if team.coordinates %}
         <div class="team_note">
 {%-   if team.shown_sections|length > 1 %}
-          <p>{{ _('You coordinate %(name)s in %(period)s: these settings are the ones of all its sections, %(numbers)s. Only their periods may differ, and each one has its own password, which its professors choose.', name=it.course_name, period=it.section.period(), numbers=it.team_numbers) }}</p>
+          <p>{{ _('You coordinate %(name)s in %(period)s: these settings are the ones of all its sections, %(numbers)s. Only their periods may differ, and each one has its own password, which its professors choose.', name=it.course_name, period=it.section.team_period(), numbers=it.team_numbers) }}</p>
 {%-   else %}
-          <p>{{ _('You coordinate %(name)s in %(period)s, so only you change these settings. The other sections that the course gets in the term will share them, but their periods and passwords.', name=it.course_name, period=it.section.period()) }}</p>
+          <p>{{ _('You coordinate %(name)s in %(period)s, so only you change these settings. The sections that the course gets later will share them, but their periods and passwords.', name=it.course_name, period=it.section.team_period()) }}</p>
 {%-   endif %}
         </div>
 {%- elif team.coordinator %}
         <div class="team_note">
-          <p>{{ _('%(coordinator)s coordinates %(name)s in %(period)s, and changes these settings, which all its sections share. You only change the enrollment password of yours: ask them for any other change.', coordinator=team.coordinator.fullname or team.coordinator.username, name=it.course_name, period=it.section.period()) }}</p>
+          <p>{{ _('%(coordinator)s coordinates %(name)s in %(period)s, and changes these settings, which all its sections share. You only change the enrollment password of yours: ask them for any other change.', coordinator=team.coordinator.fullname or team.coordinator.username, name=it.course_name, period=it.section.team_period()) }}</p>
         </div>
 {%- endif %}
 {%- endmacro %}

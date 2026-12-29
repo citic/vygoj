@@ -506,23 +506,25 @@ def add_offered_section(app: flask.Flask, offer_id: int, code: str, professors: 
         course = InstitutionCourse.with_code(institution.id, code)
         section = CourseSection(offer_id=offer.id, offered_course_id=course.id,
             course_name=course.section_name(), configured=False, institution_id=institution.id,
-            unit_ids=[unit.id], **{ 'year': offer.year, 'term': offer.term, 'campus': campus,
-            'campus_code': campus_code, 'number': 1, 'modality': 'regular',
-            'currency': 'USD', 'virtuality': 'in_person', **offer.section_dates(), **fields })
+            unit_ids=[unit.id], is_free=offer.is_free, **{ 'year': offer.year,
+            'term': offer.term, 'campus': campus, 'campus_code': campus_code, 'number': 1,
+            'modality': 'regular', 'currency': 'USD', 'virtuality': 'in_person',
+            **offer.section_dates(), **fields })
         section.professor_ids = [professor.id for professor in professors]
         section.lesson_times = parse_schedule(schedule)
         db.session.add(section)
         db.session.commit()
         return section.id
 
-def add_team(app: flask.Flask, code: str, coordinator: TestUser | None, year: int = NEXT_YEAR,
-        term: str = 'I'):
-    """ Make the user coordinate the course of the given code in the term, instead of who did, as
-    the form of the unit does, or nobody (None) """
+def add_team(app: flask.Flask, code: str, coordinator: TestUser | None, **period):
+    """ Make the user coordinate the course of the given code in the period, the term I of NEXT_YEAR
+    by default (year, term, and is_free, for the free courses), instead of who did, as the form of
+    the unit does, or nobody (None) """
+    period = { 'year': NEXT_YEAR, 'term': 'I', 'is_free': False, **period }
     with app.app_context():
         course_id = db.session.scalar(db.select(InstitutionCourse.id).filter_by(code=code))
-        team = db.session.scalar(db.select(TeachingTeam).filter_by(course_id=course_id, year=year,
-            term=term)) or TeachingTeam(course_id=course_id, year=year, term=term)
+        team = db.session.scalar(db.select(TeachingTeam).filter_by(course_id=course_id,
+            **period)) or TeachingTeam(course_id=course_id, **period)
         team.coordinator_id = coordinator and coordinator.id
         db.session.add(team)
         db.session.commit()
