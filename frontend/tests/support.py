@@ -516,6 +516,14 @@ def add_offered_section(app: flask.Flask, offer_id: int, code: str, professors: 
         db.session.commit()
         return section.id
 
+def section_values(app: flask.Flask, *names) -> list:
+    """ Return the values of the given names of the sections of the database, by their ids: a value,
+    or a tuple of several ones """
+    with app.app_context():
+        rows = [tuple(getattr(section, name) for name in names) for section in
+            db.session.scalars(db.select(CourseSection).order_by(CourseSection.id))]
+    return [row[0] if len(names) == 1 else row for row in rows]
+
 def add_team(app: flask.Flask, code: str, coordinator: TestUser | None, **period):
     """ Make the user coordinate the course of the given code in the period, the term I of NEXT_YEAR
     by default (year, term, and is_free, for the free courses), instead of who did, as the form of

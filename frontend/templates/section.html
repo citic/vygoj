@@ -65,7 +65,7 @@
 {%- if team.coordinates %}
         <div class="team_note">
 {%-   if team.shown_sections|length > 1 %}
-          <p>{{ _('You coordinate %(name)s in %(period)s: these settings are the ones of all its sections, %(numbers)s. Only their periods may differ, and each one has its own password, which its professors choose.', name=it.course_name, period=it.section.team_period(), numbers=it.team_numbers) }}</p>
+          <p>{{ _('You coordinate %(name)s in %(period)s: these settings are the ones of all its sections, %(numbers)s. Only their periods may differ, and each one has its own password, which its professors choose, or you if it has none.', name=it.course_name, period=it.section.team_period(), numbers=it.team_numbers) }}</p>
 {%-   else %}
           <p>{{ _('You coordinate %(name)s in %(period)s, so only you change these settings. The sections that the course gets later will share them, but their periods and passwords.', name=it.course_name, period=it.section.team_period()) }}</p>
 {%-   endif %}
@@ -169,12 +169,15 @@
             <small class="field_error">{{ error }}</small>
 {%-   endfor %}
 {%- else %}
-            {#- Who coordinates the course without teaching the section #}
+            {#- Who coordinates the course without teaching the section, which has professors #}
             <small class="hint">{{ _('The professors of each section choose its enrollment password. Without it, any user may enroll.') }}</small>
 {%- endif %}
             <p class="check">{{ it.form.manual_enroll() }} {{ it.form.manual_enroll.label }}</p>
 {%- if not it.team or it.team.teaches %}
             <small class="hint">{{ _('You add the students in the Students tab of the section, with their emails or with a CSV or TSV file.') }}</small>
+{%- endif %}
+{%- if it.team and it.team.coordinates and it.team.self_taught %}
+            <small class="hint self_taught">{{ _('In the sections without a professor, nobody adds the students: they only enroll by themselves.') }}</small>
 {%- endif %}
 {%- for error in it.form.manual_enroll.errors %}
             <small class="field_error">{{ error }}</small>
@@ -293,7 +296,7 @@
 {%- else %}
         <h2>{{ it.title }}</h2>
 {%-   if not it.team.teaches %}
-        <p class="section_professors">{{ _('Professors: %(names)s', names=it.section.professor_names() or _('not assigned')) }}</p>
+        <p class="section_professors">{{ it.section.no_professors() if it.section.is_self_taught else _('Professors: %(names)s', names=it.section.professor_names() or _('not assigned')) }}</p>
 {%-   endif %}
 {{- headers.version_facts(it.section.commit, it.section_code, section_update()) }}
 {%-   if it.sees_course %}

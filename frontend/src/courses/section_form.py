@@ -186,12 +186,12 @@ class SectionForm(flask_wtf.FlaskForm):
     def edit_team(self, team: SectionTeam):
         """ Make the form edit the settings that the section shares with its team: all of them are
         read only for its professors if somebody else coordinates the course, but its password,
-        which only they see. The coordinator chooses whether the sections with the same period
-        change it too """
+        which only they see, or the coordinator if the section has no professors. The coordinator
+        chooses whether the sections with the same period change it too """
         self.team, self.read_only = team, not team.may_configure
         if self.read_only:
             self.fix({ *SECTION_FIELDS, 'course_id' } - self.fixed)
-        if not team.teaches:
+        if not team.sees_password:
             del self.password
         same_period = team.in_same_period() if team.coordinates else []
         if same_period:
@@ -230,8 +230,8 @@ class SectionForm(flask_wtf.FlaskForm):
 
     def validate(self, extra_validators=None) -> bool:
         """ Check the fields, and the rules between them: the weeks of a section that is not
-        indefinite, the numbers, the dates in order, and at least one method of enrollment. Who only
-        changes the password does not answer for the other settings """
+        indefinite, the numbers, the dates in order, and at least one method of enrollment that
+        somebody attends. Who only changes the password does not answer for the other settings """
         valid = super().validate(extra_validators)
         if self.read_only:
             return valid
@@ -257,10 +257,21 @@ class SectionForm(flask_wtf.FlaskForm):
             self.archive_date.errors.append(
                 gettext('The archive date must not be before the start and end dates.'))
             valid = False
-        if not self.self_enroll.data and not self.manual_enroll.data:
+        # Both are checked, so the page shows the errors of all the fields
+        return all([self.check_units(), self.check_enrollment(), valid])
+
+    def check_enrollment(self) -> bool:
+        """ Check that the section has a method of enrollment, and not only the manual one if no
+        section of its team has a professor who adds the students. Errors go to the field """
+        if self.self_enroll.data:
+            return True
+        if not self.manual_enroll.data:
             self.manual_enroll.errors.append(gettext('Choose at least one method of enrollment.'))
-            valid = False
-        return self.check_units() and valid
+        elif self.team is not None and all(section.is_self_taught
+                for section in self.team.sections):
+            self.manual_enroll.errors.append(gettext('Without a professor, nobody adds the'
+                ' students. Enable self-enrollment.'))
+        return not self.manual_enroll.errors
 
     def check_units(self) -> bool:
         """ Check the units that offer the section: not repeated, at most MAX_SECTION_UNITS, and

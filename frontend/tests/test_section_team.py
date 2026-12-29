@@ -67,12 +67,8 @@ def save(client, section_id: int = 1, **fields):
     return client.post(f'/section/{section_id}', data=data)
 
 def stored(*names) -> list:
-    """ Return the values of the given names of the sections of the database, by their ids: a value,
-    or a tuple of several ones """
-    with app.app_context():
-        rows = [tuple(getattr(section, name) for name in names) for section in
-            db.session.scalars(db.select(CourseSection).order_by(CourseSection.id))]
-    return [row[0] if len(names) == 1 else row for row in rows]
+    """ Return the values of the given names of the sections (support.section_values()) """
+    return support.section_values(app, *names)
 
 def change_sections(section_ids: tuple, **fields):
     """ Change the fields of the sections of the given ids in the database """

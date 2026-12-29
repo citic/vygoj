@@ -15,7 +15,7 @@ from werkzeug.datastructures import MultiDict
 from activity_log import log_event
 from courses.course_section import CourseSection
 from courses.offered_section import MAX_SECTION_PROFESSORS, VIRTUALITIES
-from courses.section_repository import join_team
+from courses.section_repository import join_team, suggest_modality
 from courses.section_team import lock_teams
 from data_table import fold
 from db import commit_unique, db
@@ -221,6 +221,8 @@ class SectionImport: # pylint: disable=too-many-instance-attributes
         for imported in new + changed:
             for name, value in imported.changes.items():
                 setattr(imported.section, name, value)
+        for imported in changed:
+            suggest_modality(imported.section)
         for imported in new:
             join_team(imported.section)
             db.session.add(imported.section)

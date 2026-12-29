@@ -83,6 +83,12 @@ class SectionTeam:
         it, and archives it: who coordinates its course, or its professors if nobody does """
         return self.coordinates or (self.teaches and self.team is None)
 
+    @property
+    def sees_password(self) -> bool:
+        """ Whether the logged user sees and chooses the enrollment password of the section: its
+        professors, or who coordinates its course if it has none """
+        return self.teaches or (self.coordinates and not self.section.professor_links)
+
     @functools.cached_property
     def sections(self) -> list:
         """ The sections that share their settings, by their numbers: the ones of the course in the
@@ -100,6 +106,12 @@ class SectionTeam:
     def shown_sections(self) -> list:
         """ The sections without the ones of the offers in preparation, for the pages """
         return [section for section in self.sections if section.is_shown()]
+
+    @property
+    def self_taught(self) -> list:
+        """ The sections that the pages show whose students learn by themselves: nobody adds them,
+        assesses their concepts, nor grades their tasks """
+        return [section for section in self.shown_sections if section.is_self_taught]
 
     def log_values(self) -> dict:
         """ Return the code of the team for the events of the activity log about a change that its

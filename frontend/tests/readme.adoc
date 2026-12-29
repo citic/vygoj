@@ -200,6 +200,9 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | `test_free_offers.py`
 | The offers of the free courses (#253): permanent, of a year, or of a term, with any duration, the ones that the form suggests, their errors, and their copy, their sections, numbered from 999 down, and apart from the ones that the unit offers for its degrees in the same term, also in the import, the schedule, the deletion of an offer, and who coordinates them, and the professors who configure a permanent section.
 
+| `test_self_taught_sections.py`
+| The sections of the free courses without a professor (#253): the modality and weights that they start with, in the form of the unit, an import, and a copy, the warning of the ones that nobody configures, their settings and password, which who coordinates their course changes without seeing their students, their enrollment, only by themselves, and the sections of the degrees that wait for a professor.
+
 | `test_offered_sections.py`
 | The sections of the offers in the page of their unit (#249): the forms that add, change, and delete them, with their errors and limits, what they take from the unit and the offer, the courses that several plans share, the ones that leave their plan, the offers deleted with sections, the tabs of the courses in the curriculum of the plan, in each emphasis, the neighbors, corequisites, and lessons of the schedule of the week, also the ones that other units published, who sees and changes them, the names that are not public, the search of professors, the pages and lists of sections that never show the ones of an offer in preparation, the unused schemes, and the events of the log.
 
@@ -496,7 +499,7 @@ The tests of the client are in `browser/` (<<browser>>):
 | A professor who finds a section of an offer in their home page and configures it with their repo, with the fields of the unit read only and the dates estimated from the ones of the offer (#249, #176), the scheme of a section without a repo, the question that the unit answers to remove them, and the pages in a phone.
 
 | `browser/test_section_team.py`
-| Who coordinates a course configures and updates all its sections, and applies their assessment, from the page of one that they do not teach (#176), a professor of it only changes the password of their section and reads its assessment, and the pages in a phone.
+| Who coordinates a course configures and updates all its sections, and applies their assessment, from the page of one that they do not teach (#176), or that has no professor, whose password they choose (#253), a professor of it only changes the password of their section and reads its assessment, and the pages in a phone.
 
 | `browser/test_curriculum.py`
 | The curriculum of a study plan in the page of a unit (#246): the widths and colors of its boxes, the form that adds, changes, and deletes a course, with the courses and units found while the user writes, and the unit that the code chooses, the boxes dragged with the mouse and moved with the keyboard, the moves that fail, the arrows of the requisites, which no box covers, and their highlight, the requisites to review, the emphases, whose changes the address of the page follows, and the dots of their courses, the electives, the list of a phone, the copy of a plan, and the import of its courses from a file.

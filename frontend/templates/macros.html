@@ -209,7 +209,7 @@
 {%- endif %}
                             <td class="period">{{ section.period() }}</td>
 {%- if coordinated %}
-                            <td class="professors">{{ section.professor_names() }}</td>
+                            <td class="professors">{{ section.professor_names() or section.no_professors() }}</td>
 {%- endif %}
                             <td class="campus">{{ section_place(section) }}</td>
 {%- if scheduled %}

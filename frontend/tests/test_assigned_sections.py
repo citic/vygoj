@@ -33,7 +33,7 @@ SCHEDULE_TEXT = 'Tue 17:00-18:50, Fri 17:00-18:50 · Aula 102 · Slightly virtua
 # send or sends as they are
 FORM = { 'duration': 'semester', 'weeks': '18', 'start_date': f'{YEAR}-03-15',
     'end_date': f'{YEAR}-07-17', 'archive_date': '', 'modality': 'regular', 'self_enroll': 'y',
-    'password': 'abc', 'cost': '0', 'currency': 'USD', 'save': 'Save' }
+    'password': 'open sesame', 'cost': '0', 'currency': 'USD', 'save': 'Save' }
 
 @pytest.fixture(name='people')
 def fixture_people(units, make_user, professor, course_repo) -> dict:
@@ -200,14 +200,14 @@ def test_configure_without_repo(teaching, units, people, log_events):
             (f'{YEAR}-I', 1, 'Rodrigo Facio', 11)
         assert (section.institution_id, section.unit_ids) == (units['UCR'], [units['ECCI']])
         assert (section.start_date.isoformat(), section.weeks, section.password) == \
-            (f'{YEAR}-03-15', 18, 'abc')
+            (f'{YEAR}-03-15', 18, 'open sesame')
         assert section.configured and section.course is None and section.offer_id == 1
         assert section.assessment_scheme.owner_section == section
         assert [part.weight for part in section.assessment_scheme.components] == [0, 0]
     event, = log_events('section_edit')
     assert (event['course'], event['section_code']) == ('CI0112', f'{YEAR}a11001')
     assert event['data']['changes']['configured'] == [False, True]
-    assert 'abc' not in str(event)
+    assert 'open sesame' not in str(event)
     page = taught(teaching)
     assert 'to configure' not in page and shown_schedules(page) == [SCHEDULE_TEXT]
     # The other professor teaches the section too, already configured
@@ -353,7 +353,7 @@ def test_unit_deletes_configured_section(client, configured, log_events):
     question that tells it """
     client.login(configured['dean'])
     page = html.unescape(client.get('/unit/3?offer=1').text)
-    assert 'Its professors already configured it' in page
+    assert 'It is already configured' in page
     assert client.post('/admin/offers/1/sections/1/delete').status_code == 200
     assert section_ids() == [] and log_events('offered_section')[-1]['data']['action'] == 'delete'
     with app.app_context():

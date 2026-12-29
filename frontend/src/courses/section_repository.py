@@ -73,9 +73,12 @@ def repo_error(sections: list, course: RepoCourse | None) -> str | None:
             numbers=section_numbers(renamed), old=renamed[0].course_name)
     return None
 
-def first_weights(course: RepoCourse) -> tuple:
+def first_weights(course: RepoCourse, is_self_taught: bool = False) -> tuple:
     """ Return the weights that the assessment scheme of a section starts with when it shows the
-    course (default_weights()) """
+    course (default_weights()). Nobody assesses the concepts of a section without professors, so
+    only its exercises weigh """
+    if is_self_taught:
+        return default_weights(has_concepts=False)
     version = CourseController.load_course(course)
     return default_weights(bool(version and course_counts(version)['concepts']))
 
@@ -85,7 +88,7 @@ def show_repo(section: CourseSection, course: RepoCourse | None, commit: str | N
     section.course, section.commit = course, commit
     # A new section has no id yet
     if course is not None and section.assessment_scheme.owner_section is section:
-        section.assessment_scheme.weigh_catalog(first_weights(course))
+        section.assessment_scheme.weigh_catalog(first_weights(course, section.is_self_taught))
 
 class RepoChanges(typing.NamedTuple):
     """ What the students of a section would lose with another repo """
@@ -126,6 +129,7 @@ def join_team(section: CourseSection):
     team = SectionTeam(section)
     others = [other for other in team.sections if other != section]
     section.assessment_scheme = applied_scheme(others) or section.assessment_scheme
+    section.modality = section.first_modality()
     model = next((other for other in others if other.configured), None)
     if model is None:
         return
@@ -133,6 +137,14 @@ def join_team(section: CourseSection):
         setattr(section, name, getattr(model, name))
     if model.course is not None and team.shares(model.course):
         show_repo(section, model.course, model.commit)
+
+def suggest_modality(section: CourseSection):
+    """ Give a stored section of an offer the modality that it starts with, after the unit changed
+    its professors, unless somebody configured it or a section of its team, which share it """
+    # The caller commits the changes of the section, and handles their errors
+    with db.session.no_autoflush:
+        if not any(other.configured for other in (section, *SectionTeam(section).sections)):
+            section.modality = section.first_modality()
 
 # Versions of the repo -----------------------------------------------------------------------------
 

@@ -71,6 +71,7 @@ class OfferCopy:
             copy.room, copy.lesson_times = section.room, section.lesson_times
             copy.professor_ids = [user_id for user_id in section.professor_ids
                 if user_id in professor_ids]
+            copy.modality = copy.first_modality()
             db.session.add(copy)
         self.sections = copied
 

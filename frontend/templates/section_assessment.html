@@ -413,6 +413,9 @@
 {%-   if it.to_move.count and not previewing %}
           <p class="other_assessments">{{ ngettext('Section %(numbers)s still has its own assessment. When you apply this one, it replaces it, unless the section would lose grades.', 'Sections %(numbers)s still have other assessments. When you apply this one, it replaces them, unless some section would lose grades.', it.to_move.count, numbers=it.to_move.numbers) }}</p>
 {%-   endif %}
+{%-   if it.self_taught.count %}
+          <p class="self_taught">{{ ngettext('Section %(numbers)s has no professor, so nobody assesses its concepts nor grades its tasks: its students only get a grade from the exercises.', 'Sections %(numbers)s have no professor, so nobody assesses their concepts nor grades their tasks: their students only get a grade from the exercises.', it.self_taught.count, numbers=it.self_taught.numbers) }}</p>
+{%-   endif %}
         </div>
 {%- elif team.coordinator %}
         <div class="team_note">

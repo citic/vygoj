@@ -17,7 +17,7 @@
 {#- What the button that deletes a section has: the one of its row, or, in the curriculum, the one
     of its form #}
 {%- macro delete_data(section, course, it) %}
-{%- set names = {'number': section.padded_number(), 'name': course.code} %} data-delete-url="{{ url_for('delete_offered_section', offer_id=it.offer.id, section_id=section.id, emphasis=it.emphasis_id) }}" data-delete-question="{{ _('Delete section %(number)s of %(name)s? Its professors already configured it, and will lose its settings.', **names) if section.configured else _('Delete section %(number)s of %(name)s?', **names) }}"
+{%- set names = {'number': section.padded_number(), 'name': course.code} %} data-delete-url="{{ url_for('delete_offered_section', offer_id=it.offer.id, section_id=section.id, emphasis=it.emphasis_id) }}" data-delete-question="{{ _('Delete section %(number)s of %(name)s? It is already configured, and its settings will be lost.', **names) if section.configured else _('Delete section %(number)s of %(name)s?', **names) }}"
 {%- endmacro %}
 
 {#- The repo that the professors of the section chose for it, for who manages the unit #}
@@ -35,7 +35,7 @@
     no links #}
 {%- macro professor_names(section, it, links=true) %}
 {%- for link in it.professors[section.id] %}{{ professor_name(link.user, links) }}{{ ', ' if not loop.last }}
-{%- else %}<span class="missing">{{ _('To be assigned') }}</span>{% endfor %}
+{%- else %}<span class="missing">{{ section.no_professors() }}</span>{% endfor %}
 {%- endmacro %}
 
 {#- Who coordinates a course of the offer (OfferedCourse) in its term. For who names them, a button
@@ -264,6 +264,11 @@
                 <button type="button" class="button small outline neutral" data-view="table" aria-pressed="true"><span class="symbol material-symbols-outlined" aria-hidden="true">table_rows</span> {{ _('Table') }}</button>
                 <button type="button" class="button small outline neutral" data-view="curriculum" aria-pressed="false"><span class="symbol material-symbols-outlined" aria-hidden="true">grid_view</span> {{ _('Curriculum') }}</button>
               </div>
+{%-   if it.unattended %}
+              <ul class="message_log unattended_note">
+                <li data-category="warning"><span class="icon" aria-hidden="true">warning</span><p>{{ _('Nobody coordinates %(courses)s, so nobody can configure the sections without a professor, and students cannot enroll in them. Press “not assigned” to choose who coordinates each course.', courses=it.unattended|join(', ')) }}</p></li>
+              </ul>
+{%-   endif %}
 {{- section_table(it) }}
 {{- section_curriculum(it) }}
 {{- week_schedule(it) }}
@@ -287,6 +292,9 @@
                   <input type="text" id="{{ it.form.professor_ids.id }}" maxlength="120" autocomplete="off" placeholder="{{ _('Name or email') }}">
                 </div>
                 <output class="state" for="{{ it.form.professor_ids.id }}"></output>
+{%- if it.offer.is_free %}
+                <small class="hint">{{ _('Optional. Without a professor, the students learn by themselves, and who coordinates the course configures the section.') }}</small>
+{%- endif %}
               </div>
 {{- degree_macros.floating_field(it.form.schedule, placeholder=_('Mon 9:00-12:00, Thu 10:00-12:00')) }}
 {{- degree_macros.floating_field(it.form.room, placeholder=_('Optional')) }}

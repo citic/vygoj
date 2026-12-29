@@ -144,6 +144,22 @@ class OfferedInTerm:
         """ Return the names of the professors of the section, separated by commas """
         return ', '.join(user.fullname or user.username for user in self.professors)
 
+    @property
+    def is_self_taught(self) -> bool:
+        """ Whether the students of the section learn by themselves: it is of a free course (#253)
+        and has no professors. The other sections without them wait for the unit to assign them
+        """
+        return bool(self.is_free and not self.professor_links)
+
+    def no_professors(self) -> str:
+        """ Return what the pages tell in the place of the professors of a section without them """
+        return gettext('Without a professor') if self.is_self_taught else gettext('To be assigned')
+
+    def first_modality(self) -> str:
+        """ Return the modality of study (MODALITIES) that the section of an offer starts with,
+        until somebody chooses another one in its settings """
+        return 'self_paced' if self.is_self_taught else 'regular'
+
     def is_taught_by(self, user_id: int) -> bool:
         """ Return whether the user of the given id is a professor of the section """
         return user_id in self.professor_ids

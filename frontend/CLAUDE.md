@@ -199,7 +199,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     not exist out of it: `CourseSection.find()` never returns them, and a query of sections must
     leave them out (`shown_condition()`). The free sections (`is_free`, #253) are never mixed with
     the other ones of their course: find the sections or the team of a course in a term with
-    `in_term_of()`, never only by the year and term. The unit always decides their `UNIT_FIELDS`,
+    `in_term_of()`, never only by the year and term. A free section without professors is
+    `is_self_taught`: nobody assesses its students, and who coordinates its course configures it
+    (see "Sections without a professor" in `design/readme.adoc`). The unit always decides their `UNIT_FIELDS`,
     read only in the form of the professor. They never leave the offer, which is not deleted nor
     unpublished while they have students (`is_used()` of `section_roster.py`), and students enroll
     by themselves only once a professor saved their settings (`configured`).
@@ -210,7 +212,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `CourseController.section_course()`, which gives an empty course. `repo_changes()` tells what
     the students would lose with another repo, and `show_repo()` changes it (see "Repository of a
     section" in `design/readme.adoc`). A new section of an offer takes the settings, repo, and
-    assessment of its team with `join_team()`.
+    assessment of its team with `join_team()`, and `suggest_modality()` follows the changes of its
+    professors until somebody configures it.
     `section_schedule.py`: the lessons (`section_lessons` table), `parse_schedule()`, which reads
     the text that people write (`K-V 17-18:50` is Tuesday and Friday), and `write_schedule()`.
   - `section_unit.py`: `OfferedByUnits`, the part of `CourseSection` about who offers it: its
@@ -319,8 +322,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     assessment, the update, and the archive ask. `find()` stops the others, and locks the team
     before a change (`lock_teams()`, after the units, if both). A new setting goes to
     `SHARED_FIELDS`, the same in all the sections, or to `OWN_PERIOD_FIELDS`, or is of each section,
-    as the password, which who coordinates never sees (see "Settings of a team" in
-    `design/readme.adoc`).
+    as the password, which who coordinates only sees in a section without professors
+    (`sees_password`, see "Settings of a team" in `design/readme.adoc`).
   - `section_form.py`: `SectionForm`, the form of new sections (several numbers at once) and of the
     settings of a section (`of_team()`), with the fields that the logged user cannot change read
     only, whatever a request sends (`fix()`).

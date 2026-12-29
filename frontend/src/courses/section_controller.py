@@ -364,8 +364,8 @@ class SectionController:
 
 def coordinator_page(form: SectionForm, assessment: AssessmentForm, tab: str | None):
     """ Show the page of a section to who coordinates its course without teaching it: its settings
-    and its assessment, which are the ones of every section of the team, but its password, without
-    its students nor their grades """
+    and its assessment, which are the ones of every section of the team, without its students nor
+    their grades, and with its password only if it has no professors (sees_password) """
     section = form.team.section
     viewer = CourseViewer(section.course_name)
     return flask.render_template('section.html', it={
@@ -390,6 +390,9 @@ def assessment_values(assessment: AssessmentForm) -> dict:
         # The sections of the team that have another assessment, which take this one when the
         # coordinator applies it: their numbers and how many they are
         'to_move': { 'numbers': section_numbers(to_move), 'count': len(to_move) },
+        # The ones without professors, whose students only get a grade from the exercises
+        'self_taught': { 'numbers': section_numbers(owner.team.self_taught),
+            'count': len(owner.team.self_taught) },
     }
 
 def section_trees(sections: list) -> dict:

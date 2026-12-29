@@ -141,3 +141,45 @@ def test_pages_fit(page: Page, people, width):
         for path in (home, '/section/1#settings', '/section/1#assessment'):
             page.goto(path)
             assert page.evaluate('document.documentElement.scrollWidth') <= width, (name, path)
+
+def test_section_without_professor(page: Page, admin, professor, course_repo):
+    """ The unit adds a free section without a professor, and a warning asks for who coordinates its
+    course, who configures it with its password, and only sees that students enroll by
+    themselves """
+    assert course_repo
+    unit_id = support.add_school(app)
+    support.add_degree(app, unit_id, code='ECCI99', level='free', title='Free',
+        plans=[{ 'code': 'ECCI9901', 'start_year': 2020 }])
+    support.add_plan_courses(app, 2, [('CI-0112', 'Programación I', 4, None)])
+    support.add_offer(app, 2, year=0, term='', duration='indefinite')
+    log_in(page, admin)
+    page.goto(f'/unit/{unit_id}?offer=1#offered_courses')
+    form, warning = page.locator('.floating_form'), page.locator('.unattended_note')
+    expect(page.locator('.offered_course, .offered_section').first).to_be_visible()
+    expect(warning).to_have_count(0)
+    page.locator('.table_view .actions .open_form').first.click()
+    expect(form.locator('.professors_field .hint')).to_contain_text('Without a professor')
+    form.locator('[type="submit"]').click()
+    expect(page.locator('.table_view .offered_section .section_professors')).to_have_text(
+        'Without a professor')
+    expect(warning).to_contain_text('Nobody coordinates CI-0112')
+    page.locator('.table_view .coordinator .open_form').click()
+    form.locator('[name="coordinator"]').fill('prof')
+    form.locator('[role="option"]').first.click()
+    form.locator('[type="submit"]').click()
+    expect(page.locator('.table_view .coordinator .open_form')).not_to_have_text('not assigned')
+    expect(warning).to_have_count(0)
+    page.context.clear_cookies()
+    log_in(page, professor)
+    page.goto('/section/1#settings')
+    expect(page.locator('.section_tabs [role="tab"]')).to_have_text(['Settings', 'Assessment'])
+    expect(page.locator('#modality')).to_have_value('self_paced')
+    expect(page.locator('.enrollment .self_taught')).to_be_visible()
+    page.select_option('#course_id', label='prof/courses')
+    page.fill('#start_date', '2026-01-01')
+    page.fill('#password', 'open sesame')
+    page.click('.show_password')
+    expect(page.locator('#password')).to_have_attribute('type', 'text')
+    page.click(SAVE)
+    page.wait_for_url('**/#coordinated_courses')
+    assert stored('password') == ['open sesame'] and stored('configured') == [True]

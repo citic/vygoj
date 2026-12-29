@@ -9,7 +9,7 @@ from flask_babel import gettext, ngettext
 from activity_log import log_event
 from courses.course_section import CourseSection
 from courses.section_assistant import SectionAssistant
-from courses.section_repository import join_team, release_version
+from courses.section_repository import join_team, release_version, suggest_modality
 from courses.section_roster import is_used
 from courses.section_team import lock_teams
 from courses.section_work import delete_section
@@ -97,6 +97,7 @@ class OfferedSectionController:
             join_team(section)
         db.session.add(section)
         if not is_new:
+            suggest_modality(section)
             SectionAssistant.refresh(section)
         if not commit_unique():
             # The units are locked, but not the users nor the sections that their professors change

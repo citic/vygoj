@@ -565,6 +565,7 @@ The rest is the same: a plan is duplicated, its courses are imported from a file
 * The duration may be any of them, e.g. _Monthly_ or _Indefinite_, which has no weeks. Who configures each section may change its duration and its dates.
 * The new sections are numbered from 999 down, as `999` and `998`, so they are told apart from the ones of the degrees. You may write another number, if no other section of the course has it in the same term.
 * If a course is also in the study plan of a degree, its open sections and the other ones are never together, though they are in the same term: each offer shows only its own ones, and each kind has its own coordinator.
+* A section may have no professor, for the people who learn by themselves. Add it without choosing professors, and name who coordinates the course, because they configure it (<<self_taught_sections>>). Until then, the page tells you which courses nobody coordinates, and nobody can enroll in those sections.
 
 [[curriculum]]
 ===== Curriculum of a study plan
@@ -932,9 +933,16 @@ An academic unit may name who coordinates a course in a term (<<offers>>), so al
 * The modality, the repository, how the students enroll, and the cost are the same in all the sections. You choose one of your own repositories: to use the one of a colleague, they give you access to it in the Git service, and you add it to your repositories.
 * The dates may be different, e.g. in the sections that start two weeks later for late enrollments. When you save the dates of a section, the ones with the same dates change too, unless you uncheck _Also change the period_. The others wait until you save their own: the list tells how many sections are left to configure.
 * _Update_ takes all the sections to the last _Pull_ of the repository at once. If a change moves the dates of students who have already worked, or takes from them something that they solved, VygOJ shows it first, for each section, and changes nothing until you accept it.
-* You see neither the students nor the grades of the sections that you do not teach, nor their passwords.
+* You see neither the students nor the grades of the sections that you do not teach, nor their passwords, unless the section has no professors, and then you choose its password.
 * _Archive_ closes one section, and the others go on.
 * The sections that the unit adds later take the same settings and the same assessment, and you only check their dates.
+
+[[self_taught_sections]]
+The open sections _Without a professor_ (<<free_courses>>) are for the people who learn by themselves, and you answer for them if you coordinate their course:
+
+* Choose a repository with the contents and exercises, because nobody else gives them anything to do. The modality that VygOJ suggests is _Self-paced_, and the exercises are 100% of the grade, since nobody assesses the concepts nor grades other tasks. If you apply an assessment with concepts or tasks to all the sections, the students of these ones only get a grade from the exercises.
+* The students only enroll by themselves, with the password that you choose, if any.
+* You do not see who they are, nor their grades. If the unit assigns a professor later, the professor sees them from then on, with all that they did.
 
 The _Assessment_ tab of the same page tells how the students of all the sections are graded: the components of the grade with their weights, the rubrics, and the scales (<<section_assessment>>).
 
