@@ -25,7 +25,7 @@ from courses.concept_assessment import NOTE_FIELDS, ConceptAssessment, check_fie
 from courses.concept_map import Concept
 from courses.contents_view import contents_view
 from courses.course_controller import CourseController
-from courses.course_section import section_code
+from courses.course_section import CourseSection, section_code
 from courses.grade_history import GradeHistory
 from courses.material_points import weights_of
 from courses.requisite_assessments import RequisiteAssessments
@@ -265,6 +265,8 @@ class SectionStudentController:
         """ Change the fields of the JSON body in the open assessment of the concept, or in a new
         one if the concept has none, and answer its state, or 409 with it if its last assessment
         closed, or 400 if the fields are not valid """
+        # A coordinator may be giving another scheme, with another rubric, to the section
+        CourseSection.lock(section_id, shared=True)
         concepts = EditableConcepts(StudentReview.find(section_id, user_id))
         concept = concepts.concept(concept_code)
         try:
@@ -291,6 +293,9 @@ class SectionStudentController:
         rubric of the component or the value of its scale, and the notes) in the grade of the task
         of the given number of the component of tasks of the given id, and answer its state, or
         400 if the fields are not valid. A change that changes nothing is not stored nor logged """
+        # A coordinator may be giving another scheme to the section, whose old components would be
+        # deleted with this grade
+        CourseSection.lock(section_id, shared=True)
         tasks = EditableTasks(StudentReview.find(section_id, user_id))
         component = tasks.component(component_id)
         try:
@@ -316,6 +321,7 @@ class SectionStudentController:
     def open_new(section_id: int, user_id: int, concept_code: str):
         """ Open a new empty assessment of the concept, unless its last one is still open, and
         answer its state """
+        CourseSection.lock(section_id, shared=True)
         concepts = EditableConcepts(StudentReview.find(section_id, user_id))
         concept = concepts.concept(concept_code)
         latest = concepts.record(concept.code).latest()

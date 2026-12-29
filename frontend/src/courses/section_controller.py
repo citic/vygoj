@@ -3,7 +3,9 @@ section, the page of a section for its professor, with the progress of its stude
 the form of its assessment scheme and of its nested schemes (courses/assessment_form.py), or of
 another scheme with a name, which the section may use instead, and the enrollment of users in the
 open sections (courses/course_section.py). Who coordinates the course of a section without teaching
-it only sees its settings, the ones of every section of its team (courses/section_team.py) """
+it only sees its settings and its assessment, the ones of every section of its team
+(courses/section_team.py, courses/scheme_owner.py), which the professors of the sections only read
+then """
 
 import flask
 from flask_babel import gettext, ngettext
@@ -11,13 +13,14 @@ from sqlalchemy.exc import IntegrityError
 
 from activity_log import log_event
 from courses.course_section import (DURATION_WEEKS, MAX_YEAR, MAX_SECTIONS_PER_COURSE, MIN_YEAR,
-    CourseSection, Enrollment, section_code, section_labels, taken_numbers)
+    CourseSection, Enrollment, section_code, section_labels, section_numbers, taken_numbers)
 from courses.assessment_form import (AssessmentForm, SchemeChoiceForm, SchemeFieldsets,
-    assessment_form, choosable_roots, choose_scheme, tree_values)
+    assessment_form, choosable_roots, scheme_errors, tree_values)
 from courses.assessment_scheme import MAX_NAME_LENGTH, AssessmentScheme
 from courses.rubric import (Rubric, Scale, item_name_taken, remove_unused_items,
     sections_using_items)
 from courses.rubric_form import rubric_key, scale_key
+from courses.scheme_owner import SchemeOwner
 from courses.scheme_tree import name_taken, remove_unused, section_label, sections_using
 from courses.course_controller import CourseController
 from courses.course_viewer import CourseViewer
@@ -27,8 +30,7 @@ from courses.section_average import section_average
 from courses.section_calendar import form_calendar
 from courses.section_form import SectionForm, padded_numbers
 from courses.section_progress import section_progress
-from courses.section_repository import (first_weights, prepare_version, section_numbers,
-    tell_drafts)
+from courses.section_repository import first_weights, prepare_version, tell_drafts
 from courses.section_roster import SectionRoster
 from courses.section_settings import NO_STORE, save_sections, save_settings
 from courses.section_team import SectionTeam
@@ -88,8 +90,8 @@ class SectionController:
     @staticmethod
     def show(section_id: int):
         """ Show the page of a section of the logged professor, with the progress of its students
-        and its forms, or only its settings for who coordinates its course without teaching it, and
-        save the form of the settings (save_settings()), whose confirmation has a Cancel (cancel)
+        and its forms, or only its forms for who coordinates its course without teaching it, and
+        save the one of the settings (save_settings()), whose confirmation has a Cancel (cancel)
         that goes back to the form of the stored section. A scheme with a name in the URL
         (?scheme=<id>) shows in the Assessment tab, read only, which the section may use or copy
         instead of its own """
@@ -99,88 +101,99 @@ class SectionController:
         if 'cancel' in flask.request.form:
             return flask.redirect(flask.url_for('get_section', section_id=section.id,
                 _anchor='settings'))
-        shown = SectionController.shown_scheme(section) if team.teaches else None
+        owner = SchemeOwner(team)
+        shown = SectionController.shown_scheme(owner)
         if shown is not None and flask.request.method == 'GET':
             return SectionController.render(SectionForm.of_team(team, sent=False), section,
-                assessment_form(section, User.logged_id(), sent=False, shown=shown),
-                tab='assessment')
+                assessment_form(owner, sent=False, shown=shown), tab='assessment')
         form = SectionForm.of_team(team)
         if form.validate_on_submit() and (answer := save_settings(form)) is not None:
             return answer
-        if not team.teaches:
-            return coordinator_page(form)
         return SectionController.render(form, section,
             tab='settings' if form.is_submitted() else None)
 
     @staticmethod
-    def shown_scheme(section: CourseSection) -> AssessmentScheme | None:
-        """ Return the scheme with a name of the URL (?scheme=<id>) that the section may use
-        instead of its own, or None """
+    def shown_scheme(owner: SchemeOwner) -> AssessmentScheme | None:
+        """ Return the scheme with a name of the URL (?scheme=<id>) that the section, or its team,
+        may use instead of its own, or None """
         scheme_id = flask.request.args.get('scheme', type=int)
         if scheme_id is None:
             return None
-        return next((scheme for scheme in choosable_roots(section, User.logged_id())
-            if scheme.id == scheme_id), None)
+        return next((scheme for scheme in choosable_roots(owner) if scheme.id == scheme_id), None)
 
     @staticmethod
     def apply_assessment(section_id: int):
-        """ Apply the form of the schemes of a section of the logged professor (AssessmentForm),
-        delete its schemes without name that it left unused, log the tree of the scheme of the
+        """ Apply the form of the schemes of a section that the logged professor configures
+        (AssessmentForm), to all the ones of its team or to none if they coordinate its course,
+        delete the schemes without name that it left unused, log the tree of the scheme of each
         section before and after the change (assessment_apply), which backs the agreement of the
         students on it, tell which other sections the changes apply to, and go back to the
         Assessment tab of the page of the section, or show the form again with its errors """
-        section = SectionController.own_section(section_id)
-        form = assessment_form(section, User.logged_id())
+        owner = SectionController.scheme_owner(section_id, to_change=True)
+        form = assessment_form(owner)
         if form.validate_on_submit():
-            before = tree_values(section.assessment_scheme)
+            before = section_trees(owner.sections)
             stored = [entry.stored for entry in (*form.entries, *form.rubric_items.rubrics,
                 *form.rubric_items.scales) if entry.stored is not None]
             values = [item.values() for item in stored]
-            form.store()
-            if not SectionController.commit_schemes(section):
+            if not SectionController.commit_schemes(owner, form.store()):
                 form.form_errors.append(gettext('Another assessment scheme, rubric, or scale has'
                     ' one of these names. Change it and apply again.'))
             else:
                 changed = [item for item, old in zip(stored, values) if item.values() != old]
-                SectionController.applied(section, before, changed)
-                return flask.redirect(flask.url_for('get_section', section_id=section.id,
+                SectionController.applied(owner, before, changed)
+                return flask.redirect(flask.url_for('get_section', section_id=owner.section.id,
                     _anchor='assessment'))
-        return SectionController.render(SectionForm.of_team(SectionTeam(section), sent=False),
-            section, form, tab='assessment')
+        return SectionController.render(SectionForm.of_team(owner.team, sent=False),
+            owner.section, form, tab='assessment')
 
     @staticmethod
     def use_scheme(section_id: int):
-        """ Make a section of the logged professor use another scheme with a name
-        (SchemeChoiceForm), if it keeps the grades of its tasks (choose_scheme()), log it as an
-        assessment_apply, and go back to the Assessment tab of its page, or show the scheme again
-        with the errors """
-        section = SectionController.own_section(section_id)
+        """ Make a section that the logged professor configures, or all the ones of its team, use
+        another scheme with a name (SchemeChoiceForm), if it keeps the grades of their tasks
+        (scheme_errors()), log it as an assessment_apply, and go back to the Assessment tab of its
+        page, or show the scheme again with the errors """
+        owner = SectionController.scheme_owner(section_id, to_change=True)
         form = SchemeChoiceForm()
-        scheme = next((scheme for scheme in choosable_roots(section, User.logged_id())
+        scheme = next((scheme for scheme in choosable_roots(owner)
             if scheme.id == form.scheme_id.data), None) if form.validate_on_submit() else None
         if scheme is None:
             flask.abort(400)
-        before = tree_values(section.assessment_scheme)
-        errors = choose_scheme(section, scheme)
-        if not errors and SectionController.commit_schemes(section):
-            SectionController.applied(section, before, [])
-            return flask.redirect(flask.url_for('get_section', section_id=section.id,
+        before = section_trees(owner.sections)
+        errors = scheme_errors(owner, scheme)
+        if not errors and SectionController.commit_schemes(owner, scheme):
+            SectionController.applied(owner, before, [])
+            return flask.redirect(flask.url_for('get_section', section_id=section_id,
                 _anchor='assessment'))
         db.session.rollback()
         for error in errors or [gettext('The scheme could not be applied. Try again.')]:
             flask.flash(error, 'error')
-        return flask.redirect(flask.url_for('get_section', section_id=section.id,
+        return flask.redirect(flask.url_for('get_section', section_id=section_id,
             scheme=scheme.id, _anchor='assessment'))
 
     @staticmethod
-    def commit_schemes(section: CourseSection) -> bool:
-        """ Delete the schemes, rubrics, and scales without name of the section that a change left
-        unused, and commit the change. Return False, after a rollback, if another scheme, rubric,
-        or scale took a name meanwhile """
+    def scheme_owner(section_id: int, to_change: bool = False) -> SchemeOwner:
+        """ Return the section of the given id, or its team, whose assessment the logged professor
+        changes, or else stop the request with 404 if it does not exist, or 403. The other requests
+        that change it, or that store grades of its students, wait until this one ends if it
+        changes it (SectionTeam.find()) """
+        team = SectionTeam.find(section_id, to_change)
+        if not team.may_configure:
+            flask.abort(403)
+        return SchemeOwner(team)
+
+    @staticmethod
+    def commit_schemes(owner: SchemeOwner, scheme: AssessmentScheme) -> bool:
+        """ Make the section, or all the ones of its team, use the scheme, delete the schemes,
+        rubrics, and scales without name that the change left unused, and commit it. Return False,
+        after a rollback, if another scheme, rubric, or scale took a name meanwhile """
+        section_ids = [section.id for section in owner.sections]
         try:
             db.session.flush()
-            remove_unused(section.id)
-            remove_unused_items(section.id)
+            owner.apply(scheme)
+            db.session.flush()
+            remove_unused(section_ids)
+            remove_unused_items(section_ids)
             db.session.commit()
             return True
         except IntegrityError:
@@ -188,23 +201,28 @@ class SectionController:
             return False
 
     @staticmethod
-    def applied(section: CourseSection, before: dict, changed: list) -> None:
-        """ Log the tree of the scheme of the section before and after a change, if it changed,
-        and tell the professor that it was applied, also to the other sections that use the
-        changed schemes, rubrics, or scales """
-        after = tree_values(section.assessment_scheme)
-        if after != before:
-            log_event('assessment_apply', { 'section_id': section.id, 'before': before,
-                'after': after }, course=section.course_name, section_code=section_code(section))
-        flask.flash(gettext('Assessment of section %(number)s of %(name)s applied.',
-            number=section.padded_number(), name=section.course_name), 'success')
+    def applied(owner: SchemeOwner, before: dict, changed: list) -> None:
+        """ Log the tree of the scheme of each section before (section_trees()) and after a change,
+        if it changed, and tell the professor that it was applied, also to the other sections that
+        use the changed schemes, rubrics, or scales """
+        after = section_trees(owner.sections)
+        for section in owner.sections:
+            if after[section.id] != before[section.id]:
+                log_event('assessment_apply', { 'section_id': section.id,
+                    'before': before[section.id], 'after': after[section.id],
+                    **owner.team.log_values() }, course=section.course_name,
+                    section_code=section_code(section))
+        shown = owner.team.shown_sections if owner.team.coordinates else [owner.section]
+        flask.flash(ngettext('Assessment of section %(numbers)s of %(name)s applied.',
+            'Assessment of sections %(numbers)s of %(name)s applied.', len(shown),
+            numbers=section_numbers(shown), name=owner.section.course_name), 'success')
         schemes = [item.id for item in changed if isinstance(item, AssessmentScheme)]
         rubrics = { item.id for item in changed if isinstance(item, Rubric) }
         scales = { item.id for item in changed if isinstance(item, Scale) }
         users = { other.id: other for other in (*sections_using(schemes),
             *sections_using_items(rubrics, scales)) } if changed else {}
         others = [section_label(other) for other in sorted(users.values(), key=lambda s: s.id)
-            if other.id != section.id]
+            if other not in owner.sections]
         if others:
             flask.flash(gettext('The changes also apply to the sections that use the same'
                 ' schemes, whose students must agree to them too: %(sections)s.',
@@ -213,10 +231,10 @@ class SectionController:
     @staticmethod
     def check_scheme_name(section_id: int):
         """ Answer whether a name of a scheme, rubric, or scale (?name=...) is free for the form
-        of the schemes of a section of the logged professor: no other scheme, rubric, or scale,
-        by the kind of the given ref, has it, without regard to case, but the one of the ref
-        (?ref=s<id>, r<id>, l<id>, or the ref of a new one), as JSON: {available, error} """
-        SectionController.own_section(section_id)
+        of the schemes of a section that the logged professor configures: no other scheme, rubric,
+        or scale, by the kind of the given ref, has it, without regard to case, but the one of the
+        ref (?ref=s<id>, r<id>, l<id>, or the ref of a new one), as JSON: {available, error} """
+        SectionController.scheme_owner(section_id)
         name = flask.request.args.get('name', '', type=str).strip()
         ref = flask.request.args.get('ref', '', type=str)[:12]
         if len(name) > MAX_NAME_LENGTH:
@@ -308,14 +326,18 @@ class SectionController:
         (Assessment, the given one, or else a new one), each one in a tab. The given tab (students,
         settings, or assessment) is selected after the professor sent its form, e.g. with errors.
         The form has the password of the section, whatever the tab, so the browser does not store
-        the page """
+        the page. Who coordinates its course without teaching it gets only the last two ones
+        (coordinator_page()) """
         name = section.course_name
-        assessment = assessment or assessment_form(section, User.logged_id(), sent=False)
+        assessment = assessment or assessment_form(SchemeOwner(form.team), sent=False)
+        if not form.team.teaches:
+            return coordinator_page(form, assessment, tab)
         course = CourseController.section_course(section)
         roster, progress = roster or SectionRoster(section), section_progress(section)
         viewer = CourseViewer(name)
         return flask.render_template('section.html', it={
             **team_values(form, viewer.taught),
+            **assessment_values(assessment),
             # The version of the course of the section for the header of its page, None if it
             # cannot be loaded, with the average of the grades of its students
             'header_course': course,
@@ -332,12 +354,6 @@ class SectionController:
             # least signatures that it takes
             'signature_form': SignatureForm(formdata=None),
             'least_signatures': least_count(roster.rows),
-            # The form of the schemes of the section, in its Assessment tab, its schemes as the page
-            # shows them, and the schemes with a name that it may use instead
-            'assessment': assessment,
-            'scheme_fieldsets': SchemeFieldsets(assessment),
-            'scheme_choices': choosable_roots(section, User.logged_id()),
-            'scheme_choice': SchemeChoiceForm(formdata=None),
             # Its assistants, in its Settings tab (assistant_controller.py)
             'assistants': SectionAssistant.of_section(section.id),
             # The tab that the server selects: the one of the form that was sent, or else
@@ -346,18 +362,42 @@ class SectionController:
             'selected_tab': tab or first_tab(form.team, progress),
         }), 200, NO_STORE
 
-def coordinator_page(form: SectionForm):
-    """ Show the page of a section to who coordinates its course without teaching it: its settings,
-    which are the ones of every section of the team, but its password, without its students nor
-    their grades """
+def coordinator_page(form: SectionForm, assessment: AssessmentForm, tab: str | None):
+    """ Show the page of a section to who coordinates its course without teaching it: its settings
+    and its assessment, which are the ones of every section of the team, but its password, without
+    its students nor their grades """
     section = form.team.section
     viewer = CourseViewer(section.course_name)
     return flask.render_template('section.html', it={
         **team_values(form, viewer.taught),
+        **assessment_values(assessment),
         # They see the contents only if the repo is theirs
         'sees_course': viewer.find_section(section.id) is not None,
-        'selected_tab': 'settings',
+        'selected_tab': tab or 'settings',
     }), 200, NO_STORE
+
+def assessment_values(assessment: AssessmentForm) -> dict:
+    """ Return the values of the Assessment tab of the page of a section """
+    owner = assessment.owner
+    to_move = [section for section in owner.to_move() if section.is_shown()]
+    return {
+        # The form of the schemes of the section, its schemes as the page shows them, and the
+        # schemes with a name that it may use instead
+        'assessment': assessment,
+        'scheme_fieldsets': SchemeFieldsets(assessment),
+        'scheme_choices': choosable_roots(owner),
+        'scheme_choice': SchemeChoiceForm(formdata=None),
+        # The sections of the team that have another assessment, which take this one when the
+        # coordinator applies it: their numbers and how many they are
+        'to_move': { 'numbers': section_numbers(to_move), 'count': len(to_move) },
+    }
+
+def section_trees(sections: list) -> dict:
+    """ Return the values of the tree of the scheme of each section (tree_values()), as {section
+    id: values}, the same ones for the sections that share it """
+    trees = { scheme: tree_values(scheme)
+        for scheme in { section.assessment_scheme for section in sections } }
+    return { section.id: trees[section.assessment_scheme] for section in sections }
 
 def team_values(form: SectionForm, taught: list) -> dict:
     """ Return the values of the page of a section that everyone who opens it sees, given the

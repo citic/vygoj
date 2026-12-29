@@ -82,6 +82,14 @@ msgstr ""
 "contraseña de inscripción del suyo: solicítele cualquier otro cambio."
 
 #, python-format
+msgid ""
+"%(coordinator)s coordinates %(name)s in %(period)s, and only they change "
+"the assessment of its sections: ask them for any change."
+msgstr ""
+"%(coordinator)s coordina %(name)s en %(period)s y es la única persona que"
+" cambia la evaluación de sus grupos: solicítele cualquier cambio."
+
+#, python-format
 msgid "%(count)s versions"
 msgstr "%(count)s versiones"
 
@@ -1269,8 +1277,10 @@ msgid "Assessment components"
 msgstr "Rubros de evaluación"
 
 #, python-format
-msgid "Assessment of section %(number)s of %(name)s applied."
-msgstr "Evaluación del grupo %(number)s de %(name)s aplicada."
+msgid "Assessment of section %(numbers)s of %(name)s applied."
+msgid_plural "Assessment of sections %(numbers)s of %(name)s applied."
+msgstr[0] "Evaluación del grupo %(numbers)s de %(name)s aplicada."
+msgstr[1] "Evaluación de los grupos %(numbers)s de %(name)s aplicada."
 
 msgid "Assessment scheme"
 msgstr "Esquema de evaluación"
@@ -1661,12 +1671,6 @@ msgstr "Copiar el enlace"
 
 msgid "Copy the password"
 msgstr "Copiar la contraseña"
-
-msgid "Copy the rubric or scale of another section to change it."
-msgstr "Copie la rúbrica o la escala de otro grupo para cambiarla."
-
-msgid "Copy the scheme of another section to change it."
-msgstr "Copie el esquema de otro grupo para cambiarlo."
 
 msgid "Corequisites"
 msgstr "Correquisitos"
@@ -3061,22 +3065,14 @@ msgstr "Logotipo"
 msgid "Logout"
 msgstr "Cerrar sesión"
 
-msgid "Make a copy of the rubric for this section, which you may change"
-msgstr "Hacer una copia de la rúbrica para este grupo, que usted puede cambiar"
+msgid "Make a copy of the rubric, which you may change"
+msgstr "Hacer una copia de la rúbrica, que usted puede cambiar"
 
-msgid "Make a copy of the scale for this section, which you may change"
-msgstr "Hacer una copia de la escala para este grupo, que usted puede cambiar"
+msgid "Make a copy of the scale, which you may change"
+msgstr "Hacer una copia de la escala, que usted puede cambiar"
 
-msgid "Make a copy of the scheme for this section, which you may change"
-msgstr "Hacer una copia del esquema para este grupo, que usted puede cambiar"
-
-#, python-format
-msgid ""
-"Make this section use the scheme %(name)s? Its students must agree to the"
-" change."
-msgstr ""
-"¿Usar el esquema %(name)s en este grupo? Sus estudiantes deben estar de "
-"acuerdo con el cambio."
+msgid "Make a copy of the scheme, which you may change"
+msgstr "Hacer una copia del esquema, que usted puede cambiar"
 
 msgid "Manual enrollment by the professor"
 msgstr "Inscripción manual por el docente"
@@ -3737,14 +3733,14 @@ msgstr ""
 "ejemplo una escuela o sus carreras. Escriba el nombre o las siglas de "
 "cada una, y escójala. El logotipo de la primera representa al grupo."
 
-msgid "Optional. With a name, your other sections may use the rubric."
-msgstr "Opcional. Con un nombre, sus otros grupos pueden usar la rúbrica."
+msgid "Optional. With a name, other sections may use the rubric."
+msgstr "Opcional. Con un nombre, otros grupos pueden usar la rúbrica."
 
-msgid "Optional. With a name, your other sections may use the scale."
-msgstr "Opcional. Con un nombre, sus otros grupos pueden usar la escala."
+msgid "Optional. With a name, other sections may use the scale."
+msgstr "Opcional. Con un nombre, otros grupos pueden usar la escala."
 
-msgid "Optional. With a name, your other sections may use the scheme."
-msgstr "Opcional. Con un nombre, sus otros grupos pueden usar el esquema."
+msgid "Optional. With a name, other sections may use the scheme."
+msgstr "Opcional. Con un nombre, otros grupos pueden usar el esquema."
 
 msgid "Options"
 msgstr "Opciones"
@@ -4074,6 +4070,14 @@ msgid "Read only: VygOJ has it for every course. Copy it to change it."
 msgstr "Solo lectura: VygOJ la ofrece a todos los cursos. Cópiela para cambiarla."
 
 #, python-format
+msgid ""
+"Read only: it also grades sections that you do not configure: "
+"%(sections)s. Copy it to change it."
+msgstr ""
+"Solo lectura: también califica grupos que usted no configura: "
+"%(sections)s. Cópielo para cambiarlo."
+
+#, python-format
 msgid "Read only: it is the rubric of %(section)s. Copy it to change it."
 msgstr "Solo lectura: es la rúbrica de %(section)s. Cópiela para cambiarla."
 
@@ -4194,6 +4198,24 @@ msgstr ""
 "Se eliminaron los campos fuera del texto de las preguntas (%(count)s): "
 "escriba number:[...] y text:[...] en el texto de una pregunta, no en sus "
 "opciones, ítems ni explicaciones"
+
+#, python-format
+msgid ""
+"Replace the assessment of section %(numbers)s with this one? Its students"
+" must agree to the change, and its own scheme is deleted if it has no "
+"name."
+msgid_plural ""
+"Replace the assessments of sections %(numbers)s with this one? Their "
+"students must agree to the change, and their own schemes are deleted if "
+"they have no name."
+msgstr[0] ""
+"¿Reemplazar la evaluación del grupo %(numbers)s por esta? Sus estudiantes"
+" deben estar de acuerdo con el cambio, y el esquema propio del grupo se "
+"elimina si no tiene nombre."
+msgstr[1] ""
+"¿Reemplazar las evaluaciones de los grupos %(numbers)s por esta? Sus "
+"estudiantes deben estar de acuerdo con el cambio, y los esquemas propios "
+"de esos grupos se eliminan si no tienen nombre."
 
 msgid "Reports"
 msgstr "Reportes"
@@ -4517,6 +4539,34 @@ msgstr[0] "Grupo %(numbers)s"
 msgstr[1] "Grupos %(numbers)s"
 
 #, python-format
+msgid ""
+"Section %(numbers)s has assessed concepts already with another rubric: "
+"the scheme must assess them with the same one."
+msgid_plural ""
+"Sections %(numbers)s have assessed concepts already with another rubric: "
+"the scheme must assess them with the same one."
+msgstr[0] ""
+"El grupo %(numbers)s ya evaluó conceptos con otra rúbrica: el esquema "
+"debe evaluarlos con la misma."
+msgstr[1] ""
+"Los grupos %(numbers)s ya evaluaron conceptos con otra rúbrica: el "
+"esquema debe evaluarlos con la misma."
+
+#, python-format
+msgid ""
+"Section %(numbers)s has grades in the component %(name)s, which it would "
+"lose with this assessment."
+msgid_plural ""
+"Sections %(numbers)s have grades in the component %(name)s, which they "
+"would lose with this assessment."
+msgstr[0] ""
+"El grupo %(numbers)s tiene calificaciones en el rubro %(name)s, que "
+"perdería con esta evaluación."
+msgstr[1] ""
+"Los grupos %(numbers)s tienen calificaciones en el rubro %(name)s, que "
+"perderían con esta evaluación."
+
+#, python-format
 msgid "Section %(numbers)s of %(name)s saved."
 msgid_plural "Sections %(numbers)s of %(name)s saved."
 msgstr[0] "Grupo %(numbers)s de %(name)s guardado."
@@ -4527,6 +4577,21 @@ msgid "Section %(numbers)s of %(name)s updated."
 msgid_plural "Sections %(numbers)s of %(name)s updated."
 msgstr[0] "Grupo %(numbers)s de %(name)s actualizado."
 msgstr[1] "Grupos %(numbers)s de %(name)s actualizados."
+
+#, python-format
+msgid ""
+"Section %(numbers)s still has its own assessment. When you apply this "
+"one, it replaces it, unless the section would lose grades."
+msgid_plural ""
+"Sections %(numbers)s still have other assessments. When you apply this "
+"one, it replaces them, unless some section would lose grades."
+msgstr[0] ""
+"El grupo %(numbers)s aún tiene su propia evaluación. Cuando usted aplique"
+" esta, la reemplazará, salvo que el grupo pierda calificaciones."
+msgstr[1] ""
+"Los grupos %(numbers)s aún tienen otras evaluaciones. Cuando usted "
+"aplique esta, las reemplazará, salvo que algún grupo pierda "
+"calificaciones."
 
 msgid "Section number"
 msgstr "Número de grupo"
@@ -4646,12 +4711,8 @@ msgstr ""
 msgid "Show"
 msgstr "Mostrar"
 
-msgid ""
-"Show a scheme with a name of your courses to use it in this section, or "
-"to copy it."
-msgstr ""
-"Muestre un esquema con nombre de sus cursos para usarlo en este grupo, o "
-"para copiarlo."
+msgid "Show a scheme with a name of your courses to use it, or to copy it."
+msgstr "Muestre un esquema con nombre de sus cursos para usarlo o copiarlo."
 
 msgid "Show also"
 msgstr "Mostrar además"
@@ -4768,6 +4829,9 @@ msgid ""
 msgstr ""
 "Solución de %(name)s en el %(section)s, de su última ejecución. Puede "
 "editarla y ejecutarla, pero sus cambios y ejecuciones no se guardan."
+
+msgid "Some concepts were assessed already: their rubric cannot change."
+msgstr "Ya se evaluaron conceptos: su rúbrica no puede cambiar."
 
 msgid ""
 "Some of its exercises would close before they open. Shift the next "
@@ -5574,6 +5638,9 @@ msgstr ""
 "Los cursos del mismo ciclo del plan, que un estudiante al día lleva junto"
 " con este"
 
+msgid "The current scheme"
+msgstr "El esquema actual"
+
 #, python-format
 msgid ""
 "The dates of one more section may change, and its closed contents may "
@@ -6133,8 +6200,8 @@ msgid ""
 "The professors of each section choose its enrollment password. Without "
 "it, any user may enroll."
 msgstr ""
-"Los docentes de cada grupo escogen su contraseña de inscripción. Sin ella, "
-"cualquier usuario se puede inscribir."
+"Los docentes de cada grupo escogen su contraseña de inscripción. Sin "
+"ella, cualquier usuario se puede inscribir."
 
 msgid "The public link does not work anymore."
 msgstr "El enlace público ya no funciona."
@@ -6395,18 +6462,14 @@ msgstr "El currículo no se guardó: corrija los campos en rojo."
 
 #, python-format
 msgid ""
-"The scheme %(name)s shows below, read only. Apply makes this section use "
-"it instead of its own; Copy makes a copy that you may change."
+"The scheme %(name)s shows below, read only. Apply uses it instead of the "
+"current one; Copy makes a copy that you may change."
 msgstr ""
-"El esquema %(name)s se muestra abajo, de solo lectura. Aplicar hace que "
-"este grupo lo use en lugar del suyo; Copiar hace una copia que usted "
-"puede cambiar."
+"El esquema %(name)s se muestra abajo, de solo lectura. Aplicar lo usa en "
+"lugar del actual; Copiar hace una copia que usted puede cambiar."
 
 msgid "The scheme could not be applied. Try again."
 msgstr "El esquema no se pudo aplicar. Intente de nuevo."
-
-msgid "The scheme of this section"
-msgstr "El esquema de este grupo"
 
 msgid "The search failed. Try again later."
 msgstr "La búsqueda falló. Intente más tarde."
@@ -6417,16 +6480,6 @@ msgid ""
 msgstr ""
 "El grupo no se pudo guardar, porque algo cambió mientras tanto. Recargue "
 "la página e intente de nuevo."
-
-msgid ""
-"The section has assessed concepts already: the scheme must assess them "
-"with the same rubric."
-msgstr ""
-"El grupo ya evaluó conceptos: el esquema debe evaluarlos con la misma "
-"rúbrica."
-
-msgid "The section has assessed concepts already: their rubric cannot change."
-msgstr "El grupo ya evaluó conceptos: su rúbrica no puede cambiar."
 
 msgid ""
 "The section has no start date, so its contents are already open, and have"
@@ -6981,8 +7034,14 @@ msgstr[1] ""
 " o tuvieron estudiantes, cuyo trabajo se guarda con el nombre %(old)s. "
 "Escoja un repositorio que use ese nombre."
 
+msgid "This rubric or scale is read only: copy it to change it."
+msgstr "Esta rúbrica o escala es de solo lectura: cópiela para cambiarla."
+
 msgid "This résumé is empty."
 msgstr "Este currículo está vacío."
+
+msgid "This scheme is read only: copy it to change it."
+msgstr "Este esquema es de solo lectura: cópielo para cambiarlo."
 
 msgid ""
 "This section has no contents in VygOJ, and its professor has not added "
@@ -7188,6 +7247,20 @@ msgstr "Actualizar los grupos de %(name)s"
 #, python-format
 msgid "Use the scheme %(name)s"
 msgstr "Usar el esquema %(name)s"
+
+#, python-format
+msgid ""
+"Use the scheme %(name)s in section %(numbers)s? Its students must agree "
+"to the change."
+msgid_plural ""
+"Use the scheme %(name)s in sections %(numbers)s? Their students must "
+"agree to the change."
+msgstr[0] ""
+"¿Usar el esquema %(name)s en el grupo %(numbers)s? Sus estudiantes deben "
+"estar de acuerdo con el cambio."
+msgstr[1] ""
+"¿Usar el esquema %(name)s en los grupos %(numbers)s? Sus estudiantes "
+"deben estar de acuerdo con el cambio."
 
 msgid "Use up to 32 lowercase letters, digits, and hyphens"
 msgstr "Use hasta 32 letras minúsculas, dígitos y guiones"
@@ -7794,6 +7867,16 @@ msgstr ""
 
 #, python-format
 msgid ""
+"You coordinate %(name)s in %(period)s, so only you change this "
+"assessment. The other sections that the course gets in the term will have"
+" it too."
+msgstr ""
+"Usted coordina %(name)s en %(period)s, así que solo usted cambia esta "
+"evaluación. Los otros grupos que el curso tenga en el ciclo también la "
+"tendrán."
+
+#, python-format
+msgid ""
 "You coordinate %(name)s in %(period)s: these settings are the ones of all"
 " its sections, %(numbers)s. Only their periods may differ, and each one "
 "has its own password, which its professors choose."
@@ -7801,6 +7884,14 @@ msgstr ""
 "Usted coordina %(name)s en %(period)s: esta configuración es la de todos "
 "los grupos, %(numbers)s. Solo pueden variar los periodos, y cada grupo "
 "tiene su propia contraseña, que escogen sus docentes."
+
+#, python-format
+msgid ""
+"You coordinate %(name)s in %(period)s: this assessment is the one of all "
+"its sections, %(numbers)s."
+msgstr ""
+"Usted coordina %(name)s en %(period)s: esta evaluación es la de todos los"
+" grupos, %(numbers)s."
 
 msgid "You do not teach any section yet: offer one of your prepared courses."
 msgstr "Aún no imparte ningún grupo: ofrezca uno de sus cursos preparados."
@@ -8524,6 +8615,10 @@ msgstr "el grupo ya terminó"
 
 msgid "the section has too many pending invitations"
 msgstr "el grupo tiene demasiadas invitaciones pendientes"
+
+#, python-format
+msgid "the sections of %(name)s in %(period)s"
+msgstr "los grupos de %(name)s en %(period)s"
 
 #, python-format
 msgid "the server answered %(status)s"
@@ -10180,4 +10275,76 @@ msgstr ""
 #~ "and will show this one when you"
 #~ " save: %(numbers)s."
 #~ msgstr ""
+
+#~ msgid "Assessment of section %(number)s of %(name)s applied."
+#~ msgstr "Evaluación del grupo %(number)s de %(name)s aplicada."
+
+#~ msgid "Copy the rubric or scale of another section to change it."
+#~ msgstr "Copie la rúbrica o la escala de otro grupo para cambiarla."
+
+#~ msgid "Copy the scheme of another section to change it."
+#~ msgstr "Copie el esquema de otro grupo para cambiarlo."
+
+#~ msgid "Make a copy of the rubric for this section, which you may change"
+#~ msgstr "Hacer una copia de la rúbrica para este grupo, que usted puede cambiar"
+
+#~ msgid "Make a copy of the scale for this section, which you may change"
+#~ msgstr "Hacer una copia de la escala para este grupo, que usted puede cambiar"
+
+#~ msgid "Make a copy of the scheme for this section, which you may change"
+#~ msgstr "Hacer una copia del esquema para este grupo, que usted puede cambiar"
+
+#~ msgid ""
+#~ "Make this section use the scheme "
+#~ "%(name)s? Its students must agree to "
+#~ "the change."
+#~ msgstr ""
+#~ "¿Usar el esquema %(name)s en este "
+#~ "grupo? Sus estudiantes deben estar de"
+#~ " acuerdo con el cambio."
+
+#~ msgid "Optional. With a name, your other sections may use the rubric."
+#~ msgstr "Opcional. Con un nombre, sus otros grupos pueden usar la rúbrica."
+
+#~ msgid "Optional. With a name, your other sections may use the scale."
+#~ msgstr "Opcional. Con un nombre, sus otros grupos pueden usar la escala."
+
+#~ msgid "Optional. With a name, your other sections may use the scheme."
+#~ msgstr "Opcional. Con un nombre, sus otros grupos pueden usar el esquema."
+
+#~ msgid ""
+#~ "Show a scheme with a name of "
+#~ "your courses to use it in this "
+#~ "section, or to copy it."
+#~ msgstr ""
+#~ "Muestre un esquema con nombre de "
+#~ "sus cursos para usarlo en este "
+#~ "grupo, o para copiarlo."
+
+#~ msgid ""
+#~ "The scheme %(name)s shows below, read"
+#~ " only. Apply makes this section use"
+#~ " it instead of its own; Copy "
+#~ "makes a copy that you may change."
+#~ msgstr ""
+#~ "El esquema %(name)s se muestra abajo,"
+#~ " de solo lectura. Aplicar hace que"
+#~ " este grupo lo use en lugar del"
+#~ " suyo; Copiar hace una copia que "
+#~ "usted puede cambiar."
+
+#~ msgid "The scheme of this section"
+#~ msgstr "El esquema de este grupo"
+
+#~ msgid ""
+#~ "The section has assessed concepts "
+#~ "already: the scheme must assess them "
+#~ "with the same rubric."
+#~ msgstr ""
+#~ "El grupo ya evaluó conceptos: el "
+#~ "esquema debe evaluarlos con la misma "
+#~ "rúbrica."
+
+#~ msgid "The section has assessed concepts already: their rubric cannot change."
+#~ msgstr "El grupo ya evaluó conceptos: su rúbrica no puede cambiar."
 

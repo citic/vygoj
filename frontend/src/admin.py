@@ -25,8 +25,7 @@ from avatars import delete_avatar
 from courses.course_section import (CourseSection, offered_with_repos_of, section_code,
     sections_of_others)
 from courses.repo_course import reported_names
-from courses.rubric import remove_unused_items
-from courses.scheme_tree import remove_unused
+from courses.rubric import delete_unused_schemes
 from data_table import Column, DataTable, choice_match, request_params, text_match
 from forms import choices
 from repos.disk_space import DiskReport
@@ -399,10 +398,7 @@ class UserAdminController:
                 section.professor_ids = [section.course.repo.user_id]
         # The database deletes the rows of the user, and the sections with their repos
         db.session.delete(db_user)
-        db.session.flush()
-        db.session.expire_all()
-        remove_unused()
-        remove_unused_items()
+        delete_unused_schemes()
         db.session.commit()
         # After the commit, so the folder is kept if the database did not delete the user. Only
         # backups recover it

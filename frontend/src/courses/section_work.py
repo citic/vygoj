@@ -9,8 +9,8 @@ from courses.concept_assessment import ConceptAssessment
 from courses.course_controller import CourseController
 from courses.course_section import CourseSection, Enrollment, section_code
 from courses.grade_history import GradeHistory
-from courses.rubric import remove_unused_items
-from courses.scheme_tree import remove_unused, sections_using
+from courses.rubric import delete_unused_schemes
+from courses.scheme_tree import sections_using
 from courses.section_average import student_grades
 from courses.section_invitation import SectionInvitation
 from courses.task_grade import TaskGrade
@@ -81,7 +81,8 @@ class SectionWork:
 
     def lost_schemes(self) -> list:
         """ Return the names of the assessment schemes of the section that are deleted with it,
-        since no other section uses them: only its professors could choose them """
+        since no other section uses them: only its professors could choose them. The ones of its
+        team stay """
         schemes = db.session.scalars(db.select(AssessmentScheme).where(
             AssessmentScheme.owner_section_id == self.section.id,
             AssessmentScheme.name.is_not(None)).order_by(AssessmentScheme.name))
@@ -125,7 +126,4 @@ def delete_section(section: CourseSection):
     request. The solutions stay in the repos of the students """
     delete_work(section)
     db.session.execute(db.delete(CourseSection).filter_by(id=section.id))
-    # The database left the schemes, rubrics, and scales of the section without owner
-    db.session.expire_all()
-    remove_unused()
-    remove_unused_items()
+    delete_unused_schemes()

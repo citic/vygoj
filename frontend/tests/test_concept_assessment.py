@@ -429,7 +429,7 @@ def test_rubric_of_vygoj(client, student_page, log_events):
     # Nobody changes the ones of VygOJ
     response = apply_assessment(client, section_id, { **rubric_fields(0, ref, [{ 'name': 'Mine',
         'weight': 100, 'scale': scale_ref }], 'Mine') })
-    assert 'Copy the rubric or scale of another section to change it.' in response.text
+    assert 'This rubric or scale is read only: copy it to change it.' in response.text
 
 def test_errors_of_the_rubric_of_the_concepts(client, student_page):
     """ The breakdown of the concepts is a rubric that the form may choose, never a scale, a
@@ -449,7 +449,7 @@ def test_rubric_in_use(client, student_page):
     components still change """
     section_id = int(student_page.split('/')[2])
     url = f'{student_page}/concept/addition'
-    locked = 'The section has assessed concepts already: their rubric cannot change.'
+    locked = 'Some concepts were assessed already: their rubric cannot change.'
     client.post_json(url, { 'student_notes': 'Soon' })
     assert locked not in assessment_form(client, student_page)
     assert apply_concepts_rubric(client, student_page).status_code == 302
@@ -490,8 +490,8 @@ def test_schemes_with_other_rubrics(client, student_page):
         scheme_id = db.session.get(CourseSection, other).assessment_scheme_id
     url = f'/section/{section_id}/assessment/use'
     client.post(url, data={ 'scheme_id': scheme_id })
-    assert ('error', 'The section has assessed concepts already: the scheme must assess them with'
-        ' the same rubric.') in client.flashes()
+    assert ('error', 'Section 001 has assessed concepts already with another rubric: the scheme'
+        ' must assess them with the same one.') in client.flashes()
     assert concepts_of(section_id)[1] is None
     client.post_json(f'{student_page}/concept/addition', { 'criteria': [None, None, None] })
     client.post(url, data={ 'scheme_id': scheme_id })

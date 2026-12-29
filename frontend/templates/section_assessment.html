@@ -1,4 +1,6 @@
 {#- The Assessment tab of the page of a section (section.html, which includes it):
+    who coordinates its course, if somebody does (assessment_note()), who changes the assessment of
+    all its sections at once, while their professors only read it, without buttons,
     the schemes with a name of the courses of the professor, which the section may use instead of
     its own (it.scheme_choices, shown read only with ?scheme=<id>, and applied by
     POST .../assessment/use after a confirmation), and the form of the schemes of the section
@@ -13,8 +15,8 @@
     ones that count cannot go down then either, nor their breakdowns change). The breakdown of
     each added component is the score of each task (a component of tasks) or a nested scheme,
     whose number of tasks is the one of its tree; Create a scheme adds a new nested scheme at the
-    end. The schemes that the section does not own are read only, with Copy, which makes an
-    editable copy of the section. The title of each fieldset, the type and the name of its scheme,
+    end. The schemes that the professor may not change here (SchemeOwner.may_change()) are read
+    only, with Copy, which makes an editable copy. The title of each fieldset, the type and the name of its scheme,
     rubric, or scale, collapses it (fieldset_legend of macros.html); the ones of the rubric and
     the scale of VygOJ come collapsed. In a course with concepts, their breakdown is the rubric that
     assesses them, the one of VygOJ or another one, and the scheme of the section has the minutes
@@ -25,7 +27,7 @@
     component of tasks may be a scale of levels or a rubric instead (rubric_form.py): after the
     fieldsets of the schemes, a fieldset for each rubric that the components use, with its
     criteria, and one for each scale of levels that the components and the criteria use, with its
-    levels, read only the ones of other sections, and the criteria and levels of the ones that
+    levels, read only as the schemes, and the criteria and levels of the ones that
     graded tasks already, with Copy (static/js/section/rubric-fieldsets.js) #}
 {%- import 'macros.html' as macros %}
 {%- import 'concept_macros.html' as concept_macros with context %}
@@ -35,6 +37,8 @@
 {%- set graded = it.scheme_fieldsets.graded %}
 {%- set items = it.scheme_fieldsets.rubrics %}
 {%- set root = fieldsets[0] %}
+{%- set may_change = it.team.may_configure %}
+{%- set has_repo = form.owner.has_repo %}
 {%- set previewing = root.scheme is not none and root.scheme.id != it.section.assessment_scheme_id %}
 {%- set totals = {} %}
 {%- for option in options %}{% set _ = totals.update({option.ref: option.task_total}) %}{% endfor %}
@@ -77,7 +81,7 @@
 {#- The breakdown of the concepts: a rubric of the list, the one of VygOJ by default (data-default),
     or a new one. Once the section assessed concepts it cannot change (locked) #}
 {%- macro concepts_select(row, locked) %}
-{%- set locked_title = _('The section has assessed concepts already: their rubric cannot change.') %}
+{%- set locked_title = _('Some concepts were assessed already: their rubric cannot change.') %}
                 <select name="{{ row.breakdown.name }}" id="{{ row.breakdown.id }}" aria-label="{{ _('Breakdown') }}"{% if row.breakdown.errors %} aria-invalid="true"{% endif %} data-default="{{ items.builtin_ref }}"{% if locked %} title="{{ locked_title }}" disabled{% endif %}>
                   <optgroup label="{{ _('Rubrics') }}" class="rubrics">
 {%- for option in items.rubric_options %}
@@ -103,7 +107,7 @@
 {%- set grades = graded.get(row.component_id.data) if added else none %}
 {%- set last = grades.number if grades else 0 %}
 {%- set counted = grades.counted if grades else 1 %}
-            <tr class="component" data-kind="{{ kind }}"{% if not added and not it.section.course and not row.weight.data %} hidden{% endif %}{% if not added and count is not none %} data-count="{{ count }}"{% endif %}>
+            <tr class="component" data-kind="{{ kind }}"{% if not added and not has_repo and not row.weight.data %} hidden{% endif %}{% if not added and count is not none %} data-count="{{ count }}"{% endif %}>
               <th scope="row" class="number"><span class="position">{{ number }}</span>
 {%- if added %} <button type="button" class="duplicate small quiet confirm material-symbols-outlined" title="{{ _('Duplicate the component, without its name and description') }}" aria-label="{{ _('Duplicate the component') }}" hidden>content_copy</button>{% endif %}
 {%- if kind != 'exercises' %} <button type="button" class="add small quiet confirm material-symbols-outlined" title="{{ _('Add a component below') }}" aria-label="{{ _('Add a component below') }}" hidden>add</button>{% endif %}
@@ -120,7 +124,7 @@
 {%- else %}{{ concept_macros.component_names[kind] }}{% endif %}</td>
 {%- if kind == 'concepts' and form.concepts_shown() %}
 {%-   set concepts_locked = form.concepts_locked() %}
-              <td class="breakdown"{% if concepts_locked %} title="{{ _('The section has assessed concepts already: their rubric cannot change.') }}" data-locked{% endif %}>{{ concepts_select(row, concepts_locked) }}{{ field_errors(row.breakdown) }}</td>
+              <td class="breakdown"{% if concepts_locked %} title="{{ _('Some concepts were assessed already: their rubric cannot change.') }}" data-locked{% endif %}>{{ concepts_select(row, concepts_locked) }}{{ field_errors(row.breakdown) }}</td>
 {%- else %}
               <td class="breakdown"{% if kind == 'exercises' %} title="{{ _('The catalog of the course gives the exercises and what each one weighs.') }}"{% elif grades is not none %} title="{{ _('The component has graded tasks already: its breakdown cannot change.') }}" data-locked{% endif %}>
 {%- if added %}{{ breakdown_select(row, own_ref, grades is not none) }}{{ field_errors(row.breakdown) }}{% endif %}</td>
@@ -131,15 +135,23 @@
 {%- endmacro %}
 
 {#- The legend of a fieldset (kind: scheme, rubric, or scale): its title, which collapses it and
-    tells in its own title the rows that use it, and the icons of Copy (copy_title), if any, and of
-    Remove (remove_title) for a new one, if any. untitled is the title without name nor uses of the
+    tells in its own title the rows that use it, and the icons of Copy (copy_title), if any, unless
+    the professor only reads the assessment, and of Remove (remove_title) for a new one, if any. untitled is the title without name nor uses of the
     scheme of the section, for the script #}
 {%- macro item_legend(fieldset, kind, copy_title=none, remove_title=none, untitled=none) %}
 {%- set uses = fieldset.parents|select|join(', ') %}
             {% call macros.fieldset_legend(fieldset.title, not fieldset.builtin, _('Used by: %(names)s', names=uses) if uses else none, untitled) %}
-{%- if copy_title %} <button type="button" class="copy small quiet neutral material-symbols-outlined" title="{{ copy_title }}" aria-label="{{ copy_title }}" hidden>content_copy</button>{% endif %}
+{%- if copy_title and may_change %} <button type="button" class="copy small quiet neutral material-symbols-outlined" title="{{ copy_title }}" aria-label="{{ copy_title }}" hidden>content_copy</button>{% endif %}
 {%- if remove_title %} <button type="button" class="{{ 'remove_scheme' if kind == 'scheme' else 'remove_item' }} small quiet danger material-symbols-outlined" title="{{ remove_title }}" aria-label="{{ remove_title }}" hidden>delete</button>{% endif %}
 {%- endcall %}
+{%- endmacro %}
+
+{#- The note of an item (a scheme, rubric, or scale) that grades sections that the professor does
+    not configure, which makes it read only #}
+{%- macro strangers_note(fieldset) %}
+{%- if fieldset.strangers %}
+            <p class="owner_note">{{ _('Read only: it also grades sections that you do not configure: %(sections)s. Copy it to change it.', sections=fieldset.strangers|join(', ')) }}</p>
+{%- endif %}
 {%- endmacro %}
 
 {#- A fieldset of a scheme (SchemeFieldsets.find()): its name and description, the notes of a scheme of
@@ -152,14 +164,15 @@
 {%- set weights = entries|map(attribute='form.weight.data')|select('number')|list %}
 {%- set name_id = 'scheme_name' if is_root else fields.name.id %}
 {%- set description_id = 'scheme_description' if is_root else fields.description.id %}
-{%- set hint = _('Optional. With a name, your other sections may use the scheme.') %}
+{%- set hint = _('Optional. With a name, other sections may use the scheme.') %}
 {#- The components of the catalog, in a section without a repo #}
-{%- set hidden = entries[:2]|rejectattr('form.weight.data')|list|length if is_root and not it.section.course else 0 %}
+{%- set hidden = entries[:2]|rejectattr('form.weight.data')|list|length if is_root and not has_repo else 0 %}
           <fieldset class="scheme{% if is_root %} components{% endif %}" data-ref="{{ fieldset.ref }}" data-depth="{{ fieldset.depth }}"{% if not fieldset.editable %} disabled{% endif %}>
-{{- item_legend(fieldset, 'scheme', none if fieldset.editable else _('Make a copy of the scheme for this section, which you may change'), _('Remove the scheme') if not is_root and fieldset.scheme is none else none, _('Assessment components') if is_root else none) }}
+{{- item_legend(fieldset, 'scheme', none if fieldset.editable else _('Make a copy of the scheme, which you may change'), _('Remove the scheme') if not is_root and fieldset.scheme is none else none, _('Assessment components') if is_root else none) }}
 {%- if fieldset.owner is not none %}
             <p class="owner_note">{{ _('Read only: it is the scheme of %(section)s. Copy it to change it.', section=fieldset.owner) if fieldset.owner else _('Read only: the section of this scheme was deleted. Copy it to change it.') }}</p>
 {%- endif %}
+{{- strangers_note(fieldset) }}
 {%- if fieldset.users %}
             <p class="users_note">{{ _('Other sections use it, so its changes apply to them too: %(sections)s.', sections=fieldset.users|join(', ')) }}</p>
 {%- endif %}
@@ -174,7 +187,7 @@
               {{ fields.description(id=description_id, rows=1, maxlength=1000) }}{{ field_errors(fields.description) }}
             </p>
 {%- if is_root %}
-{%-   if not it.section.course %}
+{%-   if not has_repo %}
             <p class="hint">{{ _('Weight of each component in the grade of the students, as percentages. The section has no repository, so it has no exercises nor concepts: add the components that you grade, such as quizzes or projects, with the number of their assessment tasks and, if only the best ones of each student count, how many, or break one down with another scheme. Changes apply at once to every grade of the section.') }}</p>
 {%-   else %}
             <p class="hint">{{ _('Weight of each component in the grade of the students, as percentages. The exercises and concepts come from the course; add the components that you grade, such as quizzes or projects, with the number of their assessment tasks and, if only the best ones of each student count, how many, or break one down with another scheme. Changes apply at once to every grade of the section.') }}</p>
@@ -213,7 +226,7 @@
                 </tfoot>
               </table>
             </div>
-{%- if is_root and not it.section.course %}
+{%- if is_root and not has_repo %}
             <button type="button" class="add_component button small outline confirm" hidden><span class="symbol material-symbols-outlined" aria-hidden="true">add</span> {{ _('Add a component') }}</button>
 {%- endif %}
 {%- if is_root and form.concepts_shown() %}
@@ -226,16 +239,17 @@
           </fieldset>
 {%- endmacro %}
 
-{#- The notes of a rubric or of a scale: whether it is the one of VygOJ, or the section that owns
+{#- The notes of a rubric or of a scale, for who changes the assessment: whether it is the one of VygOJ, or the section that owns
     it, which make it read only (the texts read_only, with the section, and deleted, without it),
-    or the other sections that use
-    it, and whether it graded tasks or concepts already, which makes its rows read only #}
+    or the other sections that use it, which make it read only too if the professor does not
+    configure them, and whether it graded tasks or concepts already, which makes its rows read only #}
 {%- macro item_notes(fieldset, read_only, deleted) %}
-{%- if fieldset.builtin %}
+{%- if fieldset.builtin and may_change %}
             <p class="owner_note">{{ _('Read only: VygOJ has it for every course. Copy it to change it.') }}</p>
 {%- elif fieldset.owner is not none %}
             <p class="owner_note">{{ read_only if fieldset.owner else deleted }}</p>
 {%- endif %}
+{{- strangers_note(fieldset) }}
 {%- if fieldset.users %}
             <p class="users_note">{{ _('Other sections use it, so its changes apply to them too: %(sections)s.', sections=fieldset.users|join(', ')) }}</p>
 {%- endif %}
@@ -297,10 +311,10 @@
 {%- set locked = fieldset.locked %}
 {%- set weights = fields.criteria.entries|map(attribute='form.weight.data')|select('number')|list %}
           <fieldset class="rubric" data-ref="{{ fieldset.ref }}"{% if fieldset.builtin %} data-collapsed{% endif %}{% if not fieldset.editable %} disabled{% endif %}{% if locked %} data-locked{% endif %}>
-{{- item_legend(fieldset, 'rubric', _('Make a copy of the rubric for this section, which you may change') if not fieldset.editable or locked else none, _('Remove the rubric') if fieldset.stored is none else none) }}
+{{- item_legend(fieldset, 'rubric', _('Make a copy of the rubric, which you may change') if not fieldset.editable or locked else none, _('Remove the rubric') if fieldset.stored is none else none) }}
 {{- item_notes(fieldset, _('Read only: it is the rubric of %(section)s. Copy it to change it.', section=fieldset.owner), _('Read only: the section of this rubric was deleted. Copy it to change it.')) }}
             {{ fields.ref(id=false) }}
-{{- item_name('rubric', fields.name, _('Name of the rubric'), _('Optional. With a name, your other sections may use the rubric.'), _('Another rubric has this name.')) }}
+{{- item_name('rubric', fields.name, _('Name of the rubric'), _('Optional. With a name, other sections may use the rubric.'), _('Another rubric has this name.')) }}
             <p class="rubric_description">
               {{ fields.description.label }}
               {{ fields.description(rows=1, maxlength=1000) }}{{ field_errors(fields.description) }}
@@ -344,10 +358,10 @@
 {%- set fields = fieldset.fields %}
 {%- set locked = fieldset.locked %}
           <fieldset class="scale" data-ref="{{ fieldset.ref }}" data-kind="{{ fields.kind() }}"{% if fieldset.builtin %} data-collapsed{% endif %}{% if not fieldset.editable %} disabled{% endif %}{% if locked %} data-locked{% endif %}>
-{{- item_legend(fieldset, 'scale', _('Make a copy of the scale for this section, which you may change') if not fieldset.editable or locked else none, _('Remove the scale') if fieldset.stored is none else none) }}
+{{- item_legend(fieldset, 'scale', _('Make a copy of the scale, which you may change') if not fieldset.editable or locked else none, _('Remove the scale') if fieldset.stored is none else none) }}
 {{- item_notes(fieldset, _('Read only: it is the scale of %(section)s. Copy it to change it.', section=fieldset.owner), _('Read only: the section of this scale was deleted. Copy it to change it.')) }}
             {{ fields.ref(id=false) }}
-{{- item_name('scale', fields.name, _('Name of the scale'), _('Optional. With a name, your other sections may use the scale.'), _('Another scale has this name.')) }}
+{{- item_name('scale', fields.name, _('Name of the scale'), _('Optional. With a name, other sections may use the scale.'), _('Another scale has this name.')) }}
             <p class="scale_description">
               {{ fields.description.label }}
               {{ fields.description(rows=1, maxlength=1000) }}{{ field_errors(fields.description) }}
@@ -386,15 +400,37 @@
           </fieldset>
 {%- endmacro %}
 
+{#- Who changes the assessment of a section of a team: to who coordinates the course, which sections
+    share it, and which ones have another one yet, and to the other professors, whom to ask #}
+{%- macro assessment_note(team) %}
+{%- if team.coordinates %}
+        <div class="team_note">
+{%-   if team.shown_sections|length > 1 %}
+          <p>{{ _('You coordinate %(name)s in %(period)s: this assessment is the one of all its sections, %(numbers)s.', name=it.course_name, period=it.section.period(), numbers=it.team_numbers) }}</p>
+{%-   else %}
+          <p>{{ _('You coordinate %(name)s in %(period)s, so only you change this assessment. The other sections that the course gets in the term will have it too.', name=it.course_name, period=it.section.period()) }}</p>
+{%-   endif %}
+{%-   if it.to_move.count and not previewing %}
+          <p class="other_assessments">{{ ngettext('Section %(numbers)s still has its own assessment. When you apply this one, it replaces it, unless the section would lose grades.', 'Sections %(numbers)s still have other assessments. When you apply this one, it replaces them, unless some section would lose grades.', it.to_move.count, numbers=it.to_move.numbers) }}</p>
+{%-   endif %}
+        </div>
+{%- elif team.coordinator %}
+        <div class="team_note">
+          <p>{{ _('%(coordinator)s coordinates %(name)s in %(period)s, and only they change the assessment of its sections: ask them for any change.', coordinator=team.coordinator.fullname or team.coordinator.username, name=it.course_name, period=it.section.period()) }}</p>
+        </div>
+{%- endif %}
+{%- endmacro %}
+
+{{- assessment_note(it.team) }}
 {%- if it.scheme_choices or previewing %}
         <form method="get" id="scheme_choice" class="scheme_choice" action="{{ url_for('get_section', section_id=it.section.id, _anchor='assessment') }}">
           <fieldset class="scheme_choice">
             {{ macros.fieldset_legend(_('Assessment scheme')) }}
-            <p class="hint">{{ _('Show a scheme with a name of your courses to use it in this section, or to copy it.') }}</p>
+            <p class="hint">{{ _('Show a scheme with a name of your courses to use it, or to copy it.') }}</p>
             <p class="choice">
               <label for="scheme_select">{{ _('Scheme') }}</label>
               <select name="scheme" id="scheme_select">
-                <option value=""{% if not previewing %} selected{% endif %}>{{ it.section.assessment_scheme.name or _('The scheme of this section') }}</option>
+                <option value=""{% if not previewing %} selected{% endif %}>{{ it.section.assessment_scheme.name or _('The current scheme') }}</option>
 {%- for scheme in it.scheme_choices %}
                 <option value="{{ scheme.id }}"{% if previewing and scheme.id == root.scheme.id %} selected{% endif %}>{{ scheme.name }}</option>
 {%- endfor %}
@@ -410,15 +446,15 @@
           <input type="hidden" name="scheme_id" value="{{ root.scheme.id }}">
           <fieldset class="scheme_use">
             {{ macros.fieldset_legend(_('Use the scheme %(name)s', name=root.scheme.name)) }}
-            <p class="hint">{{ _('The scheme %(name)s shows below, read only. Apply makes this section use it instead of its own; Copy makes a copy that you may change.', name=root.scheme.name) }}</p>
+            <p class="hint">{{ _('The scheme %(name)s shows below, read only. Apply uses it instead of the current one; Copy makes a copy that you may change.', name=root.scheme.name) }}</p>
             <p class="actions">
-              <button type="submit" class="button confirm" data-confirm="{{ _('Make this section use the scheme %(name)s? Its students must agree to the change.', name=root.scheme.name) }}">{{ _('Apply') }}</button>
+              <button type="submit" class="button confirm" data-confirm="{{ ngettext('Use the scheme %(name)s in section %(numbers)s? Its students must agree to the change.', 'Use the scheme %(name)s in sections %(numbers)s? Their students must agree to the change.', it.team.shown_sections|length if it.team.coordinates else 1, name=root.scheme.name, numbers=it.team_numbers) }}">{{ _('Apply') }}</button>
               <a class="button outline reject" href="{{ url_for('get_section', section_id=it.section.id, _anchor='assessment') }}">{{ _('Cancel') }}</a>
             </p>
           </fieldset>
         </form>
 {%- endif %}
-        <form method="post" id="assessment_form" class="assessment_form" action="{{ url_for('apply_assessment', section_id=it.section.id, _anchor='assessment') }}" data-max-components="{{ form.components.max_entries }}" data-max-breakdowns="{{ form.breakdowns.max_entries }}" data-max-rubrics="{{ form.rubrics.max_entries }}" data-max-scales="{{ form.scales.max_entries }}" data-max-criteria="{{ items.max_criteria }}" data-max-levels="{{ items.max_levels }}" data-name-url="{{ url_for('check_scheme_name', section_id=it.section.id) }}" data-section="{{ it.section.id }}">
+        <form method="post" id="assessment_form" class="assessment_form"{% if it.to_move.count and may_change and not previewing %} data-unapplied{% endif %} action="{{ url_for('apply_assessment', section_id=it.section.id, _anchor='assessment') }}" data-max-components="{{ form.components.max_entries }}" data-max-breakdowns="{{ form.breakdowns.max_entries }}" data-max-rubrics="{{ form.rubrics.max_entries }}" data-max-scales="{{ form.scales.max_entries }}" data-max-criteria="{{ items.max_criteria }}" data-max-levels="{{ items.max_levels }}" data-name-url="{{ url_for('check_scheme_name', section_id=it.section.id) }}" data-section="{{ it.section.id }}">
           {#- The form of the section has the token too, with the id of WTForms #}
           {{ form.csrf_token(id='assessment_csrf_token') }}
 {%- if previewing %}
@@ -451,7 +487,9 @@
           <template id="level_template">
 {{- level_row(items.blank_level(), '', false) }}
           </template>
+{%- if may_change %}
           <p class="actions">
-            {{ form.apply(class="button confirm") }}
+            {{ form.apply(class="button confirm", **({'data-confirm': ngettext('Replace the assessment of section %(numbers)s with this one? Its students must agree to the change, and its own scheme is deleted if it has no name.', 'Replace the assessments of sections %(numbers)s with this one? Their students must agree to the change, and their own schemes are deleted if they have no name.', it.to_move.count, numbers=it.to_move.numbers)} if it.to_move.count else {})) }}
           </p>
+{%- endif %}
         </form>

@@ -13,9 +13,9 @@ from wtforms import validators
 
 from courses.course_section import (DURATION_WEEKS, DURATIONS, INDEFINITE, MAX_COST, MAX_NUMBER,
     MAX_WEEKS, MAX_YEAR, MIN_NUMBER, MIN_WEEKS, MIN_YEAR, MODALITIES, NO_YEAR,
-    SECTION_CODE_FIELDS, SECTION_FIELDS, TERMS, CourseSection)
+    SECTION_CODE_FIELDS, SECTION_FIELDS, TERMS, CourseSection, section_numbers)
 from courses.offered_section import UNIT_FIELDS
-from courses.section_repository import available_courses, repo_label, section_numbers
+from courses.section_repository import available_courses, repo_label
 from courses.section_roster import has_student_work
 from courses.section_team import SectionTeam
 from courses.section_unit import MAX_SECTION_UNITS

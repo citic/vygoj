@@ -9,11 +9,10 @@ from flask_babel import gettext, ngettext
 
 from activity_log import log_event
 from courses.course_controller import CourseController
-from courses.course_section import CourseSection, section_code
+from courses.course_section import CourseSection, section_code, section_numbers
 from courses.material_dates import CourseDates, date_changes
 from courses.section_assistant import SectionAssistant
-from courses.section_repository import (prepare_version, release_version, section_numbers,
-    tell_drafts)
+from courses.section_repository import prepare_version, release_version, tell_drafts
 from courses.section_settings import home_url, join_equal, page_warnings
 from courses.section_team import SectionTeam
 from db import db

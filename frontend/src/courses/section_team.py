@@ -1,16 +1,17 @@
 """ The sections that a teaching team configures together (#176): the ones of a course of an
 institution in a term, whatever unit or campus offers them. Once somebody coordinates the course
-(offers/teaching_team.py), only they change the settings of its sections and update them, from any
-of them, and all of them change at once; the professors of each section only see its settings, and
-change its password. Without a coordinator, or out of the offers of the units, a section is
-configured alone by its professors. See "Settings of a team" in design/readme.adoc """
+(offers/teaching_team.py), only they change the settings of its sections, their assessment
+(courses/scheme_owner.py), and their version, from any of them, and all of them change at once; the
+professors of each section only see it, and change its password. Without a coordinator, or out of
+the offers of the units, a section is configured alone by its professors. See "Settings of a team"
+in design/readme.adoc """
 import collections
 import functools
 
 import flask
 from sqlalchemy.orm import joinedload, selectinload
 
-from courses.course_section import CourseSection
+from courses.course_section import CourseSection, taught_ids
 from courses.offered_section import SectionProfessor
 from courses.repo_course import RepoCourse
 from db import db, is_id
@@ -77,8 +78,8 @@ class SectionTeam:
 
     @property
     def may_configure(self) -> bool:
-        """ Whether the logged user changes the settings of the section, updates it, and archives
-        it: who coordinates its course, or its professors if nobody does """
+        """ Whether the logged user changes the settings and the assessment of the section, updates
+        it, and archives it: who coordinates its course, or its professors if nobody does """
         return self.coordinates or (self.teaches and self.team is None)
 
     @functools.cached_property
@@ -98,6 +99,11 @@ class SectionTeam:
     def shown_sections(self) -> list:
         """ The sections without the ones of the offers in preparation, for the pages """
         return [section for section in self.sections if section.is_shown()]
+
+    def log_values(self) -> dict:
+        """ Return the code of the team for the events of the activity log about a change that its
+        coordinator made in all its sections, or nothing """
+        return { 'team_code': self.team.code() } if self.coordinates else {}
 
     def in_same_period(self) -> list:
         """ Return the other sections whose period is the one of this section, which change with it
@@ -155,6 +161,22 @@ def team_of_section():
     return db.and_(TeachingTeam.course_id == CourseSection.offered_course_id,
         TeachingTeam.year == CourseSection.year, TeachingTeam.term == CourseSection.term)
 
+def coordinator_ids(section_ids: list) -> dict:
+    """ Return who coordinates the courses of the sections of the given ids, as {section id: user
+    id}, without the sections that nobody coordinates, with a single query """
+    return dict(db.session.execute(db.select(CourseSection.id, TeachingTeam.coordinator_id)
+        .join(TeachingTeam, team_of_section()).where(CourseSection.id.in_(section_ids),
+            TeachingTeam.coordinator_id.is_not(None))).all())
+
+def configured_ids(user_id: int, section_ids: list) -> set:
+    """ Return which sections of the given ids the user of the given id configures
+    (SectionTeam.may_configure): the ones that they coordinate, and the ones that they teach and
+    nobody coordinates """
+    coordinators = coordinator_ids(section_ids)
+    taught = set(db.session.scalars(taught_ids(user_id).where(CourseSection.id.in_(section_ids))))
+    return { section_id for section_id in section_ids
+        if coordinators.get(section_id, user_id if section_id in taught else None) == user_id }
+
 def add_teams(entries: list, user_id: int):
     """ Add to the rows of the sections of the cards of a professor (section_entries() of
     course_controller.py), the ones that they teach and the ones that they coordinate, whether they
@@ -163,10 +185,7 @@ def add_teams(entries: list, user_id: int):
     query """
     rows = [row for entry in entries for row in entry['sections']]
     sections = { row['section'].id: row['section'] for row in rows }
-    coordinators = dict(db.session.execute(db.select(CourseSection.id,
-        TeachingTeam.coordinator_id).join(TeachingTeam, team_of_section())
-        .where(CourseSection.id.in_(list(sections)),
-            TeachingTeam.coordinator_id.is_not(None))).all())
+    coordinators = coordinator_ids(list(sections))
     # The sections of each team that show each repo, which an update changes at once
     together = collections.Counter(update_key(section) for section in sections.values()
         if coordinators.get(section.id) == user_id)

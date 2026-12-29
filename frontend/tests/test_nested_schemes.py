@@ -132,7 +132,7 @@ def component_ids(scheme_id: int) -> list:
     ((breakdown(0, 'n1', PROJECTS), task_row(3, 'Labs', '', 0, breakdown='n1')), {},
         'A nested scheme breaks down only one component of a tree, since its tasks have the'
         ' same grades.'),
-    ((breakdown(0, 'n0', PROJECTS),), {}, 'Copy the scheme of another section to change it.'),
+    ((breakdown(0, 'n0', PROJECTS),), {}, 'This scheme is read only: copy it to change it.'),
 ])
 def test_errors_of_nested_schemes(teaching_section, rows, fields, error):
     """ The form of the schemes is shown again with the errors of its nested schemes and of their
@@ -314,7 +314,7 @@ def test_schemes_of_other_sections(shared_scheme, log_events):
     # The other section cannot change it
     response = apply_assessment(client, second, projects_row(f's{nested}', component_id=ids[2]),
         ref=f's{root}', **CATALOG_WEIGHTS)
-    assert 'Copy the scheme of another section to change it.' in response.text
+    assert 'This scheme is read only: copy it to change it.' in response.text
     assert tree(second)[0][4][0][3] == 20
 
 def test_copy_of_a_scheme(shared_scheme):

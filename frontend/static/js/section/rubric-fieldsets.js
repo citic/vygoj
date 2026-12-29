@@ -105,9 +105,12 @@ export default class RubricFieldsets {
       Math.max(0, ...this.fieldsets(kind).map((fieldset) => Number(
         newRef.exec(fieldset.dataset.ref)?.[1] ?? 0,
       )))]));
-    form.querySelectorAll('.criteria_table button, .levels_table button').forEach((button) => {
-      button.hidden = false;
-    });
+    // Who only reads the form has no Apply, nor the buttons that change it
+    if (manager.applyButton) {
+      form.querySelectorAll('.criteria_table button, .levels_table button').forEach((button) => {
+        button.hidden = false;
+      });
+    }
     form.addEventListener('click', (event) => this.clicked(event));
     form.addEventListener('change', ({ target }) => this.changed(target));
   }

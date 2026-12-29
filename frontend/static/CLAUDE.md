@@ -84,21 +84,23 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   whose fields it names by the positions of their schemes and rows, the breakdown of each component,
   whose _Create a scheme_ adds a new nested scheme at the end (_Remove_ removes it), and whose
   scheme gives the component the tasks of its tree, read only, the names of the schemes, checked
-  while the professor types them (`data-name-url`), the schemes of other sections, read only, with
-  _Copy_, which makes them schemes of the section, and the list of the schemes with a name, which
+  while the professor types them (`data-name-url`), the schemes that the professor may not change,
+  read only, with _Copy_, which makes them schemes of the section, and the list of the schemes with a name, which
   shows the chosen one, and whose _Apply_ asks first, the sums of the tasks and of the weights of
   each scheme, invalid while the weights are not 100 (`setCustomValidity()`), the rubric of the
   concepts, the one of VygOJ again when theirs is removed (`data-default`), the (−) and the
   breakdowns of the components with grades disabled, with a title that tells why in their span or
   cell (`data-locked`), and the least numbers of tasks and of the ones that count that keep their
-  grades (`min`), and _Apply_ enabled while the form is valid and changed; `rubric-fieldsets.js`
+  grades (`min`), and _Apply_ enabled while the form is valid and changed, or not applied yet to
+  all the sections of a coordinated course (`data-unapplied`), whose professors get the form
+  disabled and without buttons; `rubric-fieldsets.js`
   (`RubricFieldsets`), the fieldsets of the rubrics and of the scales of levels of that form, after
   the schemes: the (+) and (−) of the rows of their criteria and levels, which it numbers and names
   by the positions of their fieldsets and rows, _Create a rubric_ of a breakdown and _Create a
   scale_ of a breakdown or of a criterion, which add a new one (_Remove_ removes it), titled by its
   type and name, or by the first row that chooses it (`titleName()`), the kind of each scale
   (`data-kind`, continuous while its _Continuous scale_ box is checked), the sums of the weights of
-  the criteria, the least value of each level (`min`), and _Copy_ of the ones of other sections and
+  the criteria, the least value of each level (`min`), and _Copy_ of the read only ones and
   of the ones that graded tasks or concepts (`data-locked`), and of the ones of VygOJ, which adds an
   editable copy after them;
   `form-tables.js`, the helpers of the tables of both (renaming the fields, the options of the

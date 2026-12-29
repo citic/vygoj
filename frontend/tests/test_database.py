@@ -450,6 +450,8 @@ TEACHING_UNITS = 'c5e08d17b9a4'
 
 # Revision before the sections of the offers exist without a repo
 BEFORE_NO_REPO = '8f1c6b3e9a52'
+# The last revision whose schemes, rubrics, and scales are only of sections
+BEFORE_TEAM_SCHEMES = '6e2a9d4c7b18'
 
 def add_offered_sections(connection, *numbers: int):
     """ Add an offer in preparation of the course CI-0112 of an institution, with sections of the
@@ -506,6 +508,36 @@ def test_offered_sections_exist_without_repo(empty_database):
         assert connection.scalar(sqlalchemy.text('SELECT count(*) FROM course_sections WHERE'
             ' course_name IS NULL AND assessment_scheme_id IS NULL')) == 2
         assert connection.scalar(sqlalchemy.text('SELECT count(*) FROM assessment_schemes')) == 2
+
+def test_downgrade_of_the_schemes_of_teams(empty_database):
+    """ The downgrade of the migration that lets the teams own schemes gives the ones of each team
+    to its first section, since the previous revision only has the ones of sections """
+    flask_db, engine = empty_database
+    process = flask_db('upgrade', BEFORE_GRADING_SCHEMES)
+    assert process.returncode == 0, process.stderr
+    add_sections(engine)
+    process = flask_db('upgrade', BEFORE_NO_REPO)
+    assert process.returncode == 0, process.stderr
+    with engine.begin() as connection:
+        add_offered_sections(connection, 1, 2)
+    process = flask_db('upgrade')
+    assert process.returncode == 0, process.stderr
+    with engine.begin() as connection:
+        first, second = connection.execute(sqlalchemy.text('SELECT id, assessment_scheme_id FROM'
+            ' course_sections WHERE offer_id IS NOT NULL ORDER BY id'))
+        connection.execute(sqlalchemy.text(
+            "INSERT INTO teaching_teams (id, course_id, year, term) VALUES (1, 1, 2027, 'I')"))
+        connection.execute(sqlalchemy.text('UPDATE assessment_schemes SET owner_section_id = NULL,'
+            ' owner_team_id = 1 WHERE id = :id'), { 'id': second[1] })
+    # An item has a single owner
+    with pytest.raises(sqlalchemy.exc.IntegrityError), engine.begin() as connection:
+        connection.execute(sqlalchemy.text(
+            'UPDATE assessment_schemes SET owner_section_id = 1 WHERE owner_team_id = 1'))
+    process = flask_db('downgrade', BEFORE_TEAM_SCHEMES)
+    assert process.returncode == 0, process.stderr
+    with engine.connect() as connection:
+        assert connection.scalar(sqlalchemy.text('SELECT owner_section_id FROM assessment_schemes'
+            ' WHERE id = :id'), { 'id': second[1] }) == first[0]
 
 def test_sections_with_the_same_code_stop_the_migration(empty_database):
     """ The migration stops, and tells which, if a section that nobody opened has the code of one of

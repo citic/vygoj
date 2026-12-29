@@ -8,9 +8,10 @@ chooses its scale or its rubric, or creates one, and a criterion chooses its sca
 one.
 
 Each rubric or scale of the form has a ref: r and its id, or rn and a number for a new rubric, and
-l and its id, or ln and a number for a new scale. Only the ones that the section owns are
-editable: the page shows the others read only, also the rubric and the scale of VygOJ, which
-assess the concepts by default, with Copy, which makes an editable copy, a new one of the section.
+l and its id, or ln and a number for a new scale. Only the ones that the professor may change are
+editable, as the schemes (SchemeOwner.may_change()): the page shows the others read only, also the
+rubric and the scale of VygOJ, which assess the concepts by default, with Copy, which makes an
+editable copy, a new one of the section or team.
 Once a rubric graded a task or a concept in some section, its criteria and the levels of their
 scales are read only too (Rubric.used_ids(), Scale.used_ids()), whatever a request sends, with
 Copy: only their names and descriptions change. The rows of a table are the entries of a
@@ -26,9 +27,8 @@ from wtforms import validators
 from courses.assessment_scheme import (CATALOG_KINDS, CONCEPTS, MAX_DESCRIPTION_LENGTH,
     MAX_NAME_LENGTH, TOTAL_WEIGHT, AssessmentScheme)
 from courses.rubric import (CONTINUOUS, DISCRETE, MAX_CRITERIA, MAX_LEVELS, MAX_VALUE,
-    MIN_LEVELS, VALUE_DECIMALS, Rubric, Scale, available_items, item_name_taken,
-    sections_using_items)
-from courses.scheme_tree import choosable_trees, section_label
+    MIN_LEVELS, VALUE_DECIMALS, Rubric, Scale, available_items, item_name_taken)
+from courses.scheme_tree import choosable_trees
 from db import db
 from forms import none_if_empty, strip
 
@@ -172,11 +172,11 @@ class RubricItems:
         self.choosable = None
 
     def find(self) -> list:
-        """ Find the rubrics and scales of the form, each one a new one or one of the section, once.
+        """ Find the rubrics and scales of the form, each one a new one or one that the professor
+        may change, once.
         The criteria of a locked rubric and the kind and levels of a locked scale keep the stored
         ones, whatever the request sent. Return the errors """
         errors = []
-        section = self.form.section
         for model, field_list, key_of, entries in (
                 (Rubric, self.form.rubrics, rubric_key, self.rubrics),
                 (Scale, self.form.scales, scale_key, self.scales)):
@@ -184,8 +184,8 @@ class RubricItems:
                 key = key_of(fields.ref.data)
                 stored = db.session.get(model, key) if isinstance(key, int) else None
                 if key is None or isinstance(key, int) and (stored is None
-                        or stored.owner_section_id != section.id):
-                    errors.append(gettext('Copy the rubric or scale of another section to change'
+                        or not self.form.owner.may_change(stored)):
+                    errors.append(gettext('This rubric or scale is read only: copy it to change'
                         ' it.'))
                 elif any(entry.key == key for entry in entries):
                     errors.append(gettext('The form has a rubric or a scale twice.'))
@@ -206,7 +206,7 @@ class RubricItems:
         return errors
 
     def check(self) -> bool:
-        """ Check the rubrics and scales of the form: the ones of other sections are not changed,
+        """ Check the rubrics and scales of the form: the read only ones are not changed,
         each one is once, with a name that no other one has, and the criteria and levels of the
         ones that did not grade yet follow their rules (check_rubric(), check_scale()). Errors of
         a whole table go to the form_errors of its fieldset, and the others to the form """
@@ -295,18 +295,18 @@ class RubricItems:
         """ Return the ids of the stored rubrics and of the stored scales that the form may choose,
         as ({rubric id}, {scale id}), read once """
         if self.choosable is None:
-            form = self.form
+            form, user_id = self.form, self.form.owner.user_id
             shown = db.session.get(AssessmentScheme, form.shown.data) \
                 if isinstance(form.shown.data, int) else form.shown_scheme
-            components = [component for tree in choosable_trees(form.section, shown,
-                form.user_id) for component in tree.graded_components()]
+            components = [component for tree in choosable_trees(form.section, shown, user_id)
+                for component in tree.graded_components()]
             rubrics = { component.rubric for component in components if component.rubric }
             rubrics |= { entry.stored for entry in self.rubrics if entry.stored }
-            rubrics |= set(available_items(Rubric, form.user_id))
+            rubrics |= set(available_items(Rubric, form.section, user_id))
             scales = { criterion.scale for rubric in rubrics for criterion in rubric.criteria }
             scales |= { component.scale for component in components if component.scale }
             scales |= { entry.stored for entry in self.scales if entry.stored }
-            scales |= set(available_items(Scale, form.user_id))
+            scales |= set(available_items(Scale, form.section, user_id))
             self.choosable = ({ rubric.id for rubric in rubrics },
                 { scale.id for scale in scales })
         return self.choosable
@@ -315,9 +315,9 @@ class RubricItems:
         """ Apply the valid rubrics and scales of the form to the session, without committing:
         change the stored ones, and make the new ones that the components use (the given keys of
         rubrics and of scales) and their criteria, and the new scales of the criteria, owned by
-        the section. Return the rubrics and the scales, by their keys, as ({key: Rubric}, {key:
-        Scale}) """
-        section = self.form.section
+        the section or team. Return the rubrics and the scales, by their keys, as ({key: Rubric},
+        {key: Scale}) """
+        owner = self.form.owner.fields()
         rubric_entries = [entry for entry in self.rubrics
             if entry.stored or entry.key in used_rubrics]
         used_scales = set(used_scales) | { scale_key(row.scale.data) for entry in rubric_entries
@@ -326,7 +326,7 @@ class RubricItems:
         for entry in self.scales:
             if entry.stored or entry.key in used_scales:
                 fields = entry.fields
-                scale = entry.stored or Scale(owner_section=section)
+                scale = entry.stored or Scale(**owner)
                 scale.update({ 'name': fields.name.data, 'description': fields.description.data
                     or '', 'kind': fields.kind(), 'levels': [{ 'name': row.name.data,
                     'value': round(row.value.data, VALUE_DECIMALS),
@@ -337,7 +337,7 @@ class RubricItems:
         rubrics = {}
         for entry in rubric_entries:
             fields = entry.fields
-            rubric = entry.stored or Rubric(owner_section=section)
+            rubric = entry.stored or Rubric(**owner)
             rubric.update({ 'name': fields.name.data, 'description': fields.description.data
                 or '', 'criteria': [{ 'name': row.name.data, 'description': row.description.data
                 or '', 'weight': row.weight.data, 'scale': scales.get(scale_key(row.scale.data))
@@ -378,7 +378,7 @@ class RubricFieldsets:
         order, and then the ones of the form that none chooses: each one a dict with its fields
         (from the form, or else stored, read only), ref, stored one (None for a new one), whether
         it is editable and locked, the names of the rows that choose it (parents), and the notes
-        of its users (users_of()) """
+        of its owner and users (SchemeOwner.notes()) """
         editable = { fields.ref.data: fields for fields in rows_of(field_list) }
         fieldsets = chosen_items(model, key_of, editable, choices)
         used = model.used_ids([fieldset['stored'].id for fieldset in fieldsets
@@ -392,22 +392,8 @@ class RubricFieldsets:
             fieldset['title'] = fieldset_title('rubric' if model is Rubric else 'scale',
                 fieldset['fields'].name.data, fieldset['parents'])
             fieldset['builtin'] = stored is not None and stored.is_builtin()
-            fieldset.update(self.users_of(model, stored))
+            fieldset.update(self.form.owner.notes(stored))
         return fieldsets
-
-    def users_of(self, model, stored) -> dict:
-        """ Return the section that owns a stored rubric or scale of the page, which makes it read
-        only, if it is not this one (its label, or an empty text for a deleted one), or else the
-        other sections whose trees use it, since its changes apply to them too """
-        section = self.form.section
-        if stored is None:
-            return { 'users': [], 'owner': None }
-        if stored.owner_section_id != section.id:
-            return { 'users': [], 'owner': section_label(stored.owner_section)
-                if stored.owner_section else '' }
-        ids = ({ stored.id }, ()) if model is Rubric else ((), { stored.id })
-        return { 'users': [section_label(user) for user in sections_using_items(*ids)
-            if user.id != section.id], 'owner': None }
 
     def options(self, fieldsets: list, model, letter: str) -> list:
         """ Return the rubrics or scales that the page may choose: the ones of its fieldsets, and
@@ -416,7 +402,7 @@ class RubricFieldsets:
             'label': fieldset['fields'].name.data or fieldset['title'] } for fieldset in fieldsets]
         refs = { option['ref'] for option in options }
         options += [{ 'ref': f'{letter}{item.id}', 'label': item.shown(item.name) }
-            for item in available_items(model, self.form.user_id)
+            for item in available_items(model, self.form.section, self.form.owner.user_id)
             if f'{letter}{item.id}' not in refs]
         return options
 

@@ -11,8 +11,8 @@ the next one, and whose fraction is the value ÷ 100 (e.g. the bands of a final 
 of a task is the sum of the weights of the criteria × their fractions, a criterion without value
 counting 0, or the fraction of the value of its scale × 100.
 
-Rubrics and scales belong to the section that made them, as the schemes: only its page changes
-them, and with a name the other sections of the courses of its professor may use them. Once a
+Rubrics and scales belong to the section that made them, or to its team (#176), as the schemes:
+only its page changes them, and with a name other sections may use them. Once a
 rubric or a scale grades a task of some section (used_ids()), its criteria and the levels of its
 scales cannot change, only their names and descriptions: the stored grades would mean something
 else. Copy makes a new one to change.
@@ -28,11 +28,11 @@ import math
 from flask_babel import gettext, lazy_gettext
 
 from courses.assessment_scheme import (CONCEPTS, MAX_DESCRIPTION_LENGTH, MAX_NAME_LENGTH,
-    TOTAL_WEIGHT, AssessmentComponent, AssessmentScheme)
+    TOTAL_WEIGHT, AssessmentComponent, AssessmentScheme, TeamItem, owner_check)
 from courses.concept_assessment import MAX_CRITERION_VALUE, ConceptAssessment
 from courses.course_section import CourseSection, section_code
 from courses.scheme_tree import (MAX_LISTED, abandoned_condition, available_condition,
-    sections_using)
+    remove_unused, sections_using)
 from courses.task_grade import MAX_CRITERION_VALUES, MAX_SCORE, SCORE_DECIMALS, TaskGrade
 from db import db
 
@@ -78,7 +78,7 @@ def translated(values):
     # The empty text would give the header of the catalog
     return gettext(values) if values and isinstance(values, str) else values
 
-class SharedItem:
+class SharedItem(TeamItem):
     """ What rubrics and scales share: VygOJ provides one of each, whose texts the pages show in the
     language of the user """
     # Whether it is the one of VygOJ, which the migrations of the database store
@@ -115,9 +115,11 @@ class Scale(SharedItem, db.Model):
         db.CheckConstraint("name <> ''", name='scales_name_check'),
         db.CheckConstraint('kind IN (' + ', '.join(f"'{kind}'" for kind in SCALE_KINDS) + ')',
             name='scales_kind_check'),
+        owner_check('scales'),
     )
     id = db.Column(db.Integer, primary_key=True)
-    # The section that made it, the only one that changes it, or None after it is deleted
+    # The section that made it, the only one that changes it, or None for a scale of a team, or
+    # after the section is deleted
     owner_section_id = db.Column(db.Integer,
         db.ForeignKey('course_sections.id', ondelete='SET NULL'), index=True)
     # Its name, unique without regard to case, so other sections choose it, or None for a scale
@@ -236,6 +238,7 @@ class Rubric(SharedItem, db.Model):
     __tablename__ = 'rubrics'
     __table_args__ = (
         db.CheckConstraint("name <> ''", name='rubrics_name_check'),
+        owner_check('rubrics'),
     )
     id = db.Column(db.Integer, primary_key=True)
     # The section that made it, its name, and its description, as the ones of a scale
@@ -357,14 +360,26 @@ def assessed_sections(sections: list) -> set:
     assessed = ConceptAssessment.assessed_sections(set(codes.values()))
     return { section for section, code in codes.items() if code in assessed }
 
-def available_items(model, user_id: int) -> list:
+def available_items(model, section: CourseSection, user_id: int) -> list:
     """ Return the rubrics or the scales (model) with a name that the professor of the given id may
-    choose for their sections (available_condition()), and the one of VygOJ, by their names, at
-    most MAX_LISTED """
+    choose for the section (available_condition()), and the one of VygOJ, by their names, at most
+    MAX_LISTED """
     return db.session.scalars(db.select(model).where(
-        db.or_(model.provided.is_(True), available_condition(model, user_id)),
+        db.or_(model.provided.is_(True), available_condition(model, section, user_id)),
         model.name.is_not(None)).order_by(db.func.lower(model.name), model.id)
         .limit(MAX_LISTED)).all()
+
+def tree_items(scheme: AssessmentScheme) -> tuple:
+    """ Return the rubrics of the components of the tree of the scheme, but the one of VygOJ that
+    the concepts take without another one, and the scales of the components and of the criteria of
+    the rubrics, each one once, in their order, as ([Rubric], [Scale]) """
+    components = scheme.graded_components()
+    rubrics = list(dict.fromkeys(component.rubric for component in components
+        if component.rubric is not None))
+    scales = list(dict.fromkeys([component.scale for component in components
+        if component.scale is not None] + [scale for rubric in rubrics
+        for scale in rubric.scales()]))
+    return rubrics, scales
 
 def item_name_taken(model, name: str, item_id: int | None = None) -> bool:
     """ Return whether a rubric or a scale (model) other than the one of the given id has the
@@ -394,14 +409,14 @@ def rubric_ids_of_scales(scale_ids) -> set:
     return set(db.session.scalars(db.select(RubricCriterion.rubric_id).where(
         RubricCriterion.scale_id.in_(scale_ids))))
 
-def remove_unused_items(owner_id: int | None = None) -> None:
+def remove_unused_items(section_ids=()) -> None:
     """ Delete the rubrics that no component uses anymore, and then the scales that no criterion nor
-    component uses, after a change of the ones of the section of the given id, or after the deletion
-    of a section (abandoned_condition()), but the ones of VygOJ """
+    component uses, after a change of the ones of the sections of the given ids, or after the
+    deletion of a section (abandoned_condition()), but the ones of VygOJ """
     used_rubrics = db.select(AssessmentComponent.rubric_id).where(
         AssessmentComponent.rubric_id.is_not(None))
     for rubric in db.session.scalars(db.select(Rubric).where(
-            abandoned_condition(Rubric, owner_id), Rubric.provided.is_(False),
+            abandoned_condition(Rubric, section_ids), Rubric.provided.is_(False),
             Rubric.id.not_in(used_rubrics))).all():
         db.session.delete(rubric)
     db.session.flush()
@@ -409,11 +424,19 @@ def remove_unused_items(owner_id: int | None = None) -> None:
     used_scales = db.select(AssessmentComponent.scale_id).where(
         AssessmentComponent.scale_id.is_not(None))
     for scale in db.session.scalars(db.select(Scale).where(
-            abandoned_condition(Scale, owner_id), Scale.provided.is_(False),
+            abandoned_condition(Scale, section_ids), Scale.provided.is_(False),
             Scale.id.not_in(db.select(RubricCriterion.scale_id)),
             Scale.id.not_in(used_scales))).all():
         db.session.delete(scale)
     db.session.flush()
+
+def delete_unused_schemes():
+    """ Delete the schemes, rubrics, and scales that nothing uses anymore after the deletion of a
+    section, of the team that owned them, or of a user, which the database left without owner """
+    db.session.flush()
+    db.session.expire_all()
+    remove_unused()
+    remove_unused_items()
 
 # Names are unique without regard to case
 db.Index('scales_name_key', db.func.lower(Scale.name), unique=True)

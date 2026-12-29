@@ -17,10 +17,11 @@ from courses.concept_assessment import ConceptAssessment
 from courses.course_contents import list_materials
 from courses.course_controller import CourseController
 from courses.course_section import (MAX_SECTIONS_PER_COURSE, CourseSection, section_code,
-    section_labels)
+    section_numbers)
 from courses.material_dates import material_label
 from courses.material_points import drafts_of, language_conflicts_of, problem_values
 from courses.repo_course import RepoCourse, reported_names
+from courses.scheme_owner import applied_scheme
 from courses.section_grade import default_weights
 from courses.section_roster import has_student_work
 from courses.section_team import SHARED_FIELDS, SectionTeam
@@ -49,11 +50,6 @@ def repo_label(section: CourseSection, course: RepoCourse) -> str:
     of the course if the section has another one """
     return course.repo_path() if course.name == section.course_name \
         else f'{course.repo_path()} ({course.name})'
-
-def section_numbers(sections: list) -> str:
-    """ Return the numbers of the sections for a message, e.g. 001, 003, or their codes if two of
-    them have the same number, in different campuses """
-    return ', '.join(section_labels(sections).values())
 
 def repo_error(sections: list, course: RepoCourse | None) -> str | None:
     """ Return why the given sections, which show another repo, cannot show the course, or None if
@@ -87,7 +83,8 @@ def show_repo(section: CourseSection, course: RepoCourse | None, commit: str | N
     """ Make the section show the course of a repo in the given commit, or no repo. If its own
     assessment scheme weighs nothing yet, it takes the default weights of the course """
     section.course, section.commit = course, commit
-    if course is not None and section.assessment_scheme.owner_section_id == section.id:
+    # A new section has no id yet
+    if course is not None and section.assessment_scheme.owner_section is section:
         section.assessment_scheme.weigh_catalog(first_weights(course))
 
 class RepoChanges(typing.NamedTuple):
@@ -123,11 +120,13 @@ def graded_names(section: CourseSection) -> tuple:
 
 def join_team(section: CourseSection):
     """ Give a new section of an offer, not stored yet, the settings that the sections of its course
-    share in the term, if somebody coordinates it and configured another one, and their repo, if
-    its owner shares it. The coordinator only confirms the period of the new one, which may start
-    later than the others """
+    share in the term, if somebody coordinates it and configured another one, their repo, if its
+    owner shares it, and their assessment, if the coordinator applied it. They only confirm the
+    period of the new one, which may start later than the others """
     team = SectionTeam(section)
-    model = next((other for other in team.sections if other != section and other.configured), None)
+    others = [other for other in team.sections if other != section]
+    section.assessment_scheme = applied_scheme(others) or section.assessment_scheme
+    model = next((other for other in others if other.configured), None)
     if model is None:
         return
     for name in SHARED_FIELDS:

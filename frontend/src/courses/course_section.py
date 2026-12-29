@@ -185,14 +185,16 @@ class CourseSection(SectionPeriod, OfferedByUnits, OfferedInTerm, db.Model):
         return course
 
     @staticmethod
-    def lock(section_id: int):
+    def lock(section_id: int, shared: bool = False):
         """ Make the other requests that lock the section wait until this one ends, e.g. a
-        professor configures it while its unit deletes it. Call it before reading the section, but
-        after locking the units (UnitAccess.for_change()), if the request does, always in the same
+        professor configures it while its unit deletes it. The ones that only need that nobody
+        configures it meanwhile, e.g. the ones that store a grade of its assessment scheme, share
+        the lock, and do not wait for each other. Call it before reading the section, but after
+        locking the units (UnitAccess.for_change()), if the request does, always in the same
         order """
         if is_id(section_id):
             db.session.execute(db.select(CourseSection.id).filter_by(id=section_id)
-                .with_for_update())
+                .with_for_update(read=shared))
 
     @staticmethod
     def find(section_id: int) -> 'CourseSection | None':
@@ -448,6 +450,11 @@ def section_labels(sections: list) -> dict:
     counts = collections.Counter(section.number for section in sections)
     return { section.id: section.padded_number() if counts[section.number] == 1
         else section_code(section) for section in sections }
+
+def section_numbers(sections: list) -> str:
+    """ Return the numbers of the sections for a message, e.g. 001, 003, or their codes if two of
+    them have the same number, in different campuses """
+    return ', '.join(section_labels(sections).values())
 
 def version_args(version: CourseSection | RepoCourse | None) -> dict:
     """ Return the parameters of the URL that choose the version of a course (with_version()): the

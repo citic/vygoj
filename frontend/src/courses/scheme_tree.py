@@ -8,7 +8,8 @@ MAX_BREAKDOWNS nested schemes in the tree of a section, and no graded task out o
 section that has its grades (lost_grades()). It also finds the sections that use some schemes
 (sections_using()), the schemes with a name that a professor may choose (available_schemes()),
 and the names that other schemes have (name_taken()), and deletes the schemes without name that
-a change left unused (remove_unused()). See "Assessment schemes" in design/readme.adoc """
+a change left unused (remove_unused()). courses/scheme_owner.py tells who changes a scheme. See
+"Assessment schemes" in design/readme.adoc """
 
 from flask_babel import gettext
 
@@ -17,6 +18,7 @@ from courses.assessment_scheme import (MAX_BREAKDOWNS, MAX_DEPTH, SCHEME, TASKS,
 from courses.course_section import CourseSection, section_code, taught_ids
 from courses.task_grade import TaskGrade
 from db import db
+from offers.teaching_team import TeachingTeam
 
 # Most schemes with a name in the lists of the page of a section
 MAX_LISTED = 200
@@ -41,17 +43,21 @@ def section_label(section: CourseSection) -> str:
     return gettext('%(name)s, section %(number)s', name=section.course_name,
         number=section.padded_number())
 
-def available_condition(model, user_id: int):
+def available_condition(model, section: CourseSection, user_id: int):
     """ Return the SQL condition of the schemes, or of the rubrics or scales (model), that the
-    professor of the given id may choose for their sections: the ones that the sections that they
-    teach made """
-    return model.owner_section_id.in_(taught_ids(user_id))
+    professor of the given id, who configures the section, may choose for it: the ones that the
+    sections that they teach made, and the ones of the teams of its course, in any term """
+    taught = model.owner_section_id.in_(taught_ids(user_id))
+    if section.offered_course_id is None:
+        return taught
+    return db.or_(taught, model.owner_team_id.in_(db.select(TeachingTeam.id)
+        .where(TeachingTeam.course_id == section.offered_course_id)))
 
-def available_schemes(user_id: int, nested: bool) -> list:
-    """ Return the schemes with a name that the professor of the given id may choose for their
-    sections, the nested ones or the ones of sections, by their names, at most MAX_LISTED """
+def available_schemes(section: CourseSection, user_id: int, nested: bool) -> list:
+    """ Return the schemes with a name that the professor of the given id may choose for the
+    section, the nested ones or the ones of sections, by their names, at most MAX_LISTED """
     return db.session.scalars(db.select(AssessmentScheme).where(
-        available_condition(AssessmentScheme, user_id), AssessmentScheme.name.is_not(None),
+        available_condition(AssessmentScheme, section, user_id), AssessmentScheme.name.is_not(None),
         AssessmentScheme.nested.is_(nested)).order_by(db.func.lower(AssessmentScheme.name),
         AssessmentScheme.id).limit(MAX_LISTED)).all()
 
@@ -62,7 +68,7 @@ def choosable_trees(section: CourseSection, shown: AssessmentScheme | None,
     id may choose it for the section (available_schemes()) """
     trees = [section.assessment_scheme]
     if shown is not None and shown.id != section.assessment_scheme_id and shown.id in {
-            scheme.id for scheme in available_schemes(user_id, nested=False) }:
+            scheme.id for scheme in available_schemes(section, user_id, nested=False) }:
         trees.append(shown)
     return trees
 
@@ -195,18 +201,19 @@ def lost_grades(graph: SchemeGraph, roots: dict) -> list:
             if component.id in ids and component.id not in kept]
     return lost
 
-def abandoned_condition(model, owner_id: int | None):
+def abandoned_condition(model, section_ids):
     """ Return the SQL condition of the schemes, or of the rubrics or scales (model), that are
-    deleted once nothing uses them: the ones that deleted sections left (#97), which nobody may
-    choose anymore, and the ones without name of the section of the given id, if any """
-    if owner_id is None:
-        return model.owner_section_id.is_(None)
-    return db.or_(model.owner_section_id.is_(None),
-        db.and_(model.owner_section_id == owner_id, model.name.is_(None)))
+    deleted once nothing uses them: the ones that deleted sections and teams left (#97), which
+    nobody may choose anymore, and the ones without name of the teams and of the sections of the
+    given ids """
+    return db.or_(
+        db.and_(model.owner_section_id.is_(None), model.owner_team_id.is_(None)),
+        db.and_(model.name.is_(None), db.or_(model.owner_team_id.is_not(None),
+            model.owner_section_id.in_(section_ids))))
 
-def remove_unused(owner_id: int | None = None) -> None:
+def remove_unused(section_ids=()) -> None:
     """ Delete the schemes that neither a section nor a component uses anymore, after a change of
-    the ones of the section of the given id, or after the deletion of a section
+    the ones of the sections of the given ids, or after the deletion of a section
     (abandoned_condition()): their tasks have no grades. A deleted scheme may leave its nested ones
     unused, so it repeats for each level """
     used_by_sections = db.select(CourseSection.assessment_scheme_id)
@@ -214,7 +221,7 @@ def remove_unused(owner_id: int | None = None) -> None:
         AssessmentComponent.breakdown_id.is_not(None))
     for _ in range(MAX_DEPTH + 1):
         unused = db.session.scalars(db.select(AssessmentScheme).where(
-            abandoned_condition(AssessmentScheme, owner_id),
+            abandoned_condition(AssessmentScheme, section_ids),
             AssessmentScheme.id.not_in(used_by_sections),
             AssessmentScheme.id.not_in(used_by_components))).all()
         if not unused:

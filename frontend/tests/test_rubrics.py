@@ -282,8 +282,8 @@ def test_continuous_scales(teaching_section):
         ' level before it.'),
     ({ 'scales-0-levels-2-value': '101' }, 'Number must be between 0 and 100.'),
     ({ 'scales-0-levels-2-name': 'much help' }, 'Another level has this name.'),
-    ({ 'rubrics-0-ref': 'r999999' }, 'Copy the rubric or scale of another section to change it.'),
-    ({ 'scales-0-ref': 'rn1' }, 'Copy the rubric or scale of another section to change it.'),
+    ({ 'rubrics-0-ref': 'r999999' }, 'This rubric or scale is read only: copy it to change it.'),
+    ({ 'scales-0-ref': 'rn1' }, 'This rubric or scale is read only: copy it to change it.'),
     ({ 'rubrics-0-name': 'x' * 61 }, 'Field cannot be longer than 60 characters.'),
 ])
 def test_errors_of_rubrics(teaching_section, fields, error):
@@ -358,7 +358,7 @@ def test_rubrics_of_other_sections(teaching_section):
         breakdown=f'r{rubric[0]}', component_id=labs(other)[0]),
         rubric_fields(0, f'r{rubric[0]}', CRITERIA, 'Changed'), **CATALOG_WEIGHTS)
     assert response.status_code == 200
-    assert 'Copy the rubric or scale of another section to change it.' in response.text
+    assert 'This rubric or scale is read only: copy it to change it.' in response.text
     text = check_page(client, f'/section/{section_id}').text
     assert 'Other sections use it, so its changes apply to them too: CI0112, section 002.' in text
 

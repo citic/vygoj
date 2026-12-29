@@ -8,6 +8,7 @@ from flask_babel import gettext
 from activity_log import log_event
 from courses.course_section import CourseSection
 from courses.offered_section import MAX_SECTION_PROFESSORS, VIRTUALITIES
+from courses.rubric import delete_unused_schemes
 from courses.section_repository import release_version
 from courses.section_roster import is_used
 from courses.section_schedule import day_names
@@ -236,6 +237,8 @@ class OfferController:
         for section in others:
             delete_section(section)
         db.session.delete(offer)
+        # The ones of its teams, also of the ones that had no sections anymore
+        delete_unused_schemes()
         delete_unused_courses(institution_id)
         db.session.commit()
         for repo_course, commit in shown:

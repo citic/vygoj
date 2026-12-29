@@ -275,7 +275,7 @@
           settings that the professor has not saved yet, or the tab of a form after it was sent, and section-page.js the one of the URL, e.g.
           /section/5#settings from the Edit icon of the home page, #assessment, or #concepts and
           #others from the page of a student. Who coordinates the course of the section without
-          teaching it only gets its settings (coordinator_page() of section_controller.py) #}
+          teaching it only gets the last two tabs (coordinator_page() of section_controller.py) #}
       <main class="section_page">
         {#- The header of the course page, with the average of the students of the section instead of
             the grade of the user, and the number of its students in the title of the average. Its
@@ -317,9 +317,7 @@
             <button type="button" id="students_tab" role="tab" aria-controls="students" aria-selected="{{ 'true' if it.selected_tab == 'students' else 'false' }}">{{ _('Students') }}</button>
 {%- endif %}
             <button type="button" id="settings_tab" role="tab" aria-controls="settings" aria-selected="{{ 'true' if it.selected_tab == 'settings' else 'false' }}">{{ _('Settings') }}</button>
-{%- if it.team.teaches %}
             <button type="button" id="assessment_tab" role="tab" aria-controls="assessment" aria-selected="{{ 'true' if it.selected_tab == 'assessment' else 'false' }}">{{ _('Assessment') }}</button>
-{%- endif %}
           </div>
 {%- if it.team.teaches and it.section.course %}
           <section id="exercises" class="student_progress" role="tabpanel" aria-labelledby="exercises_tab"{% if it.selected_tab != 'exercises' %} hidden{% endif %}>
@@ -347,11 +345,9 @@
 {{- assistant_list() }}
 {%- endif %}
           </section>
-{%- if it.team.teaches %}
           <section id="assessment" class="section_form" role="tabpanel" aria-labelledby="assessment_tab"{% if it.selected_tab != 'assessment' %} hidden{% endif %}>
 {% include 'section_assessment.html' %}
           </section>
-{%- endif %}
         </tab-control>
       </main>
 {%- else %}
@@ -368,9 +364,9 @@
     <script src="/js/section/section.js" type="module" async></script>
 {%- if it.section %}
     <script src="/js/section/section-page.js" type="module" async></script>
+    <script src="/js/section/assessment.js" type="module" async></script>
 {%- endif %}
 {%- if it.section and it.team.teaches %}
-    <script src="/js/section/assessment.js" type="module" async></script>
     <script src="/js/section/student-list.js" type="module" async></script>
     <script src="/js/section/signature-form.js" type="module" async></script>
 {%- endif %}

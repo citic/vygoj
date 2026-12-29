@@ -2,8 +2,8 @@
 them, with the repo and its version, in all the sections of the term or in none; the professors of
 each section only see them, and change its password; what the coordinator confirms first, by groups
 of sections; what they see of the sections that they do not teach; and the new sections of the team.
-Who names the coordinator is in test_teaching_teams.py. See "Settings of a team" in
-design/readme.adoc """
+Their assessment is in test_team_assessment.py, and who names the coordinator in
+test_teaching_teams.py. See "Settings of a team" in design/readme.adoc """
 import datetime
 import html
 import re
@@ -143,7 +143,9 @@ def test_offer_in_preparation(coordinator, people):
     section_id = support.add_offered_section(app, 2, 'CI-0112', [people['ann']], number=9)
     assert '009' not in text(coordinator.get('/section/1'))
     assert save(coordinator).status_code == 302
-    assert '009' not in coordinator.get('/').text
+    home = coordinator.get('/')
+    # Only its texts: the random tokens of the page may have any digits
+    assert '009' not in text(home) and f'/section/{section_id}' not in home.text
     assert stored('course_id', 'cost', 'configured')[section_id - 1] == (1, 20, False)
 
 def test_professors_only_see_the_settings(configured, people, log_events):
@@ -193,12 +195,12 @@ def test_coordinator_archives_one_section(configured, log_events):
 # Who coordinates ----------------------------------------------------------------------------------
 
 def test_coordinator_sees_no_students(configured, people):
-    """ Who coordinates a section without teaching it only sees its settings: neither its password,
-    nor its students, nor their grades, in any page of the section """
+    """ Who coordinates a section without teaching it only sees its settings and its assessment:
+    neither its password, nor its students, nor their grades, in any page of the section """
     change_sections((1,), password='secret')
     page = check_page(configured, '/section/1')
     for hidden in ('secret', 'name="password"', 'name=password', 'Sam Student', 'student@',
-            'students_tab', 'assessment_tab', 'exercises_tab', 'id="assistants"', 'id=assistants'):
+            'students_tab', 'exercises_tab', 'id="assistants"', 'id=assistants'):
         assert hidden not in page.text, hidden
     assert 'settings_tab' in page.text and 'Ann Mora' in page.text
     # A password that the page does not have is not stored
@@ -208,8 +210,8 @@ def test_coordinator_sees_no_students(configured, people):
     for url in (f'/section/1/student/{student}', '/section/1/signatures',
             f'/section/1/student/{student}/problem/sum'):
         assert configured.get(url).status_code == 403, url
-    for url in ('/section/1/assessment', '/section/1/deadline', '/section/1/assistant',
-            '/section/1/students'):
+    for url in ('/section/1/deadline', '/section/1/assistant', '/section/1/students',
+            f'/section/1/student/{student}/task/1/1'):
         assert configured.post(url).status_code in (403, 404), url
     assert stored('password')[0] == 'secret'
 

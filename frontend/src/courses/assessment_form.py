@@ -15,8 +15,11 @@ scheme (a component of a scheme), chosen among the nested schemes of the tree, t
 name that the professor may choose (available_schemes()), and the new ones of the form.
 
 Each scheme of the form has a ref: s and its id, or n and a number for a new one (n0, a copy of
-the scheme of the section). Only the schemes that the section owns are editable: the page shows
-the others read only, with Copy, which makes an editable copy, a new scheme of the section. The
+the scheme of the section). Only the schemes that the section owns are editable, or the ones of its
+team for who coordinates its course (#176), unless they grade a section that the professor does not
+configure (SchemeOwner.may_change()): the page shows the others read only, with Copy, which makes an
+editable copy, a new scheme of the section or team. What the coordinator applies is the assessment
+of every section of the team, which must keep its grades too. The
 rows of a table are the entries of a FieldList, in their order; the kind of each one comes from
 its position and its breakdown, never from the request. The changes keep the grades of the tasks
 (courses/task_grade.py) of every section that uses the schemes: a component with grades is not
@@ -28,19 +31,20 @@ import re
 
 import flask_wtf
 import wtforms
-from flask_babel import gettext, lazy_gettext
+from flask_babel import gettext, lazy_gettext, ngettext
 from wtforms import validators
 
 from courses.assessment_scheme import (ADDED_KINDS, CATALOG_KINDS, CONCEPTS, MAX_BREAKDOWNS,
     MAX_COMPONENTS, MAX_DEPTH, MAX_DESCRIPTION_LENGTH, MAX_LOCK_MINUTES, MAX_NAME_LENGTH,
     MAX_TASKS, MIN_LOCK_MINUTES, RUBRIC_KINDS, SCHEME, TASKS, TOTAL_WEIGHT, AssessmentScheme)
 from courses.course_controller import CourseController
-from courses.course_section import CourseSection
+from courses.course_section import section_numbers
 from courses.material_points import weights_of
-from courses.rubric import Rubric, Scale, assessed_sections, concepts_rubric
+from courses.rubric import Rubric, Scale, assessed_sections, concepts_rubric, tree_items
 from courses.rubric_form import (MAX_RUBRICS, MAX_SCALES, RubricFieldsets,
     RubricForm, RubricItems, ScaleForm, fieldset_title, rubric_data, rubric_key, scale_data,
     scale_key)
+from courses.scheme_owner import SchemeOwner
 from courses.scheme_tree import (SchemeGraph, available_schemes, choosable_trees, lost_grades,
     name_taken, section_label, sections_using)
 from courses.task_grade import TaskGrade
@@ -215,20 +219,17 @@ class AssessmentForm(flask_wtf.FlaskForm):
     scales = wtforms.FieldList(wtforms.FormField(ScaleForm), max_entries=MAX_SCALES)
     apply = wtforms.SubmitField(lazy_gettext('Apply'))
 
-    # What the form knows of the section and of the user takes more arguments than the limit
-    # pylint: disable-next=too-many-arguments
-    def __init__(self, *args, section: CourseSection, shown: AssessmentScheme, user_id: int,
-            counts: dict, sent: bool, **kwargs):
-        """ The form of the schemes of the section, showing the tree of the given scheme (the one
-        of the section, or another one that the professor may choose, read only), for the
-        professor of the given id, with the number of tasks of each component of the catalog in
-        the version of the course of the section ({kind: count}, None if it cannot be loaded),
-        and whether the request sent it """
+    def __init__(self, *args, owner: SchemeOwner, shown: AssessmentScheme, sent: bool, **kwargs):
+        """ The form of the schemes of the section of the owner, which are the ones of all its
+        sections if it is a team, showing the tree of the given scheme (the one of the section, or
+        another one that the professor may choose, read only), and whether the request sent it """
         super().__init__(*args, **kwargs)
-        self.section = section
+        self.owner = owner
+        self.section = owner.section
         self.shown_scheme = shown
-        self.user_id = user_id
-        self.counts = counts
+        # The number of tasks of each component of the catalog in the version of the course of the
+        # section ({kind: count}, None if it cannot be loaded)
+        self.counts = catalog_counts(owner.sections)
         data = kwargs.get('data', {})
         if sent:
             # A read-only scheme of the section is not sent: it keeps its values
@@ -238,11 +239,10 @@ class AssessmentForm(flask_wtf.FlaskForm):
                 for name in ROOT_FIELDS:
                     getattr(self, name).process(None, data.get(name))
         else:
-            self.root_editable = (shown is section.assessment_scheme
-                and shown.owner_section_id == section.id)
+            self.root_editable = (shown is self.section.assessment_scheme
+                and owner.may_change(shown))
         self.entries = None
         self.graph = None
-        self.lost = []
         self.choosable = None
         self.rubric_items = RubricItems(self)
 
@@ -276,10 +276,11 @@ class AssessmentForm(flask_wtf.FlaskForm):
     def concepts_locked(self) -> bool:
         """ Return whether the rubric of the concepts cannot change, since a section that would
         take the change has assessed concepts with it: some section that uses the scheme, or, in a
-        copy of the scheme of another section, only this one """
-        root = self.section.assessment_scheme
-        copied = self.ref.data == NEW_ROOT
-        return bool(assessed_sections([self.section] if copied else sections_using({ root.id })))
+        copy of the scheme of another section, only this one, or the ones of the team """
+        users = self.owner.users(self.section.assessment_scheme)
+        if self.ref.data == NEW_ROOT:
+            users = [section for section in users if section in self.owner.sections]
+        return bool(assessed_sections(users))
 
     # Checks -------------------------------------------------------------------------------------
 
@@ -308,22 +309,22 @@ class AssessmentForm(flask_wtf.FlaskForm):
 
     def check_schemes(self) -> bool:
         """ Find the schemes of the form (entries): the scheme of the section, if it is editable,
-        and its nested schemes, each one a new one or a scheme of this section, once, with a name
-        that no other scheme has. Errors go to form_errors and to the names """
+        and its nested schemes, each one a new one or a scheme that the professor may change here,
+        once, with a name that no other scheme has. Errors go to form_errors and to the names """
         self.entries = []
-        errors = []
+        errors, read_only = [], gettext('This scheme is read only: copy it to change it.')
         if self.root_editable:
             root = self.root_entry()
             if root.stored is not None and (root.key != self.section.assessment_scheme_id
-                    or root.stored.owner_section_id != self.section.id):
-                errors.append(gettext('Copy the scheme of another section to change it.'))
+                    or not self.owner.may_change(root.stored)):
+                errors.append(read_only)
             self.entries.append(root)
         for breakdown in self.breakdowns.entries:
             fields = breakdown.form
             key = parse_ref(fields.ref.data)
             stored = db.session.get(AssessmentScheme, key) if isinstance(key, int) else None
-            if not changeable_breakdown(key, stored, self.section):
-                errors.append(gettext('Copy the scheme of another section to change it.'))
+            if not changeable_breakdown(key, stored, self.owner):
+                errors.append(read_only)
             elif any(entry.key == key for entry in self.entries):
                 errors.append(gettext('The form has a scheme twice.'))
             else:
@@ -384,8 +385,8 @@ class AssessmentForm(flask_wtf.FlaskForm):
             row.breakdown.errors.append(gettext('Choose a breakdown of the list.'))
         elif ((key or Rubric.builtin().id) != concepts_rubric(self.section.assessment_scheme).id
                 and self.concepts_locked()):
-            row.breakdown.errors.append(gettext('The section has assessed concepts already: their'
-                ' rubric cannot change.'))
+            row.breakdown.errors.append(gettext('Some concepts were assessed already: their rubric'
+                ' cannot change.'))
 
     def check_added_row(self, row: ComponentForm, kind: str, names: set,
             entry: SchemeEntry) -> None:
@@ -434,10 +435,10 @@ class AssessmentForm(flask_wtf.FlaskForm):
             shown = db.session.get(AssessmentScheme, self.shown.data) \
                 if isinstance(self.shown.data, int) else self.shown_scheme
             self.choosable = { scheme.id
-                for tree in choosable_trees(self.section, shown, self.user_id)
+                for tree in choosable_trees(self.section, shown, self.owner.user_id)
                 for scheme, depth in tree.walk() if depth > 0 }
             self.choosable |= { scheme.id
-                for scheme in available_schemes(self.user_id, nested=True) }
+                for scheme in available_schemes(self.section, self.owner.user_id, nested=True) }
         return self.choosable
 
     def check_lock(self) -> bool:
@@ -456,7 +457,7 @@ class AssessmentForm(flask_wtf.FlaskForm):
         """ Check the schemes as the change would leave them (SchemeGraph): the tree of the
         scheme of the section and of each nested scheme of the form (no scheme inside itself, nor
         too deep), the components of schemes without tasks, which weigh nothing, and the grades of
-        the tasks (check_grades()) """
+        the tasks (check_grades()) and of the concepts (check_moved_concepts()) """
         self.graph = SchemeGraph({ entry.key: entry.graph_rows() for entry in self.entries })
         errors = [self.graph.check(self.root_key(), nested=False)]
         errors += [self.graph.check(entry.key, nested=True) for entry in self.entries
@@ -471,8 +472,22 @@ class AssessmentForm(flask_wtf.FlaskForm):
                         and not self.graph.task_total(parse_ref(row.breakdown.data))):
                     row.weight.errors.append(gettext('A component without assessment tasks must'
                         ' weigh nothing.'))
-        return self.check_grades() and not any(row.errors for entry in self.entries
+        # Both checks run, so the page shows all the errors at once
+        checks = [self.check_grades(), self.check_moved_concepts()]
+        return all(checks) and not any(row.errors for entry in self.entries
             for row in entry.rows())
+
+    def check_moved_concepts(self) -> bool:
+        """ Check that the sections of the team that would leave the scheme that they use now for
+        this one keep the rubric of their concepts, if they assessed them already. The rubric of
+        the ones that use this scheme is checked in its row (check_concepts_row()) """
+        rubric = concepts_rubric(self.section.assessment_scheme).id
+        if self.root_editable:
+            row = self.entries[0].rows()[CATALOG_KINDS.index(CONCEPTS)]
+            rubric = rubric_key(row.breakdown.data) or Rubric.builtin().id
+        error = other_rubric_error(self.owner.to_move(), rubric)
+        self.form_errors += [error] if error else []
+        return error is None
 
     def check_grades(self) -> bool:
         """ Check that the change keeps the grades of the tasks of every section that uses its
@@ -480,8 +495,8 @@ class AssessmentForm(flask_wtf.FlaskForm):
         the number of its last graded task, and with as many tasks that count, if only its best
         ones counted or count now (a change of all of them to all of them is a change of the
         number of tasks), and it stays in the tree of each section with its grades
-        (lost_grades()). Errors go to the field, and the ones of the components that leave a tree
-        to form_errors """
+        (lost_grades()), also in the ones of the team that would take this scheme. Errors go to the
+        field, and the ones of the components that leave a tree to form_errors """
         stored = [entry.stored for entry in self.entries if entry.stored is not None]
         components = { component.id: component for scheme in stored
             for component in scheme.components if component.kind == TASKS }
@@ -493,27 +508,21 @@ class AssessmentForm(flask_wtf.FlaskForm):
                 if component_id in graded:
                     reported.add(component_id)
                     check_graded_row(row, kind, components[component_id], graded[component_id])
-        roots = { self.section: self.root_key() }
+        roots = dict.fromkeys(self.owner.sections, self.root_key())
         for section in sections_using({ scheme.id for scheme in stored }):
             roots.setdefault(section, section.assessment_scheme_id)
-        self.lost = [(component, section) for component, section in lost_grades(self.graph, roots)
-            if component.id not in reported]
-        for component, section in self.lost:
-            if section is self.section:
-                self.form_errors.append(gettext('The component %(name)s has grades: it cannot be'
-                    ' removed.', name=component.name))
-            else:
-                self.form_errors.append(gettext('The component %(name)s has grades in'
-                    ' %(section)s: its scheme must stay in the assessment of that section.',
-                    name=component.name, section=section_label(section)))
-        return not self.lost
+        errors = lost_errors([(component, section) for component, section
+            in lost_grades(self.graph, roots) if component.id not in reported], self.owner)
+        self.form_errors += errors
+        return not errors
 
     # Changes ------------------------------------------------------------------------------------
 
-    def store(self) -> list:
+    def store(self) -> AssessmentScheme:
         """ Apply the valid form to the schemes in the session, without committing: change the
-        stored schemes of the form, make the new ones that the tree uses (owned by the section),
-        and make the section use its new scheme. Return the schemes that it changed or made """
+        stored schemes of the form, and make the new ones that the tree uses, owned by the section
+        or team. Return the scheme that the section, or all the ones of the team, must use then
+        (SchemeOwner.apply()) """
         used = set(self.graph.keys(self.root_key()))
         entries = [entry for entry in self.entries if entry.stored or entry.key in used]
         breakdowns = { row.breakdown.data for entry in entries
@@ -523,7 +532,7 @@ class AssessmentForm(flask_wtf.FlaskForm):
         schemes = {}
         for entry in entries:
             schemes[entry.key] = entry.stored or AssessmentScheme(nested=entry.nested,
-                owner_section=self.section)
+                **self.owner.fields())
         for entry in entries:
             values = entry.values(schemes, items)
             if not entry.nested and self.lock_minutes.data is not None:
@@ -531,9 +540,8 @@ class AssessmentForm(flask_wtf.FlaskForm):
             schemes[entry.key].update(values)
             if entry.stored is None:
                 db.session.add(schemes[entry.key])
-        if self.root_editable and self.entries[0].stored is None:
-            self.section.assessment_scheme = schemes[self.entries[0].key]
-        return list(schemes.values())
+        return schemes[self.entries[0].key] if self.root_editable \
+            else self.section.assessment_scheme
 
 class SchemeFieldsets:
     """ The schemes of the form of the schemes of a section as its page shows them
@@ -554,8 +562,8 @@ class SchemeFieldsets:
         section: each one as a dict with its fields (the form or a BreakdownForm), ref, stored
         scheme (None for a new one), whether it is editable, its depth, the names of the
         components that it breaks down, its title, and, for a stored one, the other
-        sections that use it or the section that owns it (users_of()). The nested
-        schemes of the form that no component uses yet go last """
+        sections that use it or who owns it (SchemeOwner.notes()). The nested schemes of the form
+        that no component uses yet go last """
         form = self.form
         editable = { breakdown.form.ref.data: breakdown.form
             for breakdown in form.breakdowns.entries }
@@ -584,7 +592,7 @@ class SchemeFieldsets:
         fieldsets += [self.breakdown_fieldset(ref, fields, 0, 1)
             for ref, fields in editable.items() if ref not in found]
         for fieldset in fieldsets:
-            fieldset.update(self.users_of(fieldset['scheme']))
+            fieldset.update(form.owner.notes(fieldset['scheme']))
             fieldset['title'] = fieldset_title('scheme', fieldset['fields'].name.data,
                 fieldset['parents'])
         if not form.name.data:
@@ -608,20 +616,6 @@ class SchemeFieldsets:
             'editable': any(breakdown.form is fields for breakdown in breakdowns.entries),
             'depth': depth, 'parents': [] }
 
-    def users_of(self, scheme: AssessmentScheme | None) -> dict:
-        """ Return the section that owns a stored scheme of the page, which makes it read only,
-        if it is not this one (its label, or an empty text for a deleted one), or else the other
-        sections that use it (their labels), since its changes apply to them too """
-        section = self.form.section
-        if scheme is None or scheme.id is None:
-            return { 'users': [], 'owner': None }
-        if scheme.owner_section_id != section.id:
-            owner = section_label(scheme.owner_section) if scheme.owner_section else ''
-            return { 'users': [], 'owner': owner }
-        users = [section_label(user) for user in sections_using({ scheme.id })
-            if user.id != section.id]
-        return { 'users': users, 'owner': None }
-
     def breakdown_options(self) -> list:
         """ Return the schemes that the breakdowns of the components may choose besides the
         score: the nested schemes of the page, and the ones with a name that the professor may
@@ -633,7 +627,7 @@ class SchemeFieldsets:
                 'label': fields.name.data or fieldset['title'],
                 'task_total': fieldset['scheme'].task_total() if fieldset['scheme'] else 0 })
             refs.add(fieldset['ref'])
-        for scheme in available_schemes(self.form.user_id, nested=True):
+        for scheme in available_schemes(self.form.section, self.form.owner.user_id, nested=True):
             if f's{scheme.id}' not in refs:
                 options.append({ 'ref': f's{scheme.id}', 'label': scheme.name,
                     'task_total': scheme.task_total() })
@@ -661,14 +655,44 @@ class SchemeFieldsets:
             for component_id, ids in subtrees.items() if any(nested in numbers for nested in ids) })
         return graded
 
-def changeable_breakdown(key, stored: AssessmentScheme | None, section: CourseSection) -> bool:
-    """ Return whether the form of the schemes of the section may change the nested scheme of the
-    key (parse_ref()): a new one, or the given stored one, if it is a nested scheme of the
-    section """
+def changeable_breakdown(key, stored: AssessmentScheme | None, owner: SchemeOwner) -> bool:
+    """ Return whether the form of the schemes of the owner may change the nested scheme of the
+    key (parse_ref()): a new one, or the given stored one, if it is a nested scheme that the
+    professor may change """
     if isinstance(key, int):
-        return (stored is not None and stored.nested
-            and stored.owner_section_id == section.id)
+        return stored is not None and stored.nested and owner.may_change(stored)
     return key is not None and key != NEW_ROOT
+
+def lost_errors(lost: list, owner: SchemeOwner) -> list:
+    """ Return the errors of the components with grades that a change would take out of the trees
+    of some sections (lost_grades()): the ones of the team, by the name of the component, and the
+    other ones that use a changed scheme """
+    errors, by_name = [], {}
+    for component, section in lost:
+        if section in owner.sections:
+            by_name.setdefault(component.name, []).append(section)
+        else:
+            errors.append(gettext('The component %(name)s has grades in %(section)s: its scheme'
+                ' must stay in the assessment of that section.', name=component.name,
+                section=section_label(section)))
+    if len(owner.sections) == 1:
+        return [gettext('The component %(name)s has grades: it cannot be removed.', name=name)
+            for name in by_name] + errors
+    return [ngettext('Section %(numbers)s has grades in the component %(name)s, which it would'
+        ' lose with this assessment.', 'Sections %(numbers)s have grades in the component'
+        ' %(name)s, which they would lose with this assessment.', len(sections), name=name,
+        numbers=section_numbers(sections)) for name, sections in by_name.items()] + errors
+
+def other_rubric_error(sections: list, rubric) -> str | None:
+    """ Return the error of the given sections that assessed concepts already with another rubric
+    than the one of the given key, or None """
+    assessed = assessed_sections(sections)
+    others = [section for section in sections if section in assessed
+        and concepts_rubric(section.assessment_scheme).id != rubric]
+    return ngettext('Section %(numbers)s has assessed concepts already with another rubric: the'
+        ' scheme must assess them with the same one.', 'Sections %(numbers)s have assessed concepts'
+        ' already with another rubric: the scheme must assess them with the same one.',
+        len(others), numbers=section_numbers(others)) if others else None
 
 def check_graded_row(row: ComponentForm, kind: str, component, number: int) -> None:
     """ Check the row of a component of tasks whose tasks have grades, up to the task of the given
@@ -691,30 +715,25 @@ def check_graded_row(row: ComponentForm, kind: str, component, number: int) -> N
                 ' %(counted)d of them must count.', counted=before or component.task_count))
 
 class SchemeChoiceForm(flask_wtf.FlaskForm):
-    """ The scheme with a name that a section uses instead of its own (choose_scheme()) """
+    """ The scheme with a name that a section, or all the ones of a team, use instead of their own
+    (scheme_errors()) """
     scheme_id = wtforms.IntegerField(validators=[validators.InputRequired()])
 
-def choosable_roots(section: CourseSection, user_id: int) -> list:
-    """ Return the schemes with a name that the professor of the given id may choose for the
-    section instead of its scheme """
-    return [scheme for scheme in available_schemes(user_id, nested=False)
-        if scheme.id != section.assessment_scheme_id]
+def choosable_roots(owner: SchemeOwner) -> list:
+    """ Return the schemes with a name that the logged professor may choose for the section, or
+    for all the ones of its team, instead of its scheme """
+    if not owner.team.may_configure:
+        return []
+    return [scheme for scheme in available_schemes(owner.section, owner.user_id, nested=False)
+        if scheme.id != owner.section.assessment_scheme_id]
 
-def choose_scheme(section: CourseSection, scheme: AssessmentScheme) -> list:
-    """ Make the section use the given scheme, in the session, without committing, if it keeps
-    the grades of the tasks of the section in its tree (lost_grades()), and the rubric of the
-    concepts once the section assessed them with levels. Return the errors, if it does not """
-    errors = []
-    if (concepts_rubric(scheme) is not concepts_rubric(section.assessment_scheme)
-            and assessed_sections([section])):
-        errors.append(gettext('The section has assessed concepts already: the scheme must assess'
-            ' them with the same rubric.'))
-    for component, _ in lost_grades(SchemeGraph({}), { section: scheme.id }):
-        errors.append(gettext('The component %(name)s has grades: it cannot be removed.',
-            name=component.name))
-    if not errors:
-        section.assessment_scheme = scheme
-    return errors
+def scheme_errors(owner: SchemeOwner, scheme: AssessmentScheme) -> list:
+    """ Return why the section, or some of the ones of its team, cannot use the given scheme: its
+    tree does not have a component of tasks with their grades (lost_grades()), or assesses the
+    concepts with another rubric than the one that they used already """
+    error = other_rubric_error(owner.sections, concepts_rubric(scheme).id)
+    return ([error] if error else []) + lost_errors(lost_grades(SchemeGraph({}),
+        dict.fromkeys(owner.sections, scheme.id)), owner)
 
 def best_counted(counted: int | None, task_count: int) -> int | None:
     """ Return how many of the best tasks of a component count, or None if all of them count """
@@ -755,37 +774,26 @@ def breakdown_data(scheme: AssessmentScheme) -> dict:
         'description': values['description'],
         'components': [row_data(row) for row in values['components']] }
 
-def form_data(scheme: AssessmentScheme, section: CourseSection, editable: bool) -> dict:
-    """ Return the data of the form for the tree of the scheme, shown in the page of the section,
-    with its nested schemes, rubrics, and scales of levels that the section owns as editable
-    ones, unless none is editable. In a section without a repo, which has neither exercises nor
-    concepts, they weigh nothing, whatever the scheme had while it had one """
+def form_data(scheme: AssessmentScheme, owner: SchemeOwner, editable: bool) -> dict:
+    """ Return the data of the form for the tree of the scheme, shown in the page of the section of
+    the owner, with its nested schemes, rubrics, and scales of levels that the professor may change
+    as editable ones, unless none is editable. In a section without a repo, or a team without any,
+    which has neither exercises nor concepts, they weigh nothing, whatever the scheme had while it
+    had one """
     values = scheme.values()
-    if section.course is None and editable:
+    if not owner.has_repo and editable:
         for row in values['components'][:len(CATALOG_KINDS)]:
             row['weight'] = 0
     breakdowns = [breakdown_data(nested) for nested, depth in scheme.walk()
-        if depth > 0 and editable and nested.owner_section_id == section.id]
+        if depth > 0 and editable and owner.may_change(nested)]
     rubrics, scales = tree_items(scheme) if editable else ([], [])
     return { **values, 'ref': f's{scheme.id}',
         'components': [row_data(row) for row in values['components']],
         'breakdowns': breakdowns[:MAX_BREAKDOWNS],
         'rubrics': [rubric_data(rubric) for rubric in rubrics
-            if rubric.owner_section_id == section.id][:MAX_RUBRICS],
+            if owner.may_change(rubric)][:MAX_RUBRICS],
         'scales': [scale_data(scale) for scale in scales
-            if scale.owner_section_id == section.id][:MAX_SCALES] }
-
-def tree_items(scheme: AssessmentScheme) -> tuple:
-    """ Return the rubrics of the components of the tree of the scheme, but the one of VygOJ that
-    the concepts take without another one, and the scales of the components and of the criteria of
-    the rubrics, each one once, in their order, as ([Rubric], [Scale]) """
-    components = scheme.graded_components()
-    rubrics = list(dict.fromkeys(component.rubric for component in components
-        if component.rubric is not None))
-    scales = list(dict.fromkeys([component.scale for component in components
-        if component.scale is not None] + [scale for rubric in rubrics
-        for scale in rubric.scales()]))
-    return rubrics, scales
+            if owner.may_change(scale)][:MAX_SCALES] }
 
 def tree_values(scheme: AssessmentScheme) -> dict:
     """ Return the values of the schemes of the tree of the scheme, and of the rubrics and scales
@@ -804,22 +812,25 @@ def course_counts(course) -> dict:
     return { 'exercises': sum(1 for weight in weights.values() if weight > 0),
         'concepts': sum(1 for concept in concepts if concept.weight > 0) }
 
-def catalog_counts(section: CourseSection) -> dict:
+def catalog_counts(sections: list) -> dict:
     """ Return the number of assessment tasks of each component of the catalog in the version of
-    the course of the section (course_counts()), or None for each one if that version cannot be
-    loaded """
-    course = CourseController.section_course(section)
-    return dict.fromkeys(CATALOG_KINDS) if course is None else course_counts(course)
+    the course that the given sections of a team show (course_counts()), the largest one if they
+    show several versions, or None for each one if some version cannot be loaded """
+    versions = { (section.course_id, section.commit): section for section in sections }
+    courses = [CourseController.section_course(section) for section in versions.values()]
+    if None in courses:
+        return dict.fromkeys(CATALOG_KINDS)
+    counts = [course_counts(course) for course in courses]
+    return { kind: max(count[kind] for count in counts) for kind in CATALOG_KINDS }
 
-def assessment_form(section: CourseSection, user_id: int, sent: bool = True,
+def assessment_form(owner: SchemeOwner, sent: bool = True,
         shown: AssessmentScheme = None) -> AssessmentForm:
-    """ Return the form of the schemes of the section, with the values of the tree of its scheme
-    or of the given one, which the page shows read only, or the ones of the request if it was
-    sent (not for the form of the section) """
-    root = section.assessment_scheme
+    """ Return the form of the schemes of the section of the owner, with the values of the tree of
+    its scheme or of the given one, which the page shows read only, or the ones of the request if
+    it was sent (not for the form of the section) """
+    root = owner.section.assessment_scheme
     shown = shown or root
-    editable = shown is root and root.owner_section_id == section.id
     # The nested schemes of a request are the ones that it sent, in its order
     return AssessmentForm(**({} if sent else { 'formdata': None }),
-        data=form_data(root if sent else shown, section, editable and not sent), section=section,
-        shown=root if sent else shown, user_id=user_id, counts=catalog_counts(section), sent=sent)
+        data=form_data(root if sent else shown, owner, not sent and shown is root
+            and owner.may_change(root)), owner=owner, shown=root if sent else shown, sent=sent)

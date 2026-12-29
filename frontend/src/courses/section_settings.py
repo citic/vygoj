@@ -13,13 +13,13 @@ import vyg
 from activity_log import log_event
 from content.material_warnings import warning_text
 from courses.course_controller import CourseController, empty_course
-from courses.course_section import CourseSection, section_code
+from courses.course_section import CourseSection, section_code, section_numbers
 from courses.period_changes import PERIOD_FIELDS, PeriodChanges, period_changes
 from courses.repo_course import RepoCourse
 from courses.section_assistant import SectionAssistant
 from courses.section_form import SectionForm
 from courses.section_repository import (RepoChanges, prepare_version, release_version,
-    repo_changes, repo_error, section_numbers, show_repo, tell_drafts)
+    repo_changes, repo_error, show_repo, tell_drafts)
 from courses.section_team import OWN_PERIOD_FIELDS, SHARED_FIELDS, SectionTeam
 from db import db
 
@@ -190,10 +190,8 @@ def log_changes(section: CourseSection, changes: dict, team: SectionTeam):
     """ Log what changed in the section, if anything, with the code of the team whose coordinator
     changed all its sections, if any """
     if changes:
-        data = { 'section_id': section.id, 'changes': changes }
-        if team.coordinates:
-            data['team_code'] = team.team.code()
-        log_event('section_edit', data, course=section.course_name,
+        log_event('section_edit', { 'section_id': section.id, 'changes': changes,
+            **team.log_values() }, course=section.course_name,
             section_code=section_code(section))
 
 def store_password(form: SectionForm):

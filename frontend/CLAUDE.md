@@ -207,8 +207,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     take the name of the course from `section.course_name`, and its contents from
     `CourseController.section_course()`, which gives an empty course. `repo_changes()` tells what
     the students would lose with another repo, and `show_repo()` changes it (see "Repository of a
-    section" in `design/readme.adoc`). A new section of an offer takes the settings and repo of its
-    team with `join_team()`.
+    section" in `design/readme.adoc`). A new section of an offer takes the settings, repo, and
+    assessment of its team with `join_team()`.
     `section_schedule.py`: the lessons (`section_lessons` table), `parse_schedule()`, which reads
     the text that people write (`K-V 17-18:50` is Tuesday and Friday), and `write_schedule()`.
   - `section_unit.py`: `OfferedByUnits`, the part of `CourseSection` about who offers it: its
@@ -240,9 +240,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     the controllers), and `chosen_notice` of `macros.html` tells it (see "Version of a section" in
     `design/readme.adoc`).
   - `assessment_scheme.py`: `AssessmentScheme` (`assessment_schemes` table: an optional name,
-    unique without regard to case, a description, whether it is `nested`, the section that owns
-    it, the only one that changes it, and the lock minutes of the assessments of concepts), which
-    each section has, and its `AssessmentComponent` rows (`assessment_components`:
+    unique without regard to case, a description, whether it is `nested`, its owner, the only one
+    that changes it, a section or a team, `TeamItem`, and the lock minutes of the assessments of
+    concepts), which each section has, and its `AssessmentComponent` rows (`assessment_components`:
     position, kind, weight, and description of each component of the grade, at most
     `MAX_COMPONENTS`: the exercises and concepts of the catalog first in the scheme of a
     section, the latter with their rubric (`rubric_id`, none for the one of VygOJ), then the
@@ -253,15 +253,21 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `walk()` gives the schemes of its tree, at most `MAX_DEPTH` levels; grades and achievements
     are computed from it each time, so a change applies to every section that uses it at once
     (#229, see "Assessment schemes" in `design/readme.adoc`).
+  - `scheme_owner.py`: `SchemeOwner`, who makes and changes the schemes, rubrics, and scales of a
+    section: the section, or its team once somebody coordinates its course (#176), whose sections
+    use the same rows, not copies. Ask `may_change()` before a change of one: it is read only while
+    it grades a section that the logged user does not configure. `apply()` gives them to the team
+    (see "Assessment of a team" in `design/readme.adoc`).
   - `scheme_tree.py`: the trees of the schemes, which several sections may share:
     `SchemeGraph`, the schemes of a tree as a change would leave them, checked (no cycles, at
     most `MAX_DEPTH` levels and `MAX_BREAKDOWNS` nested schemes, a nested scheme once in a tree),
     `lost_grades()`, the components with grades that a change would take out of the tree of a
     section, `sections_using()`, `available_schemes()`, the schemes with a name that a
-    professor may choose for a section, the ones of the sections that they teach
-    (`available_condition()`), `name_taken()`, and `remove_unused()`, which deletes the schemes
-    without name of a section that a change left unused, or the ones that a deleted section left
-    without owner.
+    professor may choose for a section, the ones of the sections that they teach and of the teams
+    of its course in any term (`available_condition()`), `name_taken()`, and `remove_unused()`,
+    which deletes the schemes without name of some sections or teams that a change left unused, or
+    the ones that a deleted section or team left without owner (`delete_unused_schemes()` of
+    `rubric.py` deletes these, with their rubrics and scales).
   - `rubric.py`: the scales of levels and the rubrics that grade the tasks of components of
     tasks, a scale as a rubric of one criterion (`Scale.score()`), a rubric by criteria (#229):
     `Rubric` (`rubrics` table) and its `RubricCriterion` rows (`rubric_criteria`: name,
@@ -269,7 +275,7 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     the criteria × the fractions of their values, and `Scale` (`scales`), discrete or continuous,
     and its `ScaleLevel` rows (`scale_levels`: name, value, and descriptor, `MIN_LEVELS` to
     `MAX_LEVELS`), which check the values of the criteria and of the tasks (`check_value()`) and
-    give their levels (`level_of()`); owned by the section that made them, with
+    give their levels (`level_of()`); owned by the section that made them or by its team, with
     optional names unique without regard to case, as schemes (`available_items()`,
     `item_name_taken()`, `remove_unused_items()`), and locked once they graded a task or a concept
     (`used_ids()`): only their names and descriptions change then. The rubric and the scale of
@@ -279,7 +285,7 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `design/readme.adoc`).
   - `rubric_form.py`: the rubrics and scales of the form of the schemes (`rubrics` and `scales`
     of `AssessmentForm`, by their refs: `r<id>` or `rn<k>`, `l<id>` or `ln<k>`): `RubricItems`
-    checks them (ownership, rows, weights, values, names, and locks) and stores them, and
+    checks them (`SchemeOwner`, rows, weights, values, names, and locks) and stores them, and
     `RubricFieldsets` gives their fieldsets as the page shows them, after the schemes, with the
     options of the breakdowns (scales and rubrics) and of the scales of the criteria. `ScaleForm`
     takes the kind of a scale from its _Continuous scale_ box (`continuous`, `kind()`).
@@ -291,26 +297,27 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     a `SchemeEntry` with its components, a `FieldList` row each whose kind comes from its position
     in the catalog or else from its breakdown (`keep_unsent_breakdowns()`: by the component id
     when the page does not send it), their rules (`check_components()`: names, tasks, breakdowns
-    of the list, weights that sum 100), the tree (`check_tree()`, `SchemeGraph`), the ownership
-    of the schemes (`check_schemes()`) and their names (`check_names()`), the rubric of the
-    concepts, which cannot change once a section assessed concepts with values
+    of the list, weights that sum 100), the tree (`check_tree()`, `SchemeGraph`), who changes the
+    schemes (`check_schemes()`, `form.owner`, a `SchemeOwner`) and their names (`check_names()`),
+    the rubric of the concepts, which cannot change once a section assessed concepts with values
     (`concepts_locked()`, `check_concepts_row()`), and the components with grades in their tasks in
     any section, which are not removed, nor change their breakdown, nor lose their graded tasks, nor
     count fewer of their best ones, nor leave the tree of a section with their grades
     (`check_grades()`); `SchemeFieldsets`, the schemes as the page shows them, in the order of the
-    tree, read only the ones of other sections, with the options of the breakdowns and the
-    components with grades, and the rubrics and scales of the tree (`rubric_form.py`);
-    `choosable_roots()` and `choose_scheme()`, the schemes with a name that a section may use
-    instead of its own; and the number of tasks of the components of the catalog in the course
-    (`course_counts()`, `catalog_counts()`).
+    tree, read only the ones that the professor may not change, with the options of the breakdowns
+    and the components with grades, and the rubrics and scales of the tree (`rubric_form.py`);
+    `choosable_roots()` and `scheme_errors()`, the schemes with a name that a section, or a team,
+    may use instead of its own, and why it cannot; and the number of tasks of the components of the
+    catalog in the course (`course_counts()`, `catalog_counts()`).
   - `section_team.py`: `SectionTeam`, a section with the ones that share its settings, all the ones
     of its course in the term if somebody coordinates it (#176), or only itself, and what the
     logged user may do with it: `teaches` (its professors, who see its students), `coordinates`,
     and `may_configure` (the coordinator, or its professors without one), which the settings, the
-    update, and the archive ask. `find()` stops the others, and locks the team before a change
-    (`lock_teams()`, after the units, if both). A new setting goes to `SHARED_FIELDS`, the same in
-    all the sections, or to `OWN_PERIOD_FIELDS`, or is of each section, as the password, which who
-    coordinates never sees (see "Settings of a team" in `design/readme.adoc`).
+    assessment, the update, and the archive ask. `find()` stops the others, and locks the team
+    before a change (`lock_teams()`, after the units, if both). A new setting goes to
+    `SHARED_FIELDS`, the same in all the sections, or to `OWN_PERIOD_FIELDS`, or is of each section,
+    as the password, which who coordinates never sees (see "Settings of a team" in
+    `design/readme.adoc`).
   - `section_form.py`: `SectionForm`, the form of new sections (several numbers at once) and of the
     settings of a section (`of_team()`), with the fields that the logged user cannot change read
     only, whatever a request sends (`fix()`).
@@ -331,16 +338,17 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     concepts, and in the tasks of the other components of its scheme, in tabs, with three more
     tabs: Students (`section_roster.py`), Settings, the form of the section, and Assessment, the
     form of its schemes
-    (`apply_assessment()`, `POST /section/<id>/assessment`, logged as `assessment_apply`, with a
-    warning of the other sections that use the changed schemes, rubrics, and scales), the scheme
+    (`apply_assessment()`, `POST /section/<id>/assessment`, applied to every section of its team
+    (`scheme_owner()`), logged as `assessment_apply` for each one, with a warning of the other
+    sections that use the changed schemes, rubrics, and scales), the scheme
     with a name that the URL shows read only (`?scheme=<id>`), which the section uses with
     `use_scheme()` (`POST /section/<id>/assessment/use`), and the
     check of the names of the schemes, rubrics, and scales while the professor types them
     (`GET /section/<id>/assessment/name`, by the kind of their ref)
     (`static/js/section/section-page.js`, `section.js`, and `assessment.js`; the fields of the
-    code of a section with students are read only), only its settings for who coordinates its course
-    without teaching it (`coordinator_page()`), and the enrollment in open sections (from their
-    start date, password limited as logins).
+    code of a section with students are read only), only its settings and assessment for who
+    coordinates its course without teaching it (`coordinator_page()`), and the enrollment in open
+    sections (from their start date, password limited as logins).
   - `section_assistant.py`: `SectionAssistant` (`section_assistants` table), the users whom the
     professors of a section name as its assistants (#243), with a copy of the section for their
     résumés (`section_copy()`, made again by `refresh()` after a change of the section), which
@@ -533,13 +541,14 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     components of schemes above it) and `SectionStudentController`, the page of a student
     of a section for its professor (`/section/<id>/student/<user_id>`,
     `templates/section_student.html`, `static/js/section/student-concepts.js`), checked by
-    `StudentReview.find()`: the grade of the student in the section, the contents of the course as
-    the student sees them, whose links open their reviews, and whose deadlines the professor
-    extends for the student (Exercises tab, `contents_view()`, `StudentReview.dates()`), and the
-    concepts of the map in the tree of their topics, with their definitions and the assessments
-    of the student, which save themselves (`POST .../concept/<code>`, and
-    `.../concept/<code>/new` for a new one, 409 after the last one closed), and the
-    `concept_assess` event, without the text of the notes
+    `StudentReview.find()` (a request that stores a grade that a change of the scheme could delete
+    calls `CourseSection.lock(shared=True)` first): the grade of the student in the section, the
+    contents of the course as the student sees them, whose links open their reviews, and whose
+    deadlines the professor extends for the student (Exercises tab, `contents_view()`,
+    `StudentReview.dates()`), and the concepts of the map in the tree of their topics, with their
+    definitions and the assessments of the student, which save themselves (`POST
+    .../concept/<code>`, and `.../concept/<code>/new` for a new one, 409 after the last one closed),
+    and the `concept_assess` event, without the text of the notes
     (see "Assessment of concepts" in `design/readme.adoc`), and how to assess them for the side
     panel (`GET /section/<id>/scale`, `templates/assessment_scale.html`, only for the professor of
     the section), from the buttons of the headers of the criteria.
@@ -943,8 +952,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     (`professor_search.py`). See "Sections of an offer" in `design/readme.adoc`.
   - `teaching_team.py`: `TeachingTeam` (`teaching_teams` table), who coordinates a course of an
     institution in a term (#176), whatever unit or campus offers its sections, and `find_teams()`.
-    They change the settings of all those sections (`courses/section_team.py`), and see no students
-    of the ones that they do not teach: keep it so. `coordinator_controller.py`: `CoordinatorController`, which names
+    They change the settings and assessment of all those sections (`courses/section_team.py`,
+    `courses/scheme_owner.py`), and see no students of the ones that they do not teach: keep it so.
+    `coordinator_controller.py`: `CoordinatorController`, which names
     the coordinator (`CoordinatorForm`, `coordinator_form.py`), logged as `teaching_team`. The teams
     are of no offer: `own_teams()` and `move_teams()` (`offered_course.py`) find the ones to delete
     with an offer, or to take with it to another term. See "Teaching teams" in

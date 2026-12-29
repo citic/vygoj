@@ -12,7 +12,10 @@
 // the schemes), or a scheme, whose number of tasks is the one of its tree; Create a scheme adds a
 // new nested scheme after the other ones, copied from its template, up to data-max-breakdowns. The
 // schemes of other sections are read only (disabled), and Copy makes them a new scheme of the
-// section, which takes their place in the components that the professor may change. The name of a
+// section, which takes their place in the components that the professor may change. In a section
+// whose course somebody coordinates (#176), its professors only read the form, which has no Apply,
+// and the coordinator may apply it unchanged while other sections have another assessment
+// (data-unapplied). The name of a
 // scheme, rubric, or scale is checked while the professor types it (data-name-url). The total row
 // of each scheme sums its tasks and its weights, which are invalid while they do not sum 100, a
 // component counts at most its tasks, and one without tasks weighs nothing. The breakdown of the
@@ -55,7 +58,7 @@ class AssessmentFormManager {
 
   schemeTemplate;
 
-  // Apply, HTMLButtonElement
+  // Apply, HTMLButtonElement, or null for who only reads the form
   applyButton;
 
   // Most components of a scheme, and most nested schemes, number
@@ -88,9 +91,11 @@ class AssessmentFormManager {
     this.nameUrl = form.dataset.nameUrl;
     this.newSchemes = Math.max(0, ...this.fieldsets()
       .map((fieldset) => Number(NEW_REF.exec(fieldset.dataset.ref)?.[1] ?? 0)));
-    this.form.querySelectorAll('.components_table button, legend button, .add_component').forEach((button) => {
-      button.hidden = false;
-    });
+    if (this.applyButton) {
+      this.form.querySelectorAll('.components_table button, legend button, .add_component').forEach((button) => {
+        button.hidden = false;
+      });
+    }
     this.form.addEventListener('click', (event) => this.clicked(event));
     this.form.addEventListener('input', ({ target }) => this.typed(target));
     this.form.addEventListener('change', ({ target }) => this.changed(target));
@@ -500,11 +505,13 @@ class AssessmentFormManager {
     });
   }
 
-  // Apply is enabled while the form is valid and its values changed. checkValidity() would expand
-  // the collapsed fieldsets with fields that are not valid (fieldset-toggles.js)
+  // Apply is enabled while the form is valid and its values changed, or other sections of the team
+  // do not have them yet. checkValidity() would expand the collapsed fieldsets with fields that are
+  // not valid (fieldset-toggles.js)
   updateApplyButton() {
-    if (this.initialValues !== undefined) {
-      this.applyButton.disabled = this.values() === this.initialValues
+    if (this.applyButton && this.initialValues !== undefined) {
+      const applied = !('unapplied' in this.form.dataset);
+      this.applyButton.disabled = (applied && this.values() === this.initialValues)
         || this.form.matches(':invalid');
     }
   }

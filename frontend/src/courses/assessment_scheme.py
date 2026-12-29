@@ -12,12 +12,16 @@ minutes without changes that close an assessment of a concept.
 Grades and achievements are computed from the scheme each time a page shows them, so a change
 applies at once to every section that uses it, also to the assessments recorded before it.
 
-Each new section has a scheme of its own, which it owns: only its page changes it. A scheme with a
-name may be used by the other sections of its professors, as their scheme or as the breakdown of a
-component, and the grades of the assessment tasks point to the rows of its
-components, which are changed in place, never made again. A nested scheme has no components of
-the catalog, and schemes nest at most MAX_DEPTH levels below the one of a section,
-without cycles (courses/scheme_tree.py). See "Assessment schemes" in design/readme.adoc """
+Each new section has a scheme of its own, which it owns: only its page changes it. Once somebody
+coordinates its course (#176), the sections of the team share the scheme that the coordinator
+applies, which the team owns (courses/scheme_owner.py). A scheme with a name may be used by other
+sections, as their scheme or as the breakdown of a component, and the grades of the assessment
+tasks point to the rows of its components, which are changed in place, never made again. A nested
+scheme has no components of the catalog, and schemes nest at most MAX_DEPTH levels below the one of
+a section, without cycles (courses/scheme_tree.py). See "Assessment schemes" in
+design/readme.adoc """
+
+from sqlalchemy.orm import declared_attr
 
 from db import db
 from courses.section_grade import COMPONENT_WEIGHTS
@@ -55,7 +59,27 @@ DEFAULT_LOCK_MINUTES = 120
 COMPONENT_FIELDS = ('component_id', 'kind', 'task_count', 'counted', 'name', 'description',
     'weight', 'breakdown_id', 'rubric_id', 'scale_id')
 
-class AssessmentScheme(db.Model):
+def owner_check(table: str) -> db.CheckConstraint:
+    """ Return the constraint of the owner of the rows of the table of a model of TeamItem: a
+    section or a team, never both """
+    return db.CheckConstraint('owner_section_id IS NULL OR owner_team_id IS NULL',
+        name=f'{table}_owner_check')
+
+class TeamItem:
+    """ The part of the schemes, rubrics, and scales (courses/rubric.py) about the team that owns
+    them, once somebody coordinates the course of the section that made them. Each model has its
+    owner_section_id. An item without any owner lost it, while other sections use it, and nobody
+    changes it """
+    # The team of teaching_teams, or None for an item of a section, or after the team is deleted
+    owner_team_id = db.Column(db.Integer, db.ForeignKey('teaching_teams.id', ondelete='SET NULL'),
+        index=True)
+
+    @declared_attr
+    def owner_team(self):
+        """ The TeachingTeam of owner_team_id """
+        return db.relationship('TeachingTeam')
+
+class AssessmentScheme(TeamItem, db.Model):
     """ The assessment scheme of a section: its components (AssessmentComponent), and the minutes
     that close the assessments of its concepts, or a nested scheme, the breakdown of a component of
     another one, with only components of tasks and of schemes """
@@ -64,6 +88,7 @@ class AssessmentScheme(db.Model):
         db.CheckConstraint("name <> ''", name='assessment_schemes_name_check'),
         db.CheckConstraint(f'lock_minutes BETWEEN {MIN_LOCK_MINUTES} AND {MAX_LOCK_MINUTES}',
             name='assessment_schemes_lock_minutes_check'),
+        owner_check('assessment_schemes'),
     )
     id = db.Column(db.Integer, primary_key=True)
     # Its name, unique without regard to case, so other sections choose it, or None for a scheme
@@ -73,9 +98,9 @@ class AssessmentScheme(db.Model):
     # Whether it breaks down a component of another scheme, instead of being the scheme of a
     # section
     nested = db.Column(db.Boolean, nullable=False, server_default='false')
-    # The section that made it, the only one that changes it, or None after it is deleted, while
-    # others use the scheme (remove_unused() of courses/scheme_tree.py). The key is added after both
-    # tables, which point to each other
+    # The section that made it, the only one that changes it, or None for a scheme of a team, or
+    # after the section is deleted, while others use the scheme (remove_unused() of
+    # courses/scheme_tree.py). The key is added after both tables, which point to each other
     owner_section_id = db.Column(db.Integer, db.ForeignKey('course_sections.id',
         ondelete='SET NULL', use_alter=True))
     # Minutes without changes that close an assessment of a concept

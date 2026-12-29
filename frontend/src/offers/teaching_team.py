@@ -1,7 +1,9 @@
 """ The teaching teams (cátedras, #176): the professors who teach the sections of a course of an
 institution in a term, whatever unit or campus offers each one, and who coordinates them. The
 sections tell who the professors are, so a team only keeps its coordinator, who changes the settings
-of all of them (courses/section_team.py). See "Teaching teams" in design/readme.adoc """
+and the assessment of all of them (courses/section_team.py), and it owns the assessment schemes,
+rubrics, and scales that they apply (courses/scheme_owner.py). See "Teaching teams" in
+design/readme.adoc """
 from sqlalchemy.orm import joinedload
 
 from courses.course_section import TERM_LETTERS
@@ -28,6 +30,10 @@ class TeachingTeam(db.Model):
         index=True)
     course = db.relationship(InstitutionCourse)
     coordinator = db.relationship(User)
+
+    def period(self) -> str:
+        """ Return the year and term of the team, as CourseSection.period(), e.g. 2027-I """
+        return f'{self.year}-{self.term}'
 
     def code(self) -> str:
         """ Return the code of the team, its institution, course, and term, e.g.
