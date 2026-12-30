@@ -198,7 +198,7 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | The free courses of the academic units (#253): the degree that every unit has for them, who sees it before its first plan stores it, its code, title, and form without level, the last plan, which deletes it, the plans with levels, without slots nor emphases, and their credits, import, and offers, the code of the unit, and the events of the log.
 
 | `test_service_courses.py`
-| The service courses of the academic units (#252): the degree that every unit has for them, stored with its first plan, its code, its plans with levels and only with courses of the unit, also in the import, their offers of a term, whose sections, numbers, and coordinators are the ones of the careers that share a course, and their schedule without neighbors, as the one of the free courses. Also the courses of other units in the offer of a career: the sections that those units published, which everybody sees and nobody changes there.
+| The service courses of the academic units (#252): the degree that every unit has for them, stored with its first plan, its code, its plans with levels and only with courses of the unit, also in the import, their offers of a term, whose sections, numbers, and coordinators are the ones of the careers that share a course, and their schedule without neighbors, as the one of the free courses. Also the plans of the careers, which take the courses of other units only if they are service ones, also from a file, the list of the careers that have each course, and the courses of other units in the offer of a career: the sections that those units published, which everybody sees and nobody changes there.
 
 | `test_offers.py`
 | The offers of courses of the study plans (#249): the forms that add, change, copy, publish, and delete them, with their errors and limits, the next term that they suggest, the sections that a copy takes, also of the courses that several plans share, the courses that an offer has, who sees the ones in preparation and who changes them, and the events of the log.
@@ -521,6 +521,9 @@ The tests of the client are in `browser/` (<<browser>>):
 
 | `browser/test_curriculum.py`
 | The curriculum of a study plan in the page of a unit (#246): the widths and colors of its boxes, the form that adds, changes, and deletes a course, with the courses and units found while the user writes, and the unit that the code chooses, the boxes dragged with the mouse and moved with the keyboard, the moves that fail, the arrows of the requisites, which no box covers, and their highlight, the requisites to review, the emphases, whose changes the address of the page follows, and the dots of their courses, the electives, the list of a phone, the copy of a plan, and the import of its courses from a file.
+
+| `browser/test_service_courses.py`
+| The service courses of a unit (#252): the list of the careers that have them, which follows the changes of their plan, opens the plans of the careers, and fits in a phone, and their sections in the offer of a career, in both views and in the schedule, without buttons, with the link to the offer that has them.
 
 | `browser/test_section_units.py`
 | The field of the academic units of a section: the ones found while the professor writes, chosen with the keyboard and the mouse, and removed, the ones of each institution, a text that is not a unit, a search that fails, the most units, and the values that the browser remembers, which are not trusted.

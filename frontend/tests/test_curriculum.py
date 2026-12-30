@@ -531,6 +531,8 @@ def test_shared_courses(manager, plan_id, units):
     """ The plans of an institution share their courses by the code, whatever its case, so a name
     changes in all of them. Each plan has its own credits, and a new code is another course """
     support.add_degree(app, units['EIE'], code='4208', plans=[{ 'code': '1' }])
+    support.add_service_courses(app, units['ECCI'], [('CI-0112', '', 4, 1),
+        ('CI-0113', 'Programación II', 4, 2)])
     add = '/admin/plans/3/courses/new'
     # The name may be left out, since the institution has it
     assert manager.post(add, data={ **COURSE, 'code': 'ci-0112', 'name': '', 'credits': '2',
@@ -545,7 +547,7 @@ def test_shared_courses(manager, plan_id, units):
     assert terms(3) == [['CI-0113']] and terms()[1] == ['CI-0112']
     # Another institution has its own courses
     support.add_degree(app, units['UNA'], plans=[{ 'code': '1' }])
-    assert manager.post('/admin/plans/4/courses/new', data={ **COURSE, 'name': 'Otro',
+    assert manager.post('/admin/plans/5/courses/new', data={ **COURSE, 'name': 'Otro',
         'term': '1', 'unit_id': units['UNA'] }).status_code == 200
     with app.app_context():
         assert db.session.scalar(db.select(db.func.count()).where(
@@ -559,10 +561,10 @@ def test_change_case_of_a_code(manager):
     assert terms()[1] == ['Ci-0112'] and 'CI-0112' not in catalog()
 
 def test_names_of_other_units(client, units, make_user, director, plan_id):
-    """ Who does not manage every plan that has a course adds it, but changes neither its name nor
-    its unit """
-    support.add_degree(app, units['EIE'], code='4208', plans=[{ 'code': '1' }])
-    support.add_plan_courses(app, 3, [('IE-0117', 'Programación bajo plataformas', 3, 1)])
+    """ Only who manages the unit that teaches a course changes its name and unit, in the plans of
+    every unit that has it. The others add it as it is """
+    service_id = support.add_service_courses(app, units['EIE'],
+        [('IE-0117', 'Programación bajo plataformas', 3, 1)])
     client.login(director)
     data = { **COURSE, 'code': 'IE-0117', 'name': 'Otro nombre', 'unit_id': units['EIE'] }
     response = client.post(f'/admin/plans/{plan_id}/courses/new', data=data)
@@ -576,19 +578,30 @@ def test_names_of_other_units(client, units, make_user, director, plan_id):
         .status_code == 200
     assert client.post(item_url('IE-0117'), data=data).status_code == 400
     assert catalog()['IE-0117'] == 'Programación bajo plataformas'
-    # The head of the faculty, which contains both schools, manages both plans
-    client.login(make_head(make_user, units['FI'], 'dean'))
-    assert client.post(item_url('IE-0117'), data=data).status_code == 200
+    client.login(make_head(make_user, units['EIE'], 'head'))
+    # The head of the unit does not manage the plan of the other one, but the course is theirs
+    assert client.post(item_url('IE-0117'), data=data).status_code == 403
+    url = item_url('IE-0117', plan_id=service_id)
+    data['term'] = '1'
+    assert client.post(url, data=data).status_code == 200
     assert catalog()['IE-0117'] == 'Otro nombre'
+    # They do not give it to a unit that they do not manage
+    response = client.post(url, data={ **data, 'unit_id': units['ECCI'] })
+    assert fields_with_errors(response) == ['unit']
+    assert 'You do not manage this unit' in response.json['errors']['unit']
 
 def test_units_of_the_courses(manager, units, plan_id, log_events):
-    """ Any unit of the institution teaches a course, also the institution, in all the plans that
-    have it, while each slot has its own one. A code alone takes the course as it is """
+    """ Any unit of the institution teaches a course, in all the plans that have it, while each slot
+    has its own one, also the institution. A code alone takes the course as it is. A course goes to
+    another unit from the plan of its service courses, since the others only take those ones """
     support.add_plan_courses(app, 2, [('MA-0291', '', 3, 1)])
     values = { 'code': 'MA-0291', 'name': 'Matemática para computación', 'credits': '4',
         'term': '1' }
-    assert manager.post(item_url('MA-0291'), data={ **values, 'unit_id': units['EF'] }) \
-        .status_code == 200
+    response = manager.post(item_url('MA-0291'), data={ **values, 'unit_id': units['EF'] })
+    assert fields_with_errors(response) == ['code'] and unit_of('MA-0291') == units['ECCI']
+    service_id = support.add_service_courses(app, units['EF'], [])
+    assert manager.post(f'/admin/plans/{service_id}/courses/new', data={ **values,
+        'unit_id': units['EF'] }).status_code == 200
     assert manager.post(item_url('EF-'), data={ **values, 'code': 'EF-', 'name': 'Deporte',
         'unit_id': units['UCR'] }).status_code == 200
     page = manager.get(f'/unit/{units["ECCI"]}?plan={plan_id}').text
@@ -597,9 +610,8 @@ def test_units_of_the_courses(manager, units, plan_id, log_events):
     assert legend == [('3', 'Escuela de Computación: 8'), ('6', 'Escuela de Física: 4'),
         ('1', 'Universidad de Costa Rica: 4')]
     assert unit_of('MA-0291', 2) == units['EF']
-    assert [event['data']['changes'] for event in log_events('plan_course')] == [
-        { 'unit_id': [3, 6] }, { 'name': ['Actividad deportiva', 'Deporte'], 'unit_id': [3, 1],
-            'credits': [0, 4] }]
+    assert [event['data'].get('changes') for event in log_events('plan_course')] == [None,
+        { 'name': ['Actividad deportiva', 'Deporte'], 'unit_id': [3, 1], 'credits': [0, 4] }]
     manager.post(item_url('MA-0291', '/delete', plan_id))
     assert manager.post(f'/admin/plans/{plan_id}/courses/new', data={ **COURSE,
         'code': 'ma-0291', 'name': '' }).status_code == 200
@@ -624,11 +636,10 @@ def test_units_with_courses_are_not_deleted(manager, units, plan_id):
     assert support.count(app, AcademicUnit) == 4
 
 def test_search(client, units, director, plan_id):
-    """ The form finds the courses of the institution by their codes and names, without accents,
-    with their units, and the credits of their last plan """
-    support.add_degree(app, units['EIE'], code='4208', plans=[{ 'code': '1' }])
-    support.add_plan_courses(app, 3, [('IE-0117', 'Programación bajo plataformas', 3, 1),
-        ('MA-0291', '', 5, 1)])
+    """ The form finds the courses that the unit teaches, and the service ones of the others, by
+    their codes and names, without accents, with their units, and the credits of their last plan """
+    support.add_service_courses(app, units['EIE'],
+        [('IE-0117', 'Programación bajo plataformas', 3, 1), ('MA-0291', '', 5, 1)])
     support.add_degree(app, units['UNA'], plans=[{ 'code': '1' }])
     support.add_plan_courses(app, 4, [('X-1', 'Programación de otra parte', 3, 1)])
     client.login(director)
@@ -642,6 +653,16 @@ def test_search(client, units, director, plan_id):
     assert find('ma-02') == [('MA-0291', 5, units['ECCI'])]
     assert find('programacion ie') == [('IE-0117', 3, units['EIE'])]
     assert not find('') and not find('nothing') and not find('deportiva')
+    # A course that another unit only teaches to its own students
+    support.add_degree(app, units['EIE'], code='4208', plans=[{ 'code': '1' }])
+    support.add_plan_courses(app, 5, [('IE-0200', 'Programación de circuitos', 3, 1)])
+    assert len(find('programacion')) == 2 and not find('IE-0200')
+    # A course that left every plan, but has sections, has no credits
+    with app.app_context():
+        db.session.add(InstitutionCourse(institution_id=units['UCR'], code='CI-0999',
+            name='Retirado', unit_id=units['ECCI']))
+        db.session.commit()
+    assert find('retirado') == [('CI-0999', None, units['ECCI'])]
     assert plan_id
 
 def test_search_of_units(client, units, director, plan_id):

@@ -67,11 +67,8 @@ class InstitutionCourse(db.Model):
 
     def may_change(self, access: UnitAccess) -> bool:
         """ Return whether the user may change the code, name, and unit of the course, which change
-        in every plan that has it: they manage all of those plans """
-        units = db.session.scalars(db.select(AcademicUnit).where(AcademicUnit.id.in_(
-            db.select(Degree.unit_id).join(StudyPlan).join(PlanCourse)
-                .where(PlanCourse.course_id == self.id))))
-        return all(map(access.may_add, units))
+        in every plan that has it: they manage the unit that teaches it, whoever has those plans """
+        return access.may_add(self.unit)
 
 class PlanCourse(db.Model):
     """ A course in a study plan, or a slot, a course that each student chooses in a group of them

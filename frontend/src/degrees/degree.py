@@ -128,6 +128,10 @@ class Degree(db.Model):
             plan.id), reverse=True)
         return [(plan, state(plan)) for plan in plans]
 
+    def active_plans(self) -> list:
+        """ Return the plan that is in force, if any, and the ones that will be """
+        return [plan for plan, state in self.plan_rows() if state in ('current', 'upcoming')]
+
 class StudyPlan(db.Model):
     """ A selection of courses for a degree """
     __tablename__ = 'study_plans'

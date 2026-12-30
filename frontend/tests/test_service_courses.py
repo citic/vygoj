@@ -131,6 +131,8 @@ def test_levels(client, admin, school, plan_id):
         if user:
             client.login(user)
         page = client.get(f'/unit/{school}?plan={plan_id}').text
+        # Without the list of the careers, whose courses have terms
+        page = re.sub(r'<section class="?service_careers\b.*?</section>', '', page, flags=re.DOTALL)
         texts = plain_text(re.search(r'<section class="?curriculum\b.*?</section>', page,
             re.DOTALL)[0])
         assert all(text in texts for text in ('Level I CI-0202 4 Informática', 'Level II CI-0203 4',
@@ -178,6 +180,120 @@ def test_import(manager, units, plan_id):
     assert 'The service courses of Escuela de Computación (ECCI) are the ones' in result
     page = send('code,name,credits,term\nCI-0202,,4,I\nCI-0101,,3,\n')
     assert support.cells(page, 'term') == ['Level I', 'Without a level']
+
+# Careers ------------------------------------------------------------------------------------------
+
+@pytest.fixture(name='career_id')
+def fixture_career_id(units, plan_id) -> int:
+    """ The study plan of a career of EF, in preparation, without courses, whose id is 3. The other
+    one of its degree, 4, is in force """
+    assert plan_id == 2
+    support.add_degree(app, units['EF'], code='9', title='Física', plans=[{ 'code': '900' },
+        { 'code': '899', 'start_year': 2020 }])
+    return 3
+
+def test_plans_take_service_courses(manager, units, school, plan_id, career_id):
+    """ A plan takes a course of another unit only if it is one of its service courses, also when
+    an administrator adds it """
+    url = f'/admin/plans/{career_id}/courses/new'
+    course = { 'code': 'CI-0113', 'name': '', 'credits': '4', 'term': '1',
+        'unit_id': str(units['EF']) }
+    new = { **course, 'code': 'CI-0999', 'name': 'Nuevo', 'unit_id': str(school) }
+    # A course of a career of the other unit, with its data or not, and one that it does not have
+    for fields in (course, { **course, 'name': 'Programación II', 'unit_id': str(school) }, new):
+        response = manager.post(url, data=fields)
+        assert response.status_code == 400 and list(response.json['errors']) == ['code'], fields
+        assert 'is not a service course of Escuela de Computación (ECCI)' in \
+            response.json['errors']['code']
+    response = manager.post(url, data={ **course, 'code': 'ci-0202' })
+    assert response.status_code == 200 and 'Informática' in response.text
+    # Nor changing another course of the plan. Its slots may be of any unit
+    with app.app_context():
+        item_id = StudyPlan.find(career_id).courses[0].id
+    response = manager.post(f'/admin/plan-courses/{item_id}', data=course)
+    assert response.status_code == 400 and list(response.json['errors']) == ['code']
+    assert manager.post(url, data={ **new, 'code': 'OPT-' }).status_code == 200
+    # A course that is no longer a service one stays in the plans, and in their copies
+    assert manager.post(f'/admin/plans/{plan_id}/delete').status_code == 302
+    fields = { 'name': 'Informática', 'unit_id': str(school), 'credits': '3' }
+    assert manager.post(f'/admin/plan-courses/{item_id}', data={ **course, 'code': 'CI-0202',
+        **fields }).status_code == 200
+    response = manager.post(f'/admin/plans/{career_id}/copy', data={ **PLAN, 'code': '901' })
+    assert response.status_code == 200
+    with app.app_context():
+        copy, = (plan for plan in db.session.scalars(db.select(StudyPlan)) if plan.code == '901')
+        assert sorted(item.code for item in copy.courses) == ['CI-0202', 'OPT-']
+
+@pytest.mark.parametrize('start_year, is_offered', [(None, False), (2015, False), (2020, True),
+    (2999, True)])
+def test_plans_whose_courses_are_offered(manager, units, school, start_year, is_offered):
+    """ The service courses are the ones of the plans that are, or will be, in force, of the unit
+    that teaches them, or of one that contains it """
+    support.add_degree(app, units['EF'], code='9', plans=[{ 'code': '9' }])
+    support.add_degree(app, units['FI'], code='8', level='service', title='Servicio', plans=[
+        { 'code': '8', 'start_year': 2018 }, { 'code': '7', 'start_year': start_year }])
+    support.add_plan_courses(app, 4, [('CI-0112', '', 4, 1)])
+    response = manager.post('/admin/plans/2/courses/new', data={ 'code': 'CI-0112', 'name': '',
+        'credits': '4', 'term': '1', 'unit_id': str(units['EF']) })
+    assert (response.status_code == 200) == is_offered
+    response = manager.get(f'/admin/units/{units["EF"]}/courses?q=ci-0112')
+    assert len(response.json['courses']) == is_offered and school
+
+def test_import_of_a_career(manager, units, career_id):
+    """ The file of the courses of a career follows the same rule, also for the courses whose
+    letters tell another unit """
+    with app.app_context():
+        AcademicUnit.find(units['ECCI']).course_prefixes = ['CI']
+        db.session.commit()
+    def send(text: str):
+        content = f'code,name,credits,term\n{text}'.encode()
+        return manager.post(f'/admin/plans/{career_id}/import', data={
+            'courses': (io.BytesIO(content), 'courses.csv') })
+    page = send('FS-0100,Física,3,1\nCI-0113,,4,1\nCI-0999,Nuevo,4,2\nCI-0202,,4,2\n')
+    assert support.cells(page, 'line', 'th') == ['3', '4']
+    assert all('is not a service course' in text for text in support.cells(page, 'result'))
+    page = send('FS-0100,Física,3,1\nCI-0202,,4,2\n')
+    assert support.cells(page, 'unit') == ['Escuela de Física', 'Escuela de Computación']
+
+def careers(page: str) -> list:
+    """ Return the texts of the rows of the careers below the curriculum """
+    section = re.search(r'<section class="?service_careers\b.*?</section>', page, re.DOTALL)[0]
+    return [plain_text(row) for row in re.findall(r'<tr>.*?</tr>', section, re.DOTALL)[1:]]
+
+def test_careers_with_the_courses(manager, units, school, plan_id, career_id):
+    """ The plan of the service courses lists the careers that have them, by itself, for everybody,
+    only in their plans that are, or will be, in force """
+    url = f'/unit/{school}?plan={plan_id}'
+    own = 'CI-0112 Programación I Plan 420705 Computación e Informática Term I Escuela de' \
+        ' Computación'
+    assert careers(manager.get(url).text) == [own]
+    support.add_plan_courses(app, 4, [('CI-0112', '', 4, None), ('CI-0101', '', 3, 2),
+        ('FS-0100', 'Física', 3, 1)])
+    # Neither the plans in preparation, nor the ones of the free courses
+    support.add_plan_courses(app, career_id, [('CI-0202', '', 4, 1)])
+    support.add_degree(app, units['EIE'], code='7', level='free', plans=[{ 'code': '7',
+        'start_year': 2020 }])
+    support.add_plan_courses(app, 5, [('CI-0203', '', 4, 1)])
+    expected = ['CI-0101 Microcomputadores Plan 899 Física Term II Escuela de Física', own,
+        'CI-0112 Programación I Plan 899 Física Electives Escuela de Física']
+    assert careers(manager.get(url).text) == expected
+    manager.logout()
+    page = manager.get(url).text
+    assert careers(page) == expected and f'/unit/{units["EF"]}?plan=4#curriculum' in page
+    # The plans of the careers have no list, and a change of the courses answers it again
+    assert 'service_careers' not in manager.get(f'/unit/{units["EF"]}?plan=4').text
+
+def test_changes_of_the_careers(manager, school, plan_id):
+    """ A change of the courses of the plan answers its careers again """
+    with app.app_context():
+        item_id = next(item.id for item in StudyPlan.find(plan_id).courses
+            if item.code == 'CI-0112')
+    page = manager.post(f'/admin/plan-courses/{item_id}/delete').text
+    assert not careers(page) and 'No degree has these courses in its study plan yet.' in page
+    page = manager.post(f'/admin/plans/{plan_id}/courses/new', data={ 'code': 'CI-0113',
+        'name': '', 'credits': '4', 'term': '1', 'unit_id': str(school) }).text
+    assert careers(page) == ['CI-0113 Programación II Plan 420705 Computación e Informática'
+        ' Term II Escuela de Computación']
 
 # Offers -------------------------------------------------------------------------------------------
 

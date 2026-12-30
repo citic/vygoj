@@ -569,6 +569,18 @@ def add_plan_courses(app: flask.Flask, plan_id: int, courses: list):
                 term=term, position=position, **slot))
         db.session.commit()
 
+def add_service_courses(app: flask.Flask, unit_id: int, courses: list, **plan) -> int:
+    """ Add to the academic unit the degree of its service courses, which the plans of other units
+    may have, with a study plan with the given courses, as the ones of add_plan_courses(), and with
+    the given fields, in force by default. Return the id of the plan """
+    degree_id = add_degree(app, unit_id, code=f'{unit_id}98', level='service',
+        title='Cursos de servicio', plans=[{ 'code': f'{unit_id}9801', 'start_year': 2020,
+            **plan }])
+    with app.app_context():
+        plan_id = db.session.scalar(db.select(StudyPlan.id).filter_by(degree_id=degree_id))
+    add_plan_courses(app, plan_id, courses)
+    return plan_id
+
 def add_emphasis(app: flask.Flask, plan_id: int, name: str, courses: tuple = ()) -> int:
     """ Add an emphasis to the study plan, with the courses of the plan that have the given codes,
     which are only in it and in the others that have them, and return its id """

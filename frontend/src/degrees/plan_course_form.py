@@ -10,6 +10,7 @@ from degrees.plan_course import (ELECTIVES, MAX_COURSE_NAME_LENGTH, MAX_CREDITS,
     InstitutionCourse, PlanCourse, is_slot, term_name)
 from degrees.requisites import (MAX_REQUISITES_LENGTH, RequisiteError, all_codes, change_codes,
     is_requisite_code, parse_requisites, rename_requisite, write_requisites)
+from degrees.service_courses import may_have, service_units
 from forms import choices, clean_line
 from units.academic_unit import AcademicUnit
 from units.unit_access import UnitAccess
@@ -59,10 +60,10 @@ class PlanCourseForm(flask_wtf.FlaskForm):
     def check(self, plan: StudyPlan, item: PlanCourse, access: UnitAccess,
             codes: dict | None = None):
         """ Add an error to the form if the plan has the course already, if it has no name nor a
-        unit of the institution, if any of both is not the one that the course has in the plans of
-        other units, which the user does not manage, or if it is a service course that another unit
-        teaches. Check its requisites too. codes are the ones of the courses that the plan will
-        have, by themselves in lower case, or else the ones that it has """
+        unit of the institution, if any of both is not the one of a course that the user may not
+        change, or if the plan may not have it because of the unit that teaches it. Check its
+        requisites too. codes are the ones of the courses that the plan will have, by themselves in
+        lower case, or else the ones that it has """
         if codes is None:
             codes = { other.code.lower(): other.code for other in plan.courses }
         for field in (self.requisites, self.corequisites):
@@ -82,19 +83,49 @@ class PlanCourseForm(flask_wtf.FlaskForm):
                 if other.course_id == course.id and other.id != item.id],
                 [emphasis for emphasis in plan.emphases if emphasis.id in self.emphases.data]):
             self.code.errors.append(error)
-        elif self.renames(item, course) and not course.may_change(access):
-            if name and name != course.name:
-                self.name.errors.append(gettext('This course is also in study plans that you do'
-                    ' not manage, with the name: %(name)s', name=course.name))
-            if unit and unit.id != course.unit_id:
-                self.unit.errors.append(gettext('This course is also in study plans that you do'
-                    ' not manage, taught by: %(unit)s', unit=course.unit.full_name()))
+        elif self.renames(item, course):
+            self.check_change(course, unit, access)
         # A code alone takes the course as it is, with its unit
         teacher = unit if course is None or self.renames(item, course) else course.unit
-        if teacher and not self.unit.errors and plan.is_service \
-                and plan.unit not in teacher.path():
-            self.unit.errors.append(gettext('The service courses of %(unit)s are the ones that it'
-                ' teaches.', unit=plan.unit.full_name()))
+        if teacher and not self.unit.errors and not self.code.errors:
+            self.check_teacher(plan, item, course, teacher)
+
+    def check_change(self, course: InstitutionCourse, unit: AcademicUnit | None,
+            access: UnitAccess):
+        """ Add an error to the name or unit if they are not the ones of the course, and the user
+        does not manage the unit that teaches it, nor the one that would teach it """
+        name, changes_unit = self.name.data, unit is not None and unit.id != course.unit_id
+        if course.may_change(access):
+            if changes_unit and not access.may_add(unit):
+                self.unit.errors.append(gettext('You do not manage this unit, so you cannot give it'
+                    ' a course of %(unit)s.', unit=course.unit.full_name()))
+            return
+        if name and name != course.name:
+            self.name.errors.append(gettext('Only %(unit)s, which teaches this course, changes its'
+                ' name: %(name)s', unit=course.unit.full_name(), name=course.name))
+        if changes_unit:
+            self.unit.errors.append(gettext('This course is taught by %(unit)s, which is the only'
+                ' one that can change it.', unit=course.unit.full_name()))
+
+    def check_teacher(self, plan: StudyPlan, item: PlanCourse, course: InstitutionCourse | None,
+            teacher: AcademicUnit):
+        """ Add an error if the plan takes a course that another unit, the teacher, teaches, unless
+        it is one of the service courses of that unit, which the plan of the ones of a unit never
+        takes. The courses that the plan already has are not checked again, and a slot is not a
+        course """
+        if plan.is_service:
+            if plan.unit not in teacher.path():
+                self.unit.errors.append(gettext('The service courses of %(unit)s are the ones that'
+                    ' it teaches.', unit=plan.unit.full_name()))
+            return
+        is_same = course is not None and item.course is course and teacher.id == course.unit_id
+        if is_slot(self.code.data) or is_same:
+            return
+        offering_units = service_units([course])[course.id] if course else set()
+        if not may_have(plan.unit, teacher, offering_units):
+            self.code.errors.append(gettext('%(code)s is not a service course of %(unit)s. A study'
+                ' plan takes a course of another unit only if the plan of the service courses of'
+                ' that unit has it.', code=self.code.data, unit=teacher.full_name()))
 
     def check_code(self, plan: StudyPlan, item: PlanCourse):
         """ Add an error to the code if the requisites of the other courses cannot have it, or if it

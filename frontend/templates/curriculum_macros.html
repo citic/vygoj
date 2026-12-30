@@ -7,6 +7,7 @@
     again (curriculum.html), in the same emphasis, which the URLs of the changes have #}
 {% import 'degree_macros.html' as degree_macros with context %}
 {% import 'macros.html' as macros %}
+{% import 'offer_macros.html' as offer_macros with context %}
 
 {#- What tells the scripts about a course of the plan (PlanCourse): the unit that teaches it, which
     gives its color, its credits, its width, and links, its CourseLinks, whose ids tell the arrows #}
@@ -164,10 +165,45 @@
 {{- term_row(it.electives, it, is_electives=true) }}
 {%- endif %}
             </ol>
+{%- if it.plan.is_service and it.has_courses %}
+{{- service_careers(it.careers) }}
+{%- endif %}
 {%- if it.can_edit %}
 {{- curriculum_forms(it) }}
 {%- endif %}
           </div>
+{%- endmacro %}
+
+{#- The careers that have the service courses of the plan (CareerCourse), so the unit knows for which
+    students it teaches each one #}
+{%- macro service_careers(careers) %}
+            <section class="service_careers" aria-labelledby="service_careers_title">
+              <h4 id="service_careers_title">{{ _('Degrees with these courses') }}</h4>
+{%- if careers %}
+              <table class="data_table">
+                <thead>
+                  <tr>
+                    <th scope="col">{{ _('Course') }}</th>
+                    <th scope="col">{{ _('Study plan') }}</th>
+                    <th scope="col">{{ _('Term') }}</th>
+                    <th scope="col">{{ _('Academic unit') }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+{%-   for career in careers %}
+                  <tr>
+                    <th scope="row" class="course_name"><span class="code">{{ career.course.code }}</span> {{ career.course.name }}</th>
+                    <td class="career_plan"><a href="{{ url_for('get_unit', unit_id=career.plan.unit.id, plan=career.plan.id, _anchor='curriculum') }}">{{ offer_macros.plan_title(career.plan) }}</a></td>
+                    <td class="career_term">{{ career.term_names() }}</td>
+                    <td class="career_unit">{{ career.plan.unit.name }}</td>
+                  </tr>
+{%-   endfor %}
+                </tbody>
+              </table>
+{%- else %}
+              <p class="empty">{{ _('No degree has these courses in its study plan yet.') }}</p>
+{%- endif %}
+            </section>
 {%- endmacro %}
 
 {#- The requisites to review, and the forms of a course, whose terms are the ones of the plan and the

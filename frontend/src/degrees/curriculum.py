@@ -15,6 +15,7 @@ from degrees.plan_course import (ELECTIVES, MAX_CREDITS, MAX_TERMS, InstitutionC
     PlanTerm)
 from degrees.plan_course_form import PlanCourseForm
 from degrees.plan_emphasis import EmphasisForm, PlanEmphasis
+from degrees.service_courses import career_courses
 from units.academic_unit import AcademicUnit
 
 class Curriculum:
@@ -58,8 +59,9 @@ class Curriculum:
         """ Return what the page shows (curriculum_macros.html): the terms and the electives; the
         credits of the terms, the ones of their courses that are not common, and the ones of each
         unit that teaches their courses; the links between the courses (CourseLinks); the ids of the
-        units of the plan, in the order of their colors; and the emphases. Who changes the plan also
-        gets an empty term after the others, where they add courses, and the forms, empty """
+        units of the plan, in the order of their colors; and the emphases. A plan of service courses
+        also has the careers that have them (CareerCourse). Who changes the plan also gets an empty
+        term after the others, where they add courses, and the forms, empty """
         taken = [item for term in self.terms for item in term.courses]
         own_unit = self.plan.unit
         view = { 'plan': self.plan, 'emphasis': self.emphasis, 'emphases': self.plan.emphases,
@@ -71,6 +73,8 @@ class Curriculum:
             'unit_ids': list(dict.fromkeys([own_unit.id, *(item.teaching_unit.id
                 for item in sorted(self.plan_items, key=lambda item: item.id))])),
             'links': LinkFinder(self).all_links() }
+        if self.plan.is_service:
+            view['careers'] = career_courses([item.course for item in self.plan_items])
         if can_edit:
             view.update(max_credits=MAX_CREDITS, emphasis_form=EmphasisForm(formdata=None),
                 form=PlanCourseForm(self.plan, self.term_count, formdata=None),

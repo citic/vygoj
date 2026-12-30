@@ -955,8 +955,12 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     between them, so show them with `shown_requisites()`. `course_links.py`: `LinkFinder`, the
     courses of a curriculum that they join, for its arrows, and the ones to review, which are only
     warnings (see "Requisites" in `design/readme.adoc`).
-  - `plan_course_form.py`: `PlanCourseForm`, with the checks of its fields: only who manages every
-    plan that has a course changes its name and unit, and a course is once in each emphasis.
+  - `plan_course_form.py`: `PlanCourseForm`, with the checks of its fields: only who manages the unit
+    that teaches a course changes its name and unit, a course is once in each emphasis, and a plan
+    takes a course of another unit only if it is a service one.
+  - `service_courses.py`: that rule (`service_units()`, `may_have()`, #252), and `career_courses()`,
+    the careers that have the courses of a plan of service courses, only in the plans that are, or
+    will be, in force, since visitors see them (see "Service courses" in `design/readme.adoc`).
   - `plan_import.py`: `PlanImport`, the courses of a CSV or TSV file as a plan without courses would
     have them, each row checked with `PlanCourseForm`, so a new rule of the form is one of the file
     too, and a new field of a course needs its column; `plan_import_controller.py`:

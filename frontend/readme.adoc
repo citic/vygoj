@@ -558,6 +558,9 @@ An academic unit also teaches courses for the degrees of other units, e.g. a sch
 
 * The (+) button of that degree adds its first study plan, whose code and year are suggested. Until then nobody else sees the degree, and it is not stored. If you delete its last plan, the degree is as at the beginning.
 * The curriculum of the plan (<<curriculum>>) has _levels_ instead of terms, for the courses that follow others: a course in the level I, and the one that requires it in the level II. The courses that follow no other one go in _Without a level_.
+* The unit that has a service course in the plan in force of its service courses lets the other units add it to their study plans. Agree on it with them before, outside of VygOJ, with the approvals that your institution asks for. Then who manages the other unit adds the course to its plan by its code, as any other course (<<curriculum>>). VygOJ refuses the courses of other units that are not service courses, and tells it.
+* _Degrees with these courses_, below the curriculum, lists the degrees that have each course, with their study plan and term, so the unit knows where its courses are taken. VygOJ makes the list by itself.
+* Only who manages the unit that teaches a course changes its name, and the new one appears in the study plans of all the units that have it.
 * The plan only has courses that the unit, or a unit inside it, teaches. It has neither emphases nor courses that each student chooses in a group (`OPT-`), because nobody has to complete it, and the page does not sum its credits.
 
 The rest is the same: a plan is duplicated, its courses are imported from a file, and they are offered each term in the _Course offer_ tab (<<offers>>). A course may also be in a degree of the unit, e.g. _Programming I_, which the students of another degree take as an elective. Then its sections, and who coordinates it, are the same ones in the offers of both plans: add each section once, in any of them.
@@ -587,7 +590,7 @@ The home page tells which courses are open ones: _Open course_ is in their cards
 The name of a plan opens its curriculum below the degrees: a row for each term, with a box for each course, as wide as its credits. The color of a box tells the academic unit that teaches the course. Above the rows are the credits of the plan and the ones of each unit, with its color, and beside each row the ones of its term.
 
 * The (+) button of a term adds a course to it, with its code (e.g. `CI-0112`), credits, name, and the academic unit that teaches it. After the last term there is always an empty one, to continue the plan.
-* While you write the code or a word of the name in _Course code_, a list shows the courses that other plans of the institution have. Choose one, and VygOJ fills the form.
+* While you write the code or a word of the name in _Course code_, a list shows the courses of the unit that other plans have, and the ones that other units teach as service courses. Choose one, and VygOJ fills the form. A plan does not take the other courses of other units: the unit that teaches the course has to add it to its service courses first (<<service_courses>>).
 * The academic unit is the one of the plan, but the code changes it: `MA-0291` chooses the unit that has `MA` in its _Course prefixes_ (<<academic_units>>). To choose another one, write a part of its name, acronym, or prefix, and choose it in the list. An administrator, or the head of a unit that contains it, writes the prefixes of a unit once, in its settings.
 * Press a box to change its course, or to delete it from the plan.
 * Drag a box to move it to another term, or to another place in its term. With the keyboard, press Shift and an arrow key. On a phone, press the box and choose another term.
@@ -607,7 +610,7 @@ If the plan has emphases, e.g. _Software Engineering_, press _Add an emphasis_ a
 * A course may be in different terms in each emphasis, or in a term of one of them and an elective of another. Add it once for each case, with its emphases.
 * The pencil beside the name of an emphasis changes or deletes it. The courses that are only in it are deleted too, after asking.
 
-All the plans of an institution share the code, name, and academic unit of a course, so if you correct any of them, it changes in all of them. If one of those plans is of a unit that you do not manage, you cannot change them. The credits, term, requisites, and emphases are of each plan.
+All the plans of an institution share the code, name, and academic unit of a course, so if you correct any of them, it changes in all of them. Only who manages the unit that teaches the course can do it. The credits, term, requisites, and emphases are of each plan.
 
 On a narrow screen, as the one of a phone, the courses of each term are a list, with their requisites as text instead of the arrows.
 
@@ -621,7 +624,7 @@ If you have the curriculum in a spreadsheet, save it as CSV or TSV, and choose t
 * `requisites` and `corequisites`, optional, as in the form of a course.
 * `emphases`, optional: the names of the emphases that have the course, with commas between them, or nothing if it is common to all of them. VygOJ adds the emphases that the plan does not have. A plan of service or open courses has none.
 
-_Review_ shows the courses as the plan would have them, or the errors of the file by their lines, and nothing is stored until you press _Import_. A file with errors imports nothing: correct it and choose it again. The courses that other plans of the institution already have keep their name and academic unit, although the file has others.
+_Review_ shows the courses as the plan would have them, or the errors of the file by their lines, and nothing is stored until you press _Import_. A file with errors imports nothing: correct it and choose it again. The courses that other plans of the institution already have keep their name and academic unit, although the file has others. The courses of other units must be service courses of them, as in the form of a course.
 
 [[offers]]
 ==== Offers of courses

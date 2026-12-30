@@ -118,9 +118,9 @@ def test_rename_the_plan(page: Page, rows):
 
 def test_add_courses(page: Page, rows):
     """ The button of a term adds a course to it, the first one of an empty term adds another empty
-    one, and a course that another plan has fills the form """
-    support.add_plan_courses(app, 2, [('CI-0113', 'Programación II', 4, 1),
-        ('MA-0293', 'Cálculo I', 3, 1, 4)])
+    one, and a course that another plan has, or a service one of another unit, fills the form """
+    support.add_plan_courses(app, 2, [('CI-0113', 'Programación II', 4, 1)])
+    support.add_service_courses(app, 4, [('MA-0293', 'Cálculo I', 3, 1)])
     rows.nth(2).locator('.add button').click()
     form = page.locator('.curriculum .floating_form')
     expect(form.locator('[name="term"]')).to_have_value('3')
@@ -519,6 +519,7 @@ def test_duplicate_a_plan(page: Page, rows):
 def test_import_courses(page: Page, rows):
     """ A plan without courses imports them from a file, after its review, and the form comes back
     when the plan has no courses again """
+    support.add_service_courses(app, 4, [('MA-0291', '', 4, 1)])
     page.click('#plan_2 .name a')
     expect(rows).to_have_count(1)
     summary, button = (page.locator(f'.import_courses {name}') for name in ('summary',

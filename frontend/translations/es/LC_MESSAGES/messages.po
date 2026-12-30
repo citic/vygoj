@@ -48,6 +48,16 @@ msgid "%(code)s is in a later term"
 msgstr "%(code)s está en un ciclo posterior"
 
 #, python-format
+msgid ""
+"%(code)s is not a service course of %(unit)s. A study plan takes a course"
+" of another unit only if the plan of the service courses of that unit has"
+" it."
+msgstr ""
+"%(code)s no es un curso de servicio de %(unit)s. Un plan de estudios solo"
+" puede llevar un curso de otra unidad si está en el plan de los cursos de"
+" servicio de esa unidad."
+
+#, python-format
 msgid "%(code)s is not in an earlier term"
 msgstr "%(code)s no está en un ciclo anterior"
 
@@ -1975,6 +1985,9 @@ msgstr "Carreras y planes de estudio"
 msgid "Degrees of %(unit)s"
 msgstr "Carreras de %(unit)s"
 
+msgid "Degrees with these courses"
+msgstr "Carreras con estos cursos"
+
 msgid "Delete"
 msgstr "Eliminar"
 
@@ -3432,6 +3445,9 @@ msgstr "Ningún curso coincide con la búsqueda."
 msgid "No deadline"
 msgstr "Sin fecha límite"
 
+msgid "No degree has these courses in its study plan yet."
+msgstr "Ninguna carrera tiene todavía estos cursos en su plan de estudios."
+
 msgid "No errors"
 msgstr "Sin errores"
 
@@ -3706,6 +3722,10 @@ msgid "Only %(count)s of them may have a star. Take it from another one first."
 msgstr ""
 "Solo %(count)s pueden tener estrella. Quítesela antes a otro elemento del"
 " menú."
+
+#, python-format
+msgid "Only %(unit)s, which teaches this course, changes its name: %(name)s"
+msgstr "Solo %(unit)s, que imparte este curso, puede cambiar su nombre: %(name)s"
 
 msgid "Only drafts cover this concept, and students do not see them"
 msgstr "Solo borradores cubren este concepto, y los estudiantes no los ven"
@@ -7264,19 +7284,9 @@ msgstr ""
 
 #, python-format
 msgid ""
-"This course is also in study plans that you do not manage, taught by: "
-"%(unit)s"
-msgstr ""
-"Este curso también está en planes de estudio que usted no administra, "
-"impartido por: %(unit)s"
-
-#, python-format
-msgid ""
-"This course is also in study plans that you do not manage, with the name:"
-" %(name)s"
-msgstr ""
-"Este curso también está en planes de estudio que usted no administra, con"
-" el nombre: %(name)s"
+"This course is taught by %(unit)s, which is the only one that can change "
+"it."
+msgstr "Este curso lo imparte %(unit)s, la única unidad que puede cambiarlo."
 
 msgid "This field is required."
 msgstr "Este campo es obligatorio."
@@ -8244,6 +8254,12 @@ msgid ""
 msgstr ""
 "Usted coordina %(name)s en %(period)s: esta evaluación es la de todos los"
 " grupos, %(numbers)s."
+
+#, python-format
+msgid "You do not manage this unit, so you cannot give it a course of %(unit)s."
+msgstr ""
+"Usted no administra esta unidad, por lo que no puede pasarle un curso de "
+"%(unit)s."
 
 msgid "You do not teach any section yet: offer one of your prepared courses."
 msgstr "Aún no imparte ningún grupo: ofrezca uno de sus cursos preparados."
@@ -10882,4 +10898,22 @@ msgstr ""
 
 #~ msgid "a plan of open courses has no emphases"
 #~ msgstr "un plan de cursos libres no tiene énfasis"
+
+#~ msgid ""
+#~ "This course is also in study plans"
+#~ " that you do not manage, taught "
+#~ "by: %(unit)s"
+#~ msgstr ""
+#~ "Este curso también está en planes "
+#~ "de estudio que usted no administra, "
+#~ "impartido por: %(unit)s"
+
+#~ msgid ""
+#~ "This course is also in study plans"
+#~ " that you do not manage, with "
+#~ "the name: %(name)s"
+#~ msgstr ""
+#~ "Este curso también está en planes "
+#~ "de estudio que usted no administra, "
+#~ "con el nombre: %(name)s"
 

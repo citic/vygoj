@@ -14,6 +14,7 @@ from degrees.plan_course import (ELECTIVES, MAX_COURSE_NAME_LENGTH, MAX_PLAN_COU
     InstitutionCourse, PlanCourse, delete_unused_courses, is_slot)
 from degrees.plan_course_form import PlanCourseForm
 from degrees.requisites import rename_requisite
+from degrees.service_courses import may_have, service_units
 from forms import clean_line
 from units.academic_unit import MAX_NAME_LENGTH, AcademicUnit
 from units.unit_access import UnitAccess
@@ -164,10 +165,11 @@ class CurriculumController:
 
     @staticmethod
     def find_courses(unit_id: int):
-        """ Answer the courses of the institution of the unit that have every word of the text of
-        the URL (?q=...) in their code or name, without regard to case nor accents, as JSON:
-        {courses: [{code, name, unit_id, unit, credits}], more}. The credits are the ones of the
-        last plan that got the course """
+        """ Answer the courses that the study plans of the unit may take, the ones that it teaches
+        and the service courses of the others, that have every word of the text of the URL (?q=...)
+        in their code or name, without regard to case nor accents, as JSON: {courses: [{code, name,
+        unit_id, unit, credits}], more}. The credits are the ones of the last plan that got the
+        course, or none for one that only has sections """
         unit = CurriculumController.find_unit(unit_id)
         text = fold(clean_line(flask.request.args.get('q', ''))[:MAX_COURSE_NAME_LENGTH])
         words = text.split()
@@ -176,6 +178,9 @@ class CurriculumController:
             .order_by(InstitutionCourse.code)).all()
         found = [course for course in courses
             if words and all(word in fold(f'{course.code} {course.name}') for word in words)]
+        offering_units = service_units(found)
+        found = [course for course in found
+            if may_have(unit, course.unit, offering_units[course.id])]
         # First the ones whose code starts with the text. The sort is stable
         found.sort(key=lambda course: not fold(course.code).startswith(text))
         courses = found[:MAX_FOUND]
@@ -185,7 +190,7 @@ class CurriculumController:
             .order_by(PlanCourse.id)).all())
         return flask.jsonify(more=len(found) > MAX_FOUND, courses=[{ 'code': course.code,
             'name': course.name, 'unit_id': course.unit_id, 'unit': course.unit.full_name(),
-            'credits': credits_of[course.id] } for course in courses])
+            'credits': credits_of.get(course.id) } for course in courses])
 
     @staticmethod
     def find_units(unit_id: int):

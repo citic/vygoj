@@ -59,7 +59,8 @@ export default class CourseSearch extends SearchField {
   }) {
     const { elements } = this.input.form;
     elements.name.value = name;
-    elements.credits.value = credits;
+    // A course that only has sections, without a plan, has no credits
+    elements.credits.value = credits ?? '';
     this.unit.take({ id, name: unit });
   }
 }

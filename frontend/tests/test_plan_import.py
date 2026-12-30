@@ -38,10 +38,13 @@ def fixture_manager(client, admin):
 
 @pytest.fixture(name='plan_id')
 def fixture_plan_id(units) -> int:
-    """ A study plan of a school without courses, whose id is 1. The school of physics teaches the
-    courses with the prefix FS """
+    """ A study plan of a school without courses, whose id is 1. The other schools are inside this
+    one, so its plan takes their courses, and the one of physics teaches the ones with the prefix FS
+    """
     support.add_degree(app, units['ECCI'], plans=[{ 'code': '420705' }, { 'code': '420706' }])
     with app.app_context():
+        for name in ('EF', 'EIE'):
+            AcademicUnit.find(units[name]).parent_id = units['ECCI']
         AcademicUnit.find(units['EF']).course_prefixes = ['FS']
         db.session.commit()
     return 1
