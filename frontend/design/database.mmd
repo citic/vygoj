@@ -8,6 +8,10 @@ erDiagram
     users ||--o{ user_identities : "logs in with"
     users ||--o| resumes : "writes"
     users ||--o{ daily_activity : "is active in"
+    users ||--o{ unit_visits : "visits"
+    academic_units ||--o{ unit_visits : "is visited in"
+    users ||--o{ stars : "gives"
+    academic_units |o--o{ stars : "has"
     users ||--o{ professor_repos : "owns"
     users ||--o{ enrollments : "enrolls in"
     professor_repos ||--o{ repo_courses : "has courses"
@@ -96,6 +100,18 @@ erDiagram
         int saves
         int answers
         datetime last_active
+    }
+    unit_visits {
+        int user_id PK "and FK"
+        int unit_id PK "and FK"
+        float weight "of the visits in the last day"
+        date last_day
+    }
+    stars {
+        int id PK
+        int user_id FK
+        string course_name "empty in a star of a unit"
+        int unit_id FK "empty in a star of a course"
     }
     progress {
         int id PK

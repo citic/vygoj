@@ -1,6 +1,6 @@
 """ The public page of an academic unit in a browser (#248), for a visitor: its tabs, the degrees
 that fold, the curriculum of a plan, whose boxes highlight their arrows but do not change, and the
-search of the professors, and the units of a professor in the header of the pages """
+search of the professors """
 import re
 
 import pytest
@@ -8,7 +8,6 @@ from playwright.sync_api import Page, expect
 
 import conftest
 import support
-from browser.helpers import log_in
 
 app = conftest.app
 
@@ -85,22 +84,3 @@ def test_narrow_public_page(page: Page, unit_id):
         assert page.evaluate('document.documentElement.scrollWidth') <= 360
     expect(page.locator('.academic_unit h2 .website')).to_have_attribute('href',
         re.compile('ecci'))
-
-def test_units_in_the_header(page: Page, professor, unit_id):
-    """ The units of a professor are at the end of the bar, before the menu of the user, and a long
-    name is cut. A phone has room only for the first one, without widening the page """
-    name = 'Centro de Investigaciones en Tecnologías de la Información y Comunicación'
-    support.add_professor(app, support.add_unit(app, name, unit_id), professor)
-    log_in(page, professor)
-    links = page.locator('.user_units a')
-    expect(links).to_have_text(['ECCI', name])
-    first, last, user = (item.bounding_box() for item in (page.locator('.user_units li').first,
-        page.locator('.user_units li').last, page.locator('.site_header .user')))
-    assert first['x'] < last['x'] and last['width'] < 200
-    assert 0 <= user['x'] - (last['x'] + last['width']) < 20
-    page.set_viewport_size({ 'width': 360, 'height': 740 })
-    expect(links.first).to_be_visible()
-    expect(links.last).to_be_hidden()
-    assert page.evaluate('document.documentElement.scrollWidth') <= 360
-    links.first.click()
-    expect(page.locator('.academic_unit h2')).to_contain_text('Escuela de Computación')

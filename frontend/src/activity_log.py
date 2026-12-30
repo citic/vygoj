@@ -145,10 +145,15 @@ def role_letters(roles) -> str:
     left out """
     return ''.join(letter for role, letter in ROLE_LETTERS.items() if role in roles) or NO_ROLES
 
+def is_page_visit() -> bool:
+    """ Return whether the user opened the page of the request, instead of a script of the page that
+    asked for it (fetch() sends Sec-Fetch-Dest: empty), such as a search while the user types """
+    return flask.request.headers.get('Sec-Fetch-Dest') != 'empty'
+
 def log_visit():
-    """ Log the visit to a page of data tables, unless a script of the page asked for it (fetch()
-    sends Sec-Fetch-Dest: empty), such as a search while the user types, which is not a visit """
-    if flask.request.headers.get('Sec-Fetch-Dest') != 'empty':
+    """ Log the visit to a page of data tables, unless a script of the page asked for it, which is
+    not a visit """
+    if is_page_visit():
         log_event('visit')
 
 def log_run(event: str, run_data: dict, result_json: str = None, when: datetime.datetime = None,

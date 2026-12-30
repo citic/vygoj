@@ -1,10 +1,11 @@
-""" Pages where administrators manage the academic units (units/academic_unit.py), and the heads of
-the units the ones inside theirs (units/unit_access.py): the list of the institutions, the page of
-an institution, with the tree of its units and the form of its calendar, only for administrators
-(units/calendar_controller.py stores it), and the form of a unit, a new one or the one of its page
-(units/unit_page.py), which has the user who heads it. A change of the heads changes who has the
-staff role. A unit is deleted with the ones inside it, unless one of them offers sections or
-degrees, or has professors. See "Academic units" in design/readme.adoc """
+""" The public directory of the academic units (units/academic_unit.py): the list of the
+institutions, and the page of each one, with the tree of its units. There administrators manage
+them, and the heads of the units the ones inside theirs (units/unit_access.py), with the form of the
+calendar of the institution, only for administrators (units/calendar_controller.py stores it), and
+the form of a unit, a new one or the one of its page (units/unit_page.py), which has the user who
+heads it. A change of the heads changes who has the staff role. A unit is deleted with the ones
+inside it, unless one of them offers sections or degrees, or has professors. See "Academic units"
+in design/readme.adoc """
 
 import collections
 
@@ -19,8 +20,8 @@ from db import db
 from forms import choices
 from degrees.degree import units_with_degrees
 from degrees.plan_course import units_with_courses
-from units.academic_unit import (MAX_LEVELS, AcademicUnit, branch, log_staff, unit_choices,
-    unit_tree, unit_trees, update_staff)
+from units.academic_unit import (MAX_LEVELS, AcademicUnit, branch, institutions, log_staff,
+    unit_choices, unit_counts, unit_tree, update_staff)
 from units.calendar_form import CalendarForm
 from units.institution_calendar import MAX_BREAKS, InstitutionCalendar
 from units.unit_access import UnitAccess
@@ -30,28 +31,27 @@ from units.unit_professor import units_with_professors
 from users import User
 
 class UnitController:
-    """ Lets administrators, and the heads of the units, see the institutions and their units, and
-    add, change, and delete the ones that they manage """
+    """ Shows the institutions and their units to everybody, and lets administrators, and the heads
+    of the units, add, change, and delete the ones that they manage """
 
     @staticmethod
     def get_institutions():
-        """ Show the list of institutions, with their heads and how many units and sections they
-        have. Heads see only the ones of their units """
-        access = UnitAccess()
-        sections = unit_section_counts()
+        """ Show the public list of institutions, with how many units they have, and, for
+        administrators, their heads and how many sections they have """
+        access = UnitAccess(is_public=True)
+        units, sections = unit_counts(), unit_section_counts() if access.is_admin else {}
         return flask.render_template('institutions.html', it={
             'title': gettext('Institutions'),
             'user': flask.session.get('user'),
             'access': access,
-            'institutions': [{ 'unit': rows[0].unit, 'units': len(rows) - 1,
-                'sections': sections.get(rows[0].unit.id, 0) }
-                for rows in unit_trees() if access.sees(rows)],
+            'institutions': [{ 'unit': institution, 'units': units[institution.id],
+                'sections': sections.get(institution.id, 0) } for institution in institutions()],
         })
 
     @staticmethod
     def get_institution(unit_id: int):
-        """ Show the institution of the given id """
-        access = UnitAccess()
+        """ Show the public page of the institution of the given id """
+        access = UnitAccess(is_public=True)
         institution = UnitController.find_institution(unit_id)
         return UnitController.show_institution(institution,
             CalendarForm.of_calendar(InstitutionCalendar.of_unit(institution)), access)
@@ -59,15 +59,18 @@ class UnitController:
     @staticmethod
     def show_institution(institution: AcademicUnit, calendar_form: CalendarForm,
             access: UnitAccess):
-        """ Show the page of the institution, with the tree of its units, their heads, and how many
-        sections each one offers, and the given form of its calendar. Heads see it with the actions
-        of the units that they manage, without the calendar """
-        rows, sections = unit_tree(institution), unit_section_counts()
-        access.require(access.sees(rows))
+        """ Show the page of the institution, with the tree of its units, as links to their pages.
+        Only who manages it or a unit of it sees also their heads, how many sections each one
+        offers, and the actions of the units that they manage, and only administrators the given
+        form of its calendar """
+        rows = unit_tree(institution)
+        is_manager = access.sees(rows)
+        sections = unit_section_counts() if is_manager else {}
         return flask.render_template('institution.html', it={
             'title': institution.full_name(),
             'user': flask.session.get('user'),
             'access': access,
+            'is_manager': is_manager,
             'institution': institution,
             'rows': rows,
             # The units that the user heads here, for the note about what they manage
@@ -76,7 +79,7 @@ class UnitController:
             # How many units each one has inside it, which are deleted with it, and why some units
             # are not deleted
             'inside': collections.Counter(unit.id for row in rows for unit in row.unit.path()[:-1]),
-            'obstacles': UnitController.delete_obstacles(rows, sections),
+            'obstacles': UnitController.delete_obstacles(rows, sections) if is_manager else {},
             # The last level takes no units inside it
             'max_level': MAX_LEVELS - 1,
             'calendar_form': calendar_form,

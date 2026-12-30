@@ -70,14 +70,14 @@ def errors(response) -> list:
 def test_save_the_calendar(manager, log_events):
     """ The administrator writes the calendar, whose empty rows are ignored, and a break without
     last day has one. The log keeps what changed """
-    assert rows(manager.get('/admin/institutions/1')) == fields(('', '', '', False))
+    assert rows(manager.get('/institutions/1')) == fields(('', '', '', False))
     response = manager.post(CALENDAR, data=fields(('Vacations', '2027-06-28', '2027-07-09', False),
         ('', '', '', False), ('Labor day', '2027-05-01', '', True), holy_week=True))
     assert response.status_code == 302 and response.location.endswith('/institutions/1#calendar')
     vacations = ('Vacations', '2027-06-28', '2027-07-09', False)
     assert stored() == (True, [LABOR_DAY, vacations])
     # The stored breaks by their dates, and an empty row
-    assert rows(manager.get('/admin/institutions/1')) == fields((*LABOR_DAY[:3], False), vacations,
+    assert rows(manager.get('/institutions/1')) == fields((*LABOR_DAY[:3], False), vacations,
         ('', '', '', False))
     assert manager.post(CALENDAR, data=fields(vacations, holy_week=True)).status_code == 302
     # The same calendar again changes nothing

@@ -5,7 +5,6 @@ active but teaches no section of the unit is shown as inactive, until they have 
 each time, never stored. See "Professors of the units" in design/readme.adoc """
 import typing
 
-import flask
 from flask_babel import lazy_gettext
 from sqlalchemy.orm import contains_eager, joinedload
 
@@ -36,8 +35,8 @@ PROFESSOR_STATUSES = {
 }
 # The ones of who does not work with the unit anymore
 FORMER_STATUSES = ('retired', 'inactive')
-# Units of the logged professor that the header of the pages has room for
-MAX_HEADER_UNITS = 10
+# Most units of a professor in the menu of units of the header
+MAX_OWN_UNITS = 10
 
 class UnitProfessor(db.Model):
     """ A user who is, or was, a professor of an academic unit """
@@ -154,18 +153,14 @@ def units_of(user_ids: list, institution: AcademicUnit) -> dict:
         found[professor.user_id].append(professor)
     return found
 
-def logged_units() -> list:
-    """ Return the rows of the logged user in the units where they work as a professor, for the
-    header of every page, the base ones first. They follow the status that the head of each unit
-    chose, not the computed one, so nobody loses the links between two terms. Only who has the
-    role of professor costs a query """
-    user = flask.session.get('user')
-    if not user or 'professor' not in user.get('roles', ()):
-        return []
-    return db.session.scalars(db.select(UnitProfessor).join(UnitProfessor.user)
-        .options(joinedload(UnitProfessor.unit))
-        .where(User.username == user.get('email'), UnitProfessor.status.not_in(FORMER_STATUSES))
-        .order_by(UnitProfessor.is_base.desc(), UnitProfessor.id).limit(MAX_HEADER_UNITS)).all()
+def own_units(user_id: int) -> list:
+    """ Return the rows of the user in the units where they work as a professor, for the menu of
+    units of the header (menus/unit_menu.py), the base ones first. They follow the status that the
+    head of each unit chose, not the computed one, so nobody loses the links between two terms.
+    The caller checks that they still have the role of professor """
+    return db.session.scalars(db.select(UnitProfessor).options(joinedload(UnitProfessor.unit))
+        .where(UnitProfessor.user_id == user_id, UnitProfessor.status.not_in(FORMER_STATUSES))
+        .order_by(UnitProfessor.is_base.desc(), UnitProfessor.id).limit(MAX_OWN_UNITS)).all()
 
 def base_of(places: list) -> UnitProfessor | None:
     """ Return the row of the base unit among the ones of a professor (units_of()), or None """

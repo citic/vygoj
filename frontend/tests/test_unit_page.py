@@ -130,7 +130,7 @@ def test_place_of_the_unit(client, units, open_as):
     crumbs = page.partition('breadcrumbs')[2].partition('</nav>')[0]
     assert re.findall(r'/unit/(\d+)', crumbs) == [str(units['UCR']), str(units['FI'])]
     crumbs = open_as('dean').partition('breadcrumbs')[2].partition('</nav>')[0]
-    assert f'/admin/institutions/{units["UCR"]}' in crumbs and '/unit/' not in crumbs
+    assert f'/institutions/{units["UCR"]}' in crumbs and '/unit/' not in crumbs
     client.logout()
     assert client.get(f'/unit/{units["UCR"]}').status_code == 200
 

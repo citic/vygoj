@@ -70,11 +70,25 @@ def test_menu_of_a_user_without_name(client, make_user):
     assert (element_text(page, 'name'), element_text(page, 'roles')) == ('bob', 'Student')
     assert element_text(page, 'username') is None
 
-def test_visitors_have_no_menus(client):
-    """ Visitors only have the link to log in """
+def test_menus_of_visitors(client):
+    """ Visitors have the link to log in and the menu of units, which needs no button of a narrow
+    window """
     page = header(client)
     assert re.search(r'<a class="?shortcut login"? href="?/user\b', page) and 'Login' in page
-    assert 'popover' not in page and '/logout' not in page
+    assert re.findall(r'popovertarget="?(\w+)', page) == ['units_menu']
+    assert '/logout' not in page and 'csrf' not in page
+
+def test_menus_of_the_education(client, student, professor, admin):
+    """ Every logged user has the menus of courses and units, whose lists come later, without the
+    script only with the link to all of them, and the button of a narrow window """
+    for user in (student, professor, admin):
+        client.login(user)
+        page = header(client)
+        assert menu_links(page, 'courses_menu')[:1] == ['/']
+        assert menu_links(page, 'units_menu')[:1] == ['/institutions']
+        settings = ['settings_menu'] if user is admin else []
+        assert re.findall(r'popovertarget="?(\w+)', page) == ['courses_menu', 'units_menu',
+            *settings, 'user_menu', 'site_menus']
 
 @pytest.mark.parametrize('url', ['/help', '/missing', '/user'])
 def test_every_page_knows_the_user(client, student, url):
@@ -93,14 +107,12 @@ def test_every_page_knows_the_user(client, student, url):
 # Site settings ------------------------------------------------------------------------------------
 
 def test_site_settings_are_only_for_administrators(client, admin, professor, make_user):
-    """ Administrators have the site settings in any page, and the home page no longer has them.
-    Other users have not, and nothing measures the disk for them """
+    """ Administrators have the site settings in any page. Other users have not, and nothing
+    measures the disk for them """
     client.login(admin)
     for url in ('/', '/help'):
         assert menu_links(header(client, url), 'settings_menu') == ['/admin/users',
-            '/admin/institutions', '/admin/reports', '/admin/monitor', '/admin/log',
-            '/admin/submissions'], url
-    assert 'admin_section' not in client.get('/').text
+            '/admin/reports', '/admin/monitor', '/admin/log', '/admin/submissions'], url
     for user in (professor, make_user('dean', roles=('professor', 'staff'))):
         client.login(user)
         page = header(client)

@@ -149,6 +149,27 @@ def institutions() -> list:
     return db.session.scalars(db.select(AcademicUnit).where(AcademicUnit.parent_id.is_(None))
         .order_by(db.func.lower(AcademicUnit.name), AcademicUnit.id)).all()
 
+def unit_counts() -> dict:
+    """ Return the number of units inside each institution, at any level, as {institution id:
+    number}, counted by the database, since every visitor may see the list of institutions """
+    tree = (db.select(AcademicUnit.id, AcademicUnit.id.label('institution_id'))
+        .where(AcademicUnit.parent_id.is_(None)).cte('tree', recursive=True))
+    tree = tree.union_all(db.select(AcademicUnit.id, tree.c.institution_id)
+        .join(tree, AcademicUnit.parent_id == tree.c.id))
+    return dict(db.session.execute(db.select(tree.c.institution_id, db.func.count() - 1)
+        .group_by(tree.c.institution_id)).all())
+
+def tree_rows(institution: AcademicUnit, children: dict) -> list:
+    """ Return the rows (UnitRow) of the units of an institution, each unit followed by the ones
+    inside it, from the units inside each one, as {unit id: [units, in order]} """
+    rows, pending = [], [UnitRow(institution, 0)]
+    while pending:
+        row = pending.pop()
+        rows.append(row)
+        pending.extend(UnitRow(unit, row.level + 1)
+            for unit in reversed(children.get(row.unit.id, ())))
+    return rows
+
 def unit_trees() -> list:
     """ Return the units of each institution, as a list of UnitRow where each unit is followed by
     the ones inside it, both the institutions and the units of each parent by their names """
@@ -156,20 +177,20 @@ def unit_trees() -> list:
     for unit in db.session.scalars(db.select(AcademicUnit).order_by(
             db.func.lower(AcademicUnit.name), AcademicUnit.id)):
         children[unit.parent_id].append(unit)
-    trees = []
-    for institution in children[None]:
-        rows, pending = [], [UnitRow(institution, 0)]
-        while pending:
-            row = pending.pop()
-            rows.append(row)
-            pending.extend(UnitRow(unit, row.level + 1)
-                for unit in reversed(children.get(row.unit.id, ())))
-        trees.append(rows)
-    return trees
+    return [tree_rows(institution, children) for institution in children[None]]
 
 def unit_tree(institution: AcademicUnit) -> list:
-    """ Return the units of the given institution, as unit_trees() does """
-    return next(rows for rows in unit_trees() if rows[0].unit.id == institution.id)
+    """ Return the units of the given institution, as unit_trees() does, reading only its units,
+    with a query for each level (MAX_LEVELS at most) """
+    children, parent_ids = collections.defaultdict(list), [institution.id]
+    while parent_ids:
+        units = db.session.scalars(db.select(AcademicUnit)
+            .where(AcademicUnit.parent_id.in_(parent_ids))
+            .order_by(db.func.lower(AcademicUnit.name), AcademicUnit.id)).all()
+        for unit in units:
+            children[unit.parent_id].append(unit)
+        parent_ids = [unit.id for unit in units]
+    return tree_rows(institution, children)
 
 def prefix_units(institution: AcademicUnit) -> dict:
     """ Return the units of the institution, also itself, by the prefixes of the codes of the

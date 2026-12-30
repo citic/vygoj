@@ -610,7 +610,7 @@ def test_units_with_courses_are_not_deleted(manager, units, plan_id):
     contain it, until the plan leaves the course """
     support.add_plan_courses(app, 1, [('FS-0100', 'Física general', 3, 2, units['EF']),
         ('RP-', 'Repertorio', 3, 2, units['EIE'])])
-    page = manager.get(f'/admin/institutions/{units["UCR"]}').text
+    page = manager.get(f'/institutions/{units["UCR"]}').text
     assert page.count('It teaches courses of study plans') == 2
     # Its institution has another reason, the degrees
     assert page.count('A unit inside it teaches courses of study plans') == 1

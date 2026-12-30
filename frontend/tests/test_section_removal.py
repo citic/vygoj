@@ -356,7 +356,7 @@ def test_sections_of_a_unit(client, dean, offered):
     inside theirs """
     support.add_section(app, number=7, year=2025, term='III')
     client.login(dean)
-    page = client.get(f'/admin/institutions/{offered["ucr"]}').text
+    page = client.get(f'/institutions/{offered["ucr"]}').text
     assert re.findall(r'/admin/units/(\d+)/sections', page) == [str(offered['ecci'])]
     page = client.get(f'/admin/units/{offered["ecci"]}/sections')
     assert support.cells(page, 'number') == ['001'] and support.cells(page, 'period') == ['2026-I']

@@ -38,12 +38,13 @@
           {#- The tree of the units: the institution first, and each unit followed by the ones inside
               it, with its name indented by its level (data-level, admin.css). Each one has the
               actions of the user on it (UnitAccess): heads change only the units inside theirs.
+              Its head, sections, and actions are only for who manages some unit (is_manager).
               unit-filter.js shows the search and filters the rows while the user types, so without
               scripts it would do nothing #}
           <div class="filtered_table unit_tree">
 {%- if has_units %}
             <form class="list_search" role="search" aria-controls="units" hidden>
-{{- macros.search_field('', _('Filter, e.g. engineering or ana'), url_for('get_institution', unit_id=it.institution.id), 'units') }}
+{{- macros.search_field('', _('Filter, e.g. engineering or ana') if it.is_manager else _('Filter, e.g. engineering'), url_for('get_institution', unit_id=it.institution.id), 'units') }}
             </form>
 {%- endif %}
             <table class="data_table" id="units">
@@ -51,9 +52,11 @@
                 <tr>
                   <th scope="col">{{ _('Name') }}</th>
                   <th scope="col" class="course_prefixes" title="{{ _('The letters that start the codes of its courses') }}">{{ _('Course prefixes') }}</th>
+{%- if it.is_manager %}
                   <th scope="col">{{ _('Head') }}</th>
                   <th scope="col" class="section_count">{{ _('Sections') }}</th>
                   <th scope="col" class="actions">{{ _('Actions') }}</th>
+{%- endif %}
                 </tr>
               </thead>
               <tbody>
@@ -61,8 +64,9 @@
 {%-   set unit = row.unit %}
 {%-   set sections = it.sections.get(unit.id, 0) %}
                 <tr class="unit" id="unit_{{ unit.id }}" data-level="{{ row.level }}">
-                  <th scope="row" class="name" title="{{ unit.path_name() }}">{{ unit_macros.unit_name(unit) }}</th>
+                  <th scope="row" class="name" title="{{ unit.path_name() }}">{{ unit_macros.unit_name(unit, url_for('get_unit', unit_id=unit.id)) }}</th>
                   <td class="course_prefixes">{{ unit.course_prefixes|join(', ') }}</td>
+{%-   if it.is_manager %}
                   <td class="head">{% if unit.head and it.access.is_admin %}<a href="{{ url_for('edit_user', user_id=unit.head.id) }}" title="{{ unit.head.username }}">{{ unit.head.fullname }}</a>{% elif unit.head %}{{ unit.head.fullname }}{% endif %}</td>
                   <td class="section_count">{% if sections and it.access.may_add(unit) %}<a href="{{ url_for('get_unit_sections', unit_id=unit.id) }}" title="{{ _('See the sections of %(unit)s', unit=unit.full_name()) }}">{{ sections }}</a>{% else %}{{ sections }}{% endif %}</td>
                   <td class="actions">
@@ -77,6 +81,7 @@
 {{- delete_button(unit, it.inside[unit.id], it.obstacles.get(unit.id)) }}
 {%-   endif %}
                   </td>
+{%-   endif %}
                 </tr>
 {%- endfor %}
               </tbody>
@@ -143,11 +148,11 @@
 {%- endblock %}
 {%- block scripts %}
   {{ super() }}
-    <script src="/js/admin/admin.js" type="module" async></script>
 {%-   if has_units %}
     <script src="/js/admin/unit-filter.js" type="module" async></script>
 {%-   endif %}
 {%-   if it.access.is_admin %}
+    <script src="/js/admin/admin.js" type="module" async></script>
     <script src="/js/admin/institution-calendar.js" type="module" async></script>
 {%-   endif %}
 {%- endblock %}

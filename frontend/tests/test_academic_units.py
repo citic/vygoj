@@ -59,17 +59,17 @@ def test_pages(manager, units, course_repo):
     assert course_repo
     support.add_section(app, unit_ids=[units['ECCI']])
     support.add_section(app, institution_id=units['UCR'], number=2)
-    page = manager.get('/admin/institutions')
+    page = manager.get('/institutions')
     assert support.cells(page, 'name', 'th') == ['Universidad de Costa Rica (UCR)',
         'Universidad Nacional (UNA)']
     assert support.cells(page, 'units') == ['5', '0']
     assert support.cells(page, 'section_count') == ['2', '0']
-    page = manager.get(f'/admin/institutions/{units["UCR"]}')
+    page = manager.get(f'/institutions/{units["UCR"]}')
     assert [name.partition('(')[2] for name in support.cells(page, 'name', 'th')] == ['UCR)',
         'FC)', 'EF)', 'FI)', 'ECCI)', 'EIE)']
     assert support.cells(page, 'section_count') == ['2', '0', '0', '0', '1', '0']
     # Only institutions have a page
-    assert manager.get(f'/admin/institutions/{units["ECCI"]}').status_code == 404
+    assert manager.get(f'/institutions/{units["ECCI"]}').status_code == 404
 
 # Changes ------------------------------------------------------------------------------------------
 
@@ -77,9 +77,9 @@ def test_add_units(manager, log_events):
     """ The administrator adds an institution and a unit inside it, and goes to its row """
     response = send(manager, '/admin/institutions/new', name='  Universidad Nacional ',
         acronym=' UNA ')
-    assert response.headers['Location'] == '/admin/institutions/1#unit_1'
+    assert response.headers['Location'] == '/institutions/1#unit_1'
     response = send(manager, '/admin/units/1/new', name='Informática')
-    assert response.headers['Location'] == '/admin/institutions/1#unit_2'
+    assert response.headers['Location'] == '/institutions/1#unit_2'
     assert tree() == ['UNA', ' Informática']
     empty = { 'code': None, 'course_prefixes': [], 'campus': '', 'campus_code': 0, 'head': None,
         'website': None, 'logo_url': None, 'logo_guid': None }
@@ -132,7 +132,7 @@ def test_course_prefixes(manager, units, log_events):
     fields = { 'name': 'Escuela de Física', 'acronym': 'EF', 'parent_id': units['FC'] }
     assert send(manager, url, **fields, course_prefixes=' fs,EF; fs  ñu ').status_code == 302
     assert 'value="FS, EF, ÑU"' in manager.get(url).text
-    page = manager.get(f'/admin/institutions/{units["UCR"]}')
+    page = manager.get(f'/institutions/{units["UCR"]}')
     assert support.cells(page, 'course_prefixes') == ['', '', 'FS, EF, ÑU', '', '', '']
     # Its own ones are not taken, and the ones of another institution do not matter
     assert send(manager, url, **fields, course_prefixes='EF, FS').status_code == 302
@@ -219,9 +219,9 @@ def test_delete_units(manager, units, course_repo, log_events):
         assert 'was not deleted' in manager.flashes()[-1][1]
     assert len(tree()) == 7
     response = manager.post(f'/admin/units/{units["EIE"]}/delete')
-    assert response.headers['Location'] == f'/admin/institutions/{units["UCR"]}'
+    assert response.headers['Location'] == f'/institutions/{units["UCR"]}'
     response = manager.post(f'/admin/units/{units["UNA"]}/delete')
-    assert response.headers['Location'] == '/admin/institutions'
+    assert response.headers['Location'] == '/institutions'
     assert tree() == ['UCR', ' FC', '  EF', ' FI', '  ECCI']
     manager.post(f'/admin/units/{units["FI"]}/delete')
     assert manager.flashes()[-1][1] == 'Facultad de Ingeniería (FI) and the unit inside it deleted.'
@@ -341,7 +341,7 @@ def test_heads_of_deleted_units(manager, units, make_user):
     faculty = support.add_unit(app, 'Letras', units['UCR'], head=ana)
     support.add_unit(app, 'Filología', faculty, head=bob)
     support.add_unit(app, 'Filosofía', units['UNA'], head=ana)
-    page = html.unescape(manager.get(f'/admin/institutions/{units["UCR"]}').text)
+    page = html.unescape(manager.get(f'/institutions/{units["UCR"]}').text)
     assert 'Delete Letras and the unit inside it?' in page
     manager.post(f'/admin/units/{faculty}/delete')
     assert roles(ana) == ['professor', 'staff'] and roles(bob) == ['student']

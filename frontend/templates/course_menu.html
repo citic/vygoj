@@ -1,0 +1,18 @@
+{#- The list of the menu of courses of the header, a fragment that header-menus.js puts in it: the
+    courses of the logged user (menus/course_menu.py), with what they do in each one #}
+{% import 'macros.html' as macros %}
+{% import 'menu_macros.html' as menu_macros %}
+{%- set roles = {'teaches': ('contact_emergency', _('I teach it')), 'takes': ('person', _('I am enrolled')), 'prepares': ('edit_document', _('I prepare it')), 'administers': ('engineering', _('I administer it'))} %}
+{%- if it.courses %}
+<ul class="courses" data-csrf-token="{{ csrf_token() }}">
+{%-   for row in it.courses %}
+{%-     set icon, role = roles[row.role] %}
+  <li class="course" data-role="{{ row.role }}">
+{{- menu_macros.star_button(url_for('star_course', name=row.name), row.name, row.starred) }}
+    <a href="{{ url_for('get_course', name=row.name) }}"><span class="caption"><strong class="code">{{ row.name }}</strong> <span class="title"{{ macros.content_lang(row.course) }}>{{ row.course.title }}</span> <small>{{ row.places|join(' · ') if row.places else (_('Prepared course') if row.role == 'prepares' else _('Course of another professor')) }}</small></span><span class="icon role material-symbols-outlined" role="img" title="{{ role }}" aria-label="{{ role }}">{{ icon }}</span></a>
+  </li>
+{%-   endfor %}
+</ul>
+{%- else %}
+<p class="empty">{{ _('You have no courses yet.') }}</p>
+{%- endif %}

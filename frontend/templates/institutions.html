@@ -3,6 +3,7 @@
 {%- block styles %}
     <link rel="stylesheet" href="/css/admin.css">
 {%- endblock %}
+{#- Everybody sees the institutions, and the administrators manage them #}
 {%- block main %}
       <main class="academic_units">
         <h2>{{ it.title }}</h2>
@@ -14,24 +15,32 @@
           <thead>
             <tr>
               <th scope="col">{{ _('Name') }}</th>
+{%-   if it.access.is_admin %}
               <th scope="col">{{ _('Head') }}</th>
+{%-   endif %}
               <th scope="col" class="units">{{ _('Units') }}</th>
+{%-   if it.access.is_admin %}
               <th scope="col" class="section_count">{{ _('Sections') }}</th>
+{%-   endif %}
             </tr>
           </thead>
           <tbody>
 {%-   for row in it.institutions %}
             <tr class="institution">
               <th scope="row" class="name">{{ unit_macros.unit_name(row.unit, url_for('get_institution', unit_id=row.unit.id)) }}</th>
+{%-     if it.access.is_admin %}
               <td class="head">{{ row.unit.head.fullname if row.unit.head else '' }}</td>
+{%-     endif %}
               <td class="units">{{ row.units }}</td>
+{%-     if it.access.is_admin %}
               <td class="section_count">{{ row.sections }}</td>
+{%-     endif %}
             </tr>
 {%-   endfor %}
           </tbody>
         </table>
 {%- else %}
-        <p class="empty">{{ _('There are no institutions. Add the ones whose professors offer courses.') }}</p>
+        <p class="empty">{{ _('There are no institutions. Add the ones whose professors offer courses.') if it.access.is_admin else _('There are no institutions yet.') }}</p>
 {%- endif %}
 {%- if it.access.is_admin %}
 {{- unit_macros.import_form(url_for('import_institutions'), _('Import institutions'), _('The units of the first level are institutions.'), 'institutions') }}
@@ -40,5 +49,7 @@
 {%- endblock %}
 {%- block scripts %}
   {{ super() }}
+{%-   if it.access.is_admin %}
     <script src="/js/admin/admin.js" type="module" async></script>
+{%-   endif %}
 {%- endblock %}

@@ -12,7 +12,7 @@ import pytest
 import conftest
 import support
 from db import db
-from units import professor_controller, unit_professor
+from units import professor_controller
 from units.academic_unit import AcademicUnit
 from units.unit_professor import UnitProfessor, choose_base
 from users import User
@@ -295,7 +295,7 @@ def test_units_with_professors_are_not_deleted(manager, units, professor):
     """ A unit that has professors, or that contains one that does, is not deleted, and its button
     tells why """
     support.add_professor(app, units['ECCI'], professor)
-    page = manager.get(f'/admin/institutions/{units["UCR"]}').text
+    page = manager.get(f'/institutions/{units["UCR"]}').text
     assert page.count('It has professors') == 1
     assert page.count('A unit inside it has professors') == 2
     for name in ('ECCI', 'FI', 'UCR'):
@@ -376,50 +376,3 @@ def test_search(manager, units, professor, make_user, log_events):
     assert manager.get(f'/admin/units/{units["EIE"]}/professors?q=p').json['users'] == []
     assert manager.get('/admin/units/999/professors?q=prof').status_code == 404
     assert not log_events('visit')
-
-# Header -------------------------------------------------------------------------------------------
-
-def header_units(client, url: str = '/help') -> list:
-    """ Return the units of the header of the page, as (id, text, title) """
-    page = html.unescape(client.get(url).text)
-    nav = page.partition('user_units')[2].partition('</nav>')[0]
-    return [(int(unit_id), text, title) for unit_id, title, text in
-        re.findall(r'<a href="?/unit/(\d+)"? title="?([^">]*)"?>([^<]*)</a>', nav)]
-
-def test_units_in_the_header(client, units, professor):
-    """ The header of every page links to the units where the logged professor works, the base ones
-    first, by their acronyms, or by their names without one. The computed status does not matter:
-    the professor teaches no section """
-    lab = support.add_unit(app, 'Laboratorio', units['ECCI'])
-    for unit_id, fields in ((lab, { 'is_base': False }),
-            (units['EIE'], { 'is_base': False, 'status': 'on_leave' }),
-            (units['ECCI'], { 'is_base': True }), (units['FC'], { 'status': 'retired' }),
-            (units['EF'], { 'status': 'inactive' }), (units['UNA'], { 'is_base': True })):
-        support.add_professor(app, unit_id, professor, **fields)
-    assert not header_units(client)
-    client.login(professor)
-    expected = [(units['ECCI'], 'ECCI', 'Escuela de Computación (ECCI) · Base unit'),
-        (units['UNA'], 'UNA', 'Universidad Nacional (UNA) · Base unit'),
-        (lab, 'Laboratorio', 'Laboratorio'), (units['EIE'], 'EIE', 'Escuela de Eléctrica (EIE)')]
-    for url in ('/', '/user', f'/unit/{units["ECCI"]}', '/missing'):
-        assert header_units(client, url) == expected, url
-
-def test_header_without_units(client, units, make_user):
-    """ Neither who is in no unit, nor who lost the role of professor, nor a head who is not one of
-    the professors, has units in the header """
-    support.add_professor(app, units['ECCI'], make_user('old'))
-    head = make_user('head', roles=('professor', 'staff'))
-    with app.app_context():
-        AcademicUnit.find(units['ECCI']).head_id = head.id
-        db.session.commit()
-    for name, roles in (('old', ('student',)), ('head', ('professor',)), ('new', ('professor',))):
-        client.login(head if name == 'head' else make_user(f'{name}2', roles=roles))
-        assert 'user_units' not in client.get('/').text, name
-
-def test_header_has_few_units(client, units, professor, monkeypatch):
-    """ The header has room for some units, the base one among them """
-    monkeypatch.setattr(unit_professor, 'MAX_HEADER_UNITS', 2)
-    for name, is_base in (('FI', False), ('FC', False), ('ECCI', True)):
-        support.add_professor(app, units[name], professor, is_base=is_base)
-    client.login(professor)
-    assert [text for _, text, _ in header_units(client)] == ['ECCI', 'FI']

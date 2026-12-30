@@ -39,6 +39,11 @@ def set_head(unit_id: int, user_id: int | None):
         AcademicUnit.find(unit_id).head_id = user_id
         db.session.commit()
 
+def manages(page: str) -> bool:
+    """ Return whether the page of an institution, or of the list, has something of the ones who
+    manage units """
+    return re.search(r'["=]/admin/|section_count|class="?actions', page) is not None
+
 def head_of(unit_id: int) -> str | None:
     """ Return the username of the head of the unit """
     with app.app_context():
@@ -47,15 +52,14 @@ def head_of(unit_id: int) -> str | None:
 # Units --------------------------------------------------------------------------------------------
 
 def test_pages_of_a_head(client, units, dean):
-    """ A head sees their institution, with the actions of the units inside their own, and neither
-    the other institutions nor what only administrators do """
+    """ A head sees the page of their institution with the actions of the units inside their own,
+    and neither the ones of the other institutions nor what only administrators do """
     assert roles(dean) == ['student', 'staff']
-    assert '/admin/institutions' in client.get('/').text
-    page = client.get('/admin/institutions').text
-    assert f'/admin/institutions/{units["UCR"]}' in page
-    assert f'/admin/institutions/{units["UNA"]}' not in page and 'import' not in page
-    assert '/admin/institutions/new' not in page
-    page = client.get(f'/admin/institutions/{units["UCR"]}').text
+    page = client.get('/institutions').text
+    assert f'/institutions/{units["UCR"]}' in page and not manages(page)
+    page = client.get(f'/institutions/{units["UNA"]}').text
+    assert f'unit_{units["UNA"]}' in page and not manages(page)
+    page = client.get(f'/institutions/{units["UCR"]}').text
     ids = { value: name for name, value in units.items() }
     def linked(pattern: str) -> set:
         return { ids[int(number)] for number in re.findall(pattern, page) }
@@ -71,7 +75,7 @@ def test_manage_the_units_inside(client, units, log_events):
     """ A head adds units inside their own and inside the ones that it contains, at any level, and
     changes, moves, and deletes them, as themselves in the log """
     response = send(client, f'/admin/units/{units["FI"]}/new', name='EII')
-    assert response.headers['Location'].startswith(f'/admin/institutions/{units["UCR"]}#')
+    assert response.headers['Location'].startswith(f'/institutions/{units["UCR"]}#')
     send(client, f'/admin/units/{units["ECCI"]}/new', name='Lab', website='https://ucr.ac.cr')
     send(client, f'/unit/{units["PE"]}', name='Program', parent_id=units['ECCI'])
     client.post(f'/admin/units/{units["EIE"]}/delete')
@@ -106,7 +110,6 @@ def test_actions_of_administrators(client, units, dean):
             (f'/unit/{units["UCR"]}', { 'name': 'Mine' })):
         assert client.post(url, data=data).status_code == 403, url
     assert client.get('/admin/institutions/new').status_code == 403
-    assert client.get(f'/admin/institutions/{units["UNA"]}').status_code == 403
     assert tree() == TREE
     assert 'settings_tab' in client.get(f'/unit/{units["FC"]}').text
 
@@ -138,21 +141,19 @@ def test_the_unit_gives_the_access(client, units, make_user):
     """ Who no longer heads the unit loses its access at once, whatever their roles tell, and the
     staff role alone gives none """
     set_head(units['FI'], None)
-    for url in ('/admin/institutions', f'/admin/institutions/{units["UCR"]}',
-            '/admin/units/heads?q=dean'):
-        assert client.get(url).status_code == 403, url
+    assert client.get('/admin/units/heads?q=dean').status_code == 403
+    assert not manages(client.get(f'/institutions/{units["UCR"]}').text)
     assert 'settings_tab' not in client.get(f'/unit/{units["ECCI"]}').text
     assert send(client, f'/unit/{units["ECCI"]}', name='Mine').status_code == 403
     client.login(make_user('eve', roles=('staff',)))
-    assert client.get('/admin/institutions').status_code == 403
+    assert not manages(client.get(f'/institutions/{units["UCR"]}').text)
     assert client.post(f'/admin/units/{units["ECCI"]}/delete').status_code == 403
     assert tree() == TREE
 
 def test_visitors_head_nothing(client, units):
     """ Units without head are not the ones of whoever has no user: a visitor manages none """
     client.post('/logout')
-    for url in ('/admin/institutions', f'/admin/institutions/{units["UCR"]}',
-            f'/admin/units/{units["UCR"]}/new', '/admin/units/heads?q=dean'):
+    for url in (f'/admin/units/{units["UCR"]}/new', '/admin/units/heads?q=dean'):
         assert client.get(url).status_code == 403, url
     assert send(client, f'/unit/{units["ECCI"]}', name='Mine').status_code == 403
     assert client.post(f'/admin/units/{units["PE"]}/delete').status_code == 403
@@ -222,6 +223,6 @@ def test_administrators_who_head_units(client, units, admin):
     """ An administrator who heads a unit still manages all of them """
     set_head(units['PE'], admin.id)
     client.login(admin)
-    page = client.get(f'/admin/institutions/{units["UCR"]}').text
+    page = client.get(f'/institutions/{units["UCR"]}').text
     assert 'calendar_form' in page and f'/unit/{units["UCR"]}' in page
     assert 'settings_tab' in client.get(f'/unit/{units["UNA"]}').text

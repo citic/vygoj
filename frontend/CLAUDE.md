@@ -848,10 +848,11 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     finds while its professor writes (`static/js/section/section-units.js`), only for professors
     (see "Search of the units of a section" in `design/readme.adoc`). The form of a course of a
     study plan shares `search_units()`.
-  - `unit_controller.py`: `UnitController`, the pages of administrators and heads with the
-    institutions (`/admin/institutions`, `templates/institutions.html`), the tree of the units of
-    one and the form of its calendar (`templates/institution.html`), and the form of a unit
-    (`templates/academic_unit.html`), logged as `academic_unit`.
+  - `unit_controller.py`: `UnitController`, the public list of institutions (`/institutions`,
+    `templates/institutions.html`) and the tree of the units of one (`/institutions/<id>`,
+    `templates/institution.html`), with the heads, sections, and actions only for who manages some
+    unit of it, and its calendar only for administrators: never send them to the others. Also the
+    form of a unit (`templates/academic_unit.html`), logged as `academic_unit`.
   - `unit_page.py`: `UnitPageController`, the public page of a unit (`/unit/<id>`, #248), with its
     degrees, its offers, its professors, and, only for who changes it, its form. `unit_viewer.py`:
     `UnitViewer`, what the user or visitor who opens it sees (`can_edit`, `can_configure`,
@@ -869,8 +870,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     (#248), with their appointment, hours, status, and base unit, exactly one in each institution.
     `ProfessorRow` tells the status that the pages show: who is active but teaches no section is
     inactive, which is computed each time: never store it. The status may be health data: never log
-    it, nor show it to others. `logged_units()`, a global of the templates, gives the units of the
-    logged professor to the header of every page (`site_header.html`), so keep it in one query.
+    it, nor show it to others. `own_units()` gives the units where a user works to
+    the menu of units of the header (`src/menus/unit_menu.py`).
     `professor_form.py`: `ProfessorForm`. `professor_controller.py`:
     `ProfessorController`, their changes, logged as `unit_professor`, which answer the tables again
     (`templates/professor_macros.html`), and the search of the users to add, who get the role of
@@ -889,6 +890,17 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `calendar_controller.py`: `CalendarController.save()` (`POST /admin/institutions/<id>/calendar`),
     which asks first (`templates/calendar_update.html`) when the calendar changes dates of the
     sections (`calendar_changes()` of `src/courses/calendar_changes.py`).
+- `src/menus/`: package with the menus of courses and units of the header (#250, imported as
+  `menus.star`...), see "Menus of courses and units" in `design/readme.adoc`.
+  - `menu_controller.py`: `MenuController`, the lists that the menus ask for when they open, HTML
+    fragments, and the changes of the stars. Never make a query for a menu in every page.
+  - `course_menu.py`: `CourseMenu`, the courses that the user may enter now, by what they do in each
+    one. Visits and stars only order them: never show a course because of them. `unit_menu.py`:
+    `UnitMenu`, the units of the user, the most visited ones, or the institutions.
+  - `star.py`: `Star` (`stars` table), the courses and units that a user keeps at the start.
+  - `unit_visit.py`: `UnitVisit` (`unit_visits` table), how much each user visits each unit lately,
+    counted by the routes of their pages (`count()`). The visits to courses are in
+    `daily_activity`, and both weigh as `visit_weight()` of `daily_activity.py` tells.
 - `src/degrees/`: package with the degrees (careers) of the academic units (imported as
   `degrees.degree`...), see "Degrees" in `design/readme.adoc`. Never call them programs, which are
   the code that the judge runs.
@@ -1159,6 +1171,7 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   else from `it.title` (see "Header of the site" in `design/readme.adoc`). The name of the site is
   only in `SITE_NAME` of `main.py`.
   Fragments that a script puts in the page (`question.html`, `problem_info.html`,
+  `course_menu.html`, `unit_menu.html`,
   `page_info.html`, `assessment_scale.html`, `deadline_cells.html`, `concept_suggestions.html`,
   `concept_requisites.html`) do not extend it.
   `macros.html`, `concept_macros.html` (the table of the concepts of a student, editable for the

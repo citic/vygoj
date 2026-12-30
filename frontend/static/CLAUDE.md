@@ -29,6 +29,11 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
 - `js/header.js`: imported by `site.js`, it applies and saves the color scheme chosen in the menu
   of the user of the header. The menus are popovers of the browser, without scripts. Its styles are
   in `css/header.css`, which `site.css` imports.
+- `js/header-menus.js`: imported by `site.js`, it asks for the lists of the menus of courses and
+  units of the header when they open (`data-url` of `.list`), and saves their stars
+  (`aria-pressed`). The other menus of a narrow window are in `.site_menus`, a popover there and a
+  part of the bar in a wide one: the 641 pixels of the script and of `css/header.css` are the same
+  (see "Header of the site" in `design/readme.adoc`).
 - `js/color-scheme.js`: whether the page is dark (`isDark()`) and when that changes
   (`onSchemeChange()`), by the user or by the system. Scripts that color something that CSS cannot,
   as the code editors and the diagrams, use it: never `matchMedia('(prefers-color-scheme: dark)')`,
@@ -383,7 +388,8 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   download as examples (the users to import in `/admin/users`, the academic units, the courses of a
   study plan, and the students of a section). Icons of the interface are glyphs of the Material
   Symbols font (`<span class="material-symbols-outlined">person</span>`), which `base.html` loads in every page with one
-  subset of the icons that the site uses: two subsets in a page would hide the icons of each other,
+  subset of the icons that the site uses, with the axis that fills them
+  (`font-variation-settings: "FILL" 1`, e.g. a star): two subsets in a page would hide the icons of each other,
   so pages do not load their own. Add new icons to its `icon_names`, in alphabetical order, or the page shows their names as text. The user
   menu of the header shows the full name of the user (or their username) and their roles, and its
   button their photo or the icon of their highest role (`data-role`), with its color.

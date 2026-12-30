@@ -20,8 +20,8 @@ def test_institution_and_its_units(page: Page, admin, make_user):
     names a head with the suggestions of the form, and deletes a unit after confirming it """
     make_user('ana', roles=('professor',), fullname='Ana Mora')
     log_in(page, admin)
-    page.click('[popovertarget="settings_menu"]')
-    page.click('#settings_menu a[href="/admin/institutions"]')
+    page.click('[popovertarget="units_menu"]')
+    page.click('#units_menu a[href="/institutions"]')
     page.click('.add a')
     page.fill('#name', 'Universidad de Costa Rica')
     page.fill('#acronym', 'UCR')
@@ -108,14 +108,16 @@ def test_search_the_head(page: Page, admin, make_user):
     expect(page.locator('#units .head')).to_have_text('')
 
 def test_units_of_a_head(page: Page, make_user):
-    """ The head of a faculty opens its institution from the home page, adds a school inside the
+    """ The head of a faculty opens its institution from the menu of units, adds a school inside the
     faculty, and chooses its head, a student found only by their whole email """
     dean = make_user('dean', fullname='Dean Mora')
     make_user('ann', fullname='Ann Mora', email='ann@ucr.ac.cr')
     institution_id = support.add_unit(app, 'Universidad de Costa Rica', acronym='UCR')
     faculty_id = support.add_unit(app, 'Facultad de Ingeniería', institution_id, head=dean)
     log_in(page, dean)
-    page.click('#admin_links a')
+    page.click('[popovertarget="units_menu"]')
+    expect(page.locator('#units_menu .own_units')).to_contain_text('I head it')
+    page.click('#units_menu a[href="/institutions"]')
     page.click('#institutions a')
     rows = page.locator('#units tbody tr')
     expect(rows).to_have_count(2)
@@ -141,7 +143,7 @@ def test_filter_the_units(page: Page, admin, make_user, course_repo):
     institution_id = support.add_unit(app, 'Universidad de Costa Rica', acronym='UCR')
     log_in(page, admin)
     # An institution without units has nothing to filter
-    page.goto(f'/admin/institutions/{institution_id}')
+    page.goto(f'/institutions/{institution_id}')
     expect(page.locator('.unit')).to_have_count(1)
     expect(page.locator('#units_search')).to_have_count(0)
     faculty_id = support.add_unit(app, 'Facultad de Ingeniería', institution_id)
@@ -192,7 +194,7 @@ def test_import_units(page: Page, admin):
     seeing the tree that it leaves, whose indentation the form keeps, with the buttons below it """
     support.add_unit(app, 'Universidad de Costa Rica', acronym='UCR')
     log_in(page, admin)
-    page.goto('/admin/institutions/1')
+    page.goto('/institutions/1')
     page.click('.import_units summary')
     button = page.locator('.import_units button[type="submit"]')
     expect(button).to_be_disabled()
@@ -204,7 +206,7 @@ def test_import_units(page: Page, admin):
     expect(page.locator('#units [data-state="new"]')).to_have_count(3)
     expect(page.locator('#units ~ form .actions > .button')).to_have_text(['Import', 'Cancel'])
     page.click('.unit_import button.confirm')
-    page.wait_for_url('**/admin/institutions/1')
+    page.wait_for_url('**/institutions/1')
     expect(rows).to_have_count(4)
     assert rows.evaluate_all('rows => rows.map((row) => row.dataset.level)') == [
         '0', '1', '2', '3']
@@ -218,7 +220,7 @@ def test_tree_at_phone_width(page: Page, admin, professor, course_repo):
         unit_id = support.add_unit(app, f'Unidad académica del nivel {level}', unit_id)
     page.set_viewport_size({ 'width': 375, 'height': 800 })
     log_in(page, admin)
-    for url in ('/admin/institutions', '/admin/institutions/1', f'/unit/{unit_id}',
+    for url in ('/institutions', '/institutions/1', f'/unit/{unit_id}',
             '/course/CI0112/section/new'):
         if url.startswith('/course'):
             page.context.clear_cookies()
@@ -234,7 +236,7 @@ def test_import_at_phone_width(page: Page, admin):
     support.add_unit(app, 'Universidad de Costa Rica', acronym='UCR')
     page.set_viewport_size({ 'width': 375, 'height': 800 })
     log_in(page, admin)
-    page.goto('/admin/institutions/1')
+    page.goto('/institutions/1')
     page.click('.import_units summary')
     outline = '\n'.join(f'{" " * level}Unidad académica del nivel {level}'
         for level in range(1, 10))
@@ -256,7 +258,7 @@ def test_calendar_of_an_institution(page: Page, admin, professor, make_repo):
     support.add_unit(app, 'Universidad de Costa Rica', acronym='UCR')
     support.add_section(app, institution_id=1, start_date=datetime.date(2090, 3, 13))
     log_in(page, admin)
-    page.goto('/admin/institutions/1')
+    page.goto('/institutions/1')
     rows = page.locator('.breaks .break')
     expect(rows).to_have_count(1)
     rows.nth(0).locator('.name input').fill('Labor day')

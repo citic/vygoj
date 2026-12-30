@@ -1,7 +1,7 @@
-""" The routes of the public page of an academic unit, and of the ones where administrators, and the
-heads of the units, manage the units (units/unit_controller.py), their professors, their degrees,
-the study plans of these ones (degrees/), and their offers of courses (offers/), apart from main.py,
-which adds them to the application (add_unit_routes()) """
+""" The routes of the public pages of the academic units and institutions, and of the ones where
+administrators, and the heads of the units, manage the units (units/unit_controller.py), their
+professors, their degrees, the study plans of these ones (degrees/), and their offers of courses
+(offers/), apart from main.py, which adds them to the application (add_unit_routes()) """
 import flask
 
 from activity_log import log_visit
@@ -9,6 +9,7 @@ from degrees.curriculum_controller import CurriculumController
 from degrees.degree_controller import DegreeController
 from degrees.emphasis_controller import EmphasisController
 from degrees.plan_import_controller import PlanImportController
+from menus.unit_visit import UnitVisit
 from offers.coordinator_controller import CoordinatorController
 from offers.offer_controller import OfferController
 from offers.offered_section_controller import OfferedSectionController
@@ -40,9 +41,9 @@ def add_unit_routes(app: flask.Flask):
 
 # Institutions and units ---------------------------------------------------------------------------
 
-@route('/admin/institutions')
+@route('/institutions')
 def get_institutions():
-    """ Administrator, or the head of a unit, asked for the list of institutions """
+    """ User or visitor asked for the list of institutions, which administrators manage """
     log_visit()
     return UnitController.get_institutions()
 
@@ -61,11 +62,14 @@ def import_units(unit_id):
     """ Administrator sent a file with the units of an institution, or confirmed it """
     return ImportController.import_units(unit_id)
 
-@route('/admin/institutions/<int:unit_id>')
+@route('/institutions/<int:unit_id>')
 def get_institution(unit_id):
-    """ Administrator, or the head of a unit, asked for the units of an institution """
+    """ User or visitor asked for the units of an institution, which administrators and the heads
+    of the units manage """
     log_visit()
-    return UnitController.get_institution(unit_id)
+    page = UnitController.get_institution(unit_id)
+    UnitVisit.count(unit_id)
+    return page
 
 @route('/admin/institutions/<int:unit_id>/calendar', methods=['POST'])
 def save_calendar(unit_id):
@@ -82,7 +86,9 @@ def get_unit(unit_id):
     """ Anybody, also a visitor, asked for the page of an academic unit, with its degrees, its
     offers of courses, and its professors """
     log_visit()
-    return UnitPageController.get_unit(unit_id)
+    page = UnitPageController.get_unit(unit_id)
+    UnitVisit.count(unit_id)
+    return page
 
 @route('/unit/<int:unit_id>', methods=['POST'])
 def edit_unit(unit_id):

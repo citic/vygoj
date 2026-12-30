@@ -35,6 +35,10 @@ ROWS_PER_INSERT = 1000
 # Days since the last activity that are told as days, which tell more than weeks who left a course,
 # and not as months or years
 MAX_DAYS = 60
+# Days in which a visit loses half of its weight in the most visited courses and units of a user
+# (visit_weight()), and days from which it weighs so little, a thousandth, that it is left out
+VISIT_HALF_LIFE = 14
+MAX_VISIT_DAYS = 10 * VISIT_HALF_LIFE
 
 class DailyActivity(db.Model):
     """ What a user did in a day in a section of a course """
@@ -88,6 +92,19 @@ class DailyActivity(db.Model):
         return tuple(db.session.execute(db.select(db.func.min(DailyActivity.day),
             db.func.max(DailyActivity.last_active))
             .where(DailyActivity.of_user(user_id, section))).one())
+
+    @staticmethod
+    def course_weights(user_id: int) -> dict:
+        """ Return how much the user visits each course lately, its page and the ones of its
+        problems and pages, as {name of the course: sum of visit_weight()}, without the courses
+        that they do not """
+        rows = db.session.execute(db.select(DailyActivity.course,
+            db.func.sum(DailyActivity.visits * visit_weight(DailyActivity.day)))
+            .where(DailyActivity.of_user(user_id, None), DailyActivity.course != NO_PLACE[0],
+                DailyActivity.visits > 0,
+                DailyActivity.day > today() - datetime.timedelta(days=MAX_VISIT_DAYS))
+            .group_by(DailyActivity.course))
+        return dict(rows.all())
 
     @staticmethod
     def last_active_students(section: CourseSection) -> dict:
@@ -191,6 +208,12 @@ class DailyActivity(db.Model):
                 'last_active': db.func.greatest(DailyActivity.last_active,
                     statement.excluded.last_active) }))
         db.session.execute(db.delete(DailyActivity).where(DailyActivity.of_section(section)))
+
+def visit_weight(day):
+    """ Return the SQL expression of what a visit weighs today, from the column with its day: 1 the
+    first day, and half each VISIT_HALF_LIFE days, so the visits of this week are more than the
+    ones of two months ago """
+    return db.func.power(0.5, db.cast(db.literal(today()) - day, db.Float) / VISIT_HALF_LIFE)
 
 class LastActivity(typing.NamedTuple):
     """ When a user was active for the last time, as the pages show it """

@@ -20,50 +20,73 @@
         </ul>
       </nav>
 {%- endif %}
-{#- The academic units where the logged user is a professor, the base ones first, as links to their
-    pages. A unit without acronym has its name, which may be cut (header.css) #}
-{%- set places = logged_units() %}
-{%- if places %}
-      <nav class="user_units" aria-label="{{ _('My academic units') }}">
-        <ul>
-{%-   for place in places %}
-          <li><a href="{{ url_for('get_unit', unit_id=place.unit_id) }}" title="{{ place.unit.full_name() }}{% if place.is_base %} · {{ _('Base unit') }}{% endif %}">{{ place.unit.short_name() }}</a></li>
-{%-   endfor %}
-        </ul>
-      </nav>
-{%- endif %}
-      <ul class="shortcuts">
-{%- if logged and 'admin' in logged.roles %}
-        {#- What the administrators of the judge do. The badge tells how many reports there are
-            (reports.py: the check of the backends and the disk), in the color of the worst one, as
-            the icon of their link #}
+{#- The menus are in two groups: the ones of the education, and the ones that are common to the site.
+    Narrow windows have room only for the menu of the user, so the others go in a popover that the
+    last button opens, and wide ones show it as a part of the bar, never as a popover (header.css).
+    A visitor has a single one, which always fits #}
+{%- set is_admin = logged and 'admin' in logged.roles %}
+{%- if is_admin %}
 {%-   set severity, count = report_summary() %}
+{%- endif %}
+      <nav class="site_menus" aria-label="{{ _('Menus') }}"{% if logged %} id="site_menus" popover{% endif %}>
+        {#- The lists of these menus come from the server when they open (header-menus.js), in the
+            place of data-url. Without scripts, they only have the link to all of them #}
+        <ul class="shortcuts education">
+{%- if logged %}
+          <li>
+            <button type="button" class="shortcut" popovertarget="courses_menu" title="{{ _('Courses') }}"><span class="icon material-symbols-outlined" aria-hidden="true">school</span><span class="caption">{{ _('Courses') }}</span></button>
+            <section id="courses_menu" class="header_menu" popover aria-label="{{ _('Courses') }}">
+              <div class="list" data-url="{{ url_for('get_course_menu') }}" aria-live="polite"></div>
+              <ul class="all">
+                <li><a href="{{ url_for('get_index') }}"><span class="icon material-symbols-outlined" aria-hidden="true">chevron_right</span><span class="caption">{{ _('See all the courses') }}</span></a></li>
+              </ul>
+            </section>
+          </li>
+{%- endif %}
+          <li>
+            <button type="button" class="shortcut" popovertarget="units_menu" title="{{ _('Academic units') }}"><span class="icon material-symbols-outlined" aria-hidden="true">account_balance</span><span class="caption">{{ _('Units') }}</span></button>
+            <section id="units_menu" class="header_menu" popover aria-label="{{ _('Academic units') }}">
+              <div class="list" data-url="{{ url_for('get_unit_menu') }}" aria-live="polite"></div>
+              <ul class="all">
+                <li><a href="{{ url_for('get_institutions') }}"><span class="icon material-symbols-outlined" aria-hidden="true">chevron_right</span><span class="caption">{{ _('All the institutions') }}</span></a></li>
+              </ul>
+            </section>
+          </li>
+        </ul>
+{%- if is_admin %}
+        <ul class="shortcuts common">
+          {#- What the administrators of the judge do. The badge tells how many reports there are
+              (reports.py: the check of the backends and the disk), in the color of the worst one, as
+              the icon of their link #}
 {%-   set severity_icon, severity_name = {'ok': ('check_circle', _('No reports')), 'warning': ('warning', _('Warnings')), 'error': ('error', _('Errors'))}[severity] %}
 {%-   set count_label = ngettext('%(num)d report', '%(num)d reports', count) %}
-        <li>
-          <button type="button" class="shortcut" popovertarget="settings_menu" title="{{ _('Site settings') }}" aria-label="{{ _('Site settings') }}{% if count %}, {{ count_label }}{% endif %}">
-            <span class="icon material-symbols-outlined" aria-hidden="true">settings</span>
+          <li>
+            <button type="button" class="shortcut" popovertarget="settings_menu" title="{{ _('Site settings') }}" aria-label="{{ _('Site settings') }}{% if count %}, {{ count_label }}{% endif %}">
+              <span class="icon material-symbols-outlined" aria-hidden="true">settings</span>
+              <span class="caption" aria-hidden="true">{{ _('Site settings') }}</span>
 {%-   if count %}
-            <span class="badge" data-severity="{{ severity }}" aria-hidden="true">{{ count }}</span>
+              <span class="badge" data-severity="{{ severity }}" aria-hidden="true">{{ count }}</span>
 {%-   endif %}
-          </button>
-          <nav id="settings_menu" class="header_menu" popover aria-label="{{ _('Site settings') }}">
-            <ul>
-              <li><a href="{{ url_for('get_users_admin') }}"><span class="icon material-symbols-outlined" aria-hidden="true">manage_accounts</span><span class="caption">{{ _('Users') }}</span></a></li>
-              <li><a href="{{ url_for('get_institutions') }}"><span class="icon material-symbols-outlined" aria-hidden="true">account_balance</span><span class="caption">{{ _('Institutions') }}</span></a></li>
-              <li><a href="{{ url_for('get_reports') }}" data-severity="{{ severity }}"><span class="icon material-symbols-outlined" role="img" aria-label="{{ severity_name }}" title="{{ severity_name }}">{{ severity_icon }}</span><span class="caption">{{ _('Reports') }}</span>{% if count %}<span class="badge" data-severity="{{ severity }}" role="img" aria-label="{{ count_label }}" title="{{ count_label }}">{{ count }}</span>{% endif %}</a></li>
-              <li><a href="{{ url_for('get_monitor') }}"><span class="icon material-symbols-outlined" aria-hidden="true">monitoring</span><span class="caption">{{ _('Monitor of the backends') }}</span></a></li>
-            </ul>
-            {#- Zip files made from the activity log: the log with tables to analyze it, and the code
-                of the runs in a folder per user, course, material, and submission #}
-            <h2 id="downloads_title">{{ _('Download') }}</h2>
-            <ul aria-labelledby="downloads_title">
-              <li><a href="{{ url_for('get_log') }}" download><span class="icon material-symbols-outlined" aria-hidden="true">receipt_long</span><span class="caption">{{ _('Activity log') }}</span></a></li>
-              <li><a href="{{ url_for('get_submissions') }}" download><span class="icon material-symbols-outlined" aria-hidden="true">folder_zip</span><span class="caption">{{ _('Submissions') }}</span></a></li>
-            </ul>
-          </nav>
-        </li>
+            </button>
+            <nav id="settings_menu" class="header_menu" popover aria-label="{{ _('Site settings') }}">
+              <ul>
+                <li><a href="{{ url_for('get_users_admin') }}"><span class="icon material-symbols-outlined" aria-hidden="true">manage_accounts</span><span class="caption">{{ _('Users') }}</span></a></li>
+                <li><a href="{{ url_for('get_reports') }}" data-severity="{{ severity }}"><span class="icon material-symbols-outlined" role="img" aria-label="{{ severity_name }}" title="{{ severity_name }}">{{ severity_icon }}</span><span class="caption">{{ _('Reports') }}</span>{% if count %}<span class="badge" data-severity="{{ severity }}" role="img" aria-label="{{ count_label }}" title="{{ count_label }}">{{ count }}</span>{% endif %}</a></li>
+                <li><a href="{{ url_for('get_monitor') }}"><span class="icon material-symbols-outlined" aria-hidden="true">monitoring</span><span class="caption">{{ _('Monitor of the backends') }}</span></a></li>
+              </ul>
+              {#- Zip files made from the activity log: the log with tables to analyze it, and the code
+                  of the runs in a folder per user, course, material, and submission #}
+              <h2 id="downloads_title">{{ _('Download') }}</h2>
+              <ul aria-labelledby="downloads_title">
+                <li><a href="{{ url_for('get_log') }}" download><span class="icon material-symbols-outlined" aria-hidden="true">receipt_long</span><span class="caption">{{ _('Activity log') }}</span></a></li>
+                <li><a href="{{ url_for('get_submissions') }}" download><span class="icon material-symbols-outlined" aria-hidden="true">folder_zip</span><span class="caption">{{ _('Submissions') }}</span></a></li>
+              </ul>
+            </nav>
+          </li>
+        </ul>
 {%- endif %}
+      </nav>
+      <ul class="shortcuts session">
 {%- if logged %}
         {#- The roles of the logged user, from the lowest to the highest as ROLES. The icon and the
             ring tell the highest one (header.css), and the menu all of them. The avatar of the
@@ -115,6 +138,14 @@
               <button type="submit"><span class="icon material-symbols-outlined" aria-hidden="true">logout</span><span class="caption">{{ _('Logout') }}</span></button>
             </form>
           </section>
+        </li>
+        <li class="more">
+          <button type="button" class="shortcut" popovertarget="site_menus" title="{{ _('More menus') }}" aria-label="{{ _('More menus') }}">
+            <span class="icon material-symbols-outlined" aria-hidden="true">menu</span>
+{%-   if is_admin and count %}
+            <span class="badge" data-severity="{{ severity }}" aria-hidden="true"></span>
+{%-   endif %}
+          </button>
         </li>
 {%- else %}
         <li><a class="shortcut login" href="{{ url_for('user') }}"><span class="icon material-symbols-outlined" aria-hidden="true">login</span><span class="caption">{{ _('Login') }}</span></a></li>

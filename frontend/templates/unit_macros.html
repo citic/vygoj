@@ -41,6 +41,6 @@
 
 {#- The name of a unit in a row of a table, after its logo, with an icon that opens its website #}
 {%- macro unit_name(unit, url=none) %}
-{{- unit_logo(unit) }}{% if url %}<a href="{{ url }}">{{ unit.full_name() }}</a>{% else %}<span class="full_name">{{ unit.full_name() }}</span>{% endif %}
+{{- unit_logo(unit) }}{% if url %}<a class="full_name" href="{{ url }}">{{ unit.full_name() }}</a>{% else %}<span class="full_name">{{ unit.full_name() }}</span>{% endif %}
 {{- website_icon(unit) }}
 {%- endmacro %}

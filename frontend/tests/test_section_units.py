@@ -180,8 +180,8 @@ def test_counts_of_the_units(client, admin, units, course_repo):
     support.add_section(app, unit_ids=[units['ECCI']], number=2)
     support.add_section(app, institution_id=units['UCR'], number=3)
     client.login(admin)
-    assert support.cells(client.get('/admin/institutions'), 'section_count') == ['3', '0']
-    page = client.get(f'/admin/institutions/{units["UCR"]}')
+    assert support.cells(client.get('/institutions'), 'section_count') == ['3', '0']
+    page = client.get(f'/institutions/{units["UCR"]}')
     # UCR, FC, EF, FI, ECCI, and EIE
     assert support.cells(page, 'section_count') == ['3', '0', '0', '0', '2', '1']
     for unit in ('EIE', 'FI', 'UCR'):

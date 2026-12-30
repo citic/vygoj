@@ -54,7 +54,7 @@ def test_tabs_of_the_unit(page: Page, admin, unit_id):
     expect(page.locator('#degrees')).to_be_hidden()
     # The rows of the institution link to the degrees of each unit, and to its settings
     for tab, shown in (('degrees', '#degree_free'), ('settings', '#name')):
-        page.goto('/admin/institutions/1')
+        page.goto('/institutions/1')
         page.click(f'#unit_{unit_id} a[href$="#{tab}"]')
         expect(page.locator(shown)).to_be_visible()
 
@@ -231,7 +231,7 @@ def test_degrees_of_the_head(page: Page, make_user, unit_id):
         db.session.commit()
     support.add_degree(app, unit_id, plans=PLANS)
     log_in(page, director)
-    page.goto('/admin/institutions/1')
+    page.goto('/institutions/1')
     page.click(f'#unit_{unit_id} a[href$="#degrees"]')
     expect(page.locator(ROWS)).to_have_count(3)
     expect(page.locator('[role="tab"]')).to_have_text(['Degrees', 'Course offer', 'Professors'])

@@ -183,7 +183,7 @@ def test_servers_that_are_not_allowed(manager, unit_id, monkeypatch):
     """ Without MEDIA_HOSTS, the form offers no address, and one stored before is not shown """
     save(manager, unit_id, logo_url=LOGO_URL)
     monkeypatch.setitem(app.config, 'MEDIA_HOSTS', [])
-    assert LOGO_URL not in manager.get('/admin/institutions').text
+    assert LOGO_URL not in manager.get('/institutions').text
     # The unit keeps its address while the form does not change it
     assert save(manager, unit_id, logo_url=LOGO_URL).status_code == 302
     assert stored(unit_id)[0] == LOGO_URL

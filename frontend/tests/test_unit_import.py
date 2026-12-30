@@ -146,7 +146,7 @@ def test_import_units(manager, institution_id, text):
     assert support.cells(page, 'import_state') == ['Already exists'] + ['New'] * 6
     assert tree() == ['UCR']
     response = confirm(manager, page, institution_id)
-    assert response.headers['Location'] == f'/admin/institutions/{institution_id}'
+    assert response.headers['Location'] == f'/institutions/{institution_id}'
     assert manager.flashes()[-1] == ('success', '6 units imported.')
     assert tree() == IMPORTED
 
@@ -167,7 +167,7 @@ def test_import_institutions(manager, institution_id):
     text = 'Universidad Nacional (UNA)\n  Informática\nUniversidad de Costa Rica\n  Artes\n'
     page = send(manager, text)
     assert support.cells(page, 'import_state') == ['New', 'New', 'Already exists', 'New']
-    assert confirm(manager, page).headers['Location'] == '/admin/institutions'
+    assert confirm(manager, page).headers['Location'] == '/institutions'
     assert tree() == ['UCR', ' Artes', 'UNA', ' Informática']
 
 def test_import_again(manager, institution_id):
@@ -236,7 +236,7 @@ def test_units_of_an_institution_are_bounded(manager, institution_id, monkeypatc
 def test_files_that_are_not_texts(manager, institution_id, content):
     """ Empty files, the ones that are not texts, and the ones that are too large are refused """
     response = send(manager, content, institution_id)
-    assert response.headers['Location'] == f'/admin/institutions/{institution_id}'
+    assert response.headers['Location'] == f'/institutions/{institution_id}'
     assert 'up to 200 kB' in manager.flashes()[-1][1]
 
 def test_files_of_excel(manager, institution_id):

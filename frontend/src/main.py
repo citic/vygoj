@@ -36,6 +36,7 @@ from courses.section_update import SectionUpdateController
 from courses.student_review import ReviewController
 from courses.student_sections import SectionChoiceController
 from limits import Limits
+from menus.menu_controller import MenuController
 from pages.page_controller import PageController
 from pages.page_info import PageInfoController
 from reports import ReportController, Reports
@@ -54,7 +55,6 @@ from users import (DEFAULT_FONT, FONTS, ROLES, TRANSLATIONS_FOLDER, User, UserFo
     client_translations, font_url, log_out, refresh_session, require_login, save_color_scheme,
     select_language)
 from units.unit_logo import logo_src, logo_unit, send_logo
-from units.unit_professor import logged_units
 from units.unit_routes import add_unit_routes
 from units.unit_search import UnitSearchController
 from user_sessions import SessionController, activity_interval
@@ -93,8 +93,6 @@ app.jinja_env.globals.update(storage_owner=storage_owner, activity_interval=acti
 app.jinja_env.globals.update(avatar_url=avatar_url)
 # The pages with academic units show their logos (units/unit_logo.py)
 app.jinja_env.globals.update(logo_src=logo_src, logo_unit=logo_unit)
-# The header of every page links to the units of the logged professor (units/unit_professor.py)
-app.jinja_env.globals.update(logged_units=logged_units)
 # The header also has the name of the site, the menu of the logged user, whose link to their page
 # needs their id, and the reports for the administrators (templates/site_header.html). TODO(jhc):
 # let each installation choose its name
@@ -655,6 +653,26 @@ def get_unit_logo(logo_guid):
 def save_user_color_scheme():
     """ User chose a color scheme in the menu of the header """
     return save_color_scheme()
+
+@app.route('/menu/courses')
+def get_course_menu():
+    """ The menu of courses of the header opened, and asks for its list """
+    return MenuController.get_courses()
+
+@app.route('/menu/courses/<name>/star', methods=['POST'])
+def star_course(name):
+    """ User gave a star to a course in the menu of the header, or took it """
+    return MenuController.star_course(name)
+
+@app.route('/menu/units')
+def get_unit_menu():
+    """ The menu of academic units of the header opened, and asks for its lists """
+    return MenuController.get_units()
+
+@app.route('/menu/units/<int:unit_id>/star', methods=['POST'])
+def star_unit(unit_id):
+    """ User gave a star to an academic unit in the menu of the header, or took it """
+    return MenuController.star_unit(unit_id)
 
 @app.route('/user/session/<int:session_id>/end', methods=['POST'])
 def end_user_session(session_id):

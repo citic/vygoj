@@ -1122,9 +1122,6 @@ msgstr "Dirección"
 msgid "Address of the logo"
 msgstr "Dirección del logotipo"
 
-msgid "Administration"
-msgstr "Administración"
-
 msgid "Administrative staff"
 msgstr "Administrativo"
 
@@ -1139,6 +1136,9 @@ msgstr "Los administradores ingresan con su contraseña."
 
 msgid "Alias"
 msgstr "Alias"
+
+msgid "All the institutions"
+msgstr "Todas las instituciones"
 
 msgid ""
 "All the users of each kind that you mark, not only the ones of your "
@@ -1814,6 +1814,9 @@ msgstr "Sigla"
 
 msgid "Course contents"
 msgstr "Contenidos"
+
+msgid "Course of another professor"
+msgstr "Curso de otro docente"
 
 msgid "Course of the plan"
 msgstr "Curso del plan"
@@ -2504,6 +2507,9 @@ msgstr "Filtrar, p. ej. ana o pendiente"
 msgid "Filter, e.g. ana or tenured"
 msgstr "Filtrar, p. ej. ana o en propiedad"
 
+msgid "Filter, e.g. engineering"
+msgstr "Filtrar, p. ej. ingeniería"
+
 msgid "Filter, e.g. engineering or ana"
 msgstr "Filtrar, p. ej. ingeniería o ana"
 
@@ -2698,6 +2704,21 @@ msgstr "Cómo evaluar"
 #, python-format
 msgid "How to assess: %(criterion)s"
 msgstr "Cómo evaluar: %(criterion)s"
+
+msgid "I administer it"
+msgstr "Lo administro"
+
+msgid "I am enrolled"
+msgstr "Lo llevo"
+
+msgid "I head it"
+msgstr "La encabezo"
+
+msgid "I prepare it"
+msgstr "Lo preparo"
+
+msgid "I teach it"
+msgstr "Lo imparto"
 
 msgid "I trust this computer (it is my personal device)"
 msgstr "Confío en esta computadora (es mi dispositivo personal)"
@@ -3008,8 +3029,15 @@ msgid_plural "Its %(num)d tasks count."
 msgstr[0] "Cuenta su actividad."
 msgstr[1] "Cuentan sus %(num)d actividades."
 
+#, python-format
+msgid "Keep %(name)s at the start of the menu"
+msgstr "Mantener %(name)s al inicio del menú"
+
 msgid "Keep editing"
 msgstr "Seguir editando"
+
+msgid "Keep it at the start of the menu"
+msgstr "Mantener al inicio del menú"
 
 msgid "Kinds of repositories"
 msgstr "Tipos de repositorios"
@@ -3187,6 +3215,9 @@ msgstr "Memoria"
 msgid "Menu of %(name)s"
 msgstr "Menú de %(name)s"
 
+msgid "Menus"
+msgstr "Menús"
+
 msgid "Minimum"
 msgstr "Mínimo"
 
@@ -3214,15 +3245,18 @@ msgstr "Monitor de los backends"
 msgid "Monthly"
 msgstr "Mensual"
 
+msgid "More menus"
+msgstr "Más menús"
+
+msgid "Most visited"
+msgstr "Más visitadas"
+
 #, python-format
 msgid "Moved up to %(date)s"
 msgstr "Adelantado al %(date)s"
 
 msgid "My academic record"
 msgstr "Mi registro académico"
-
-msgid "My academic units"
-msgstr "Mis unidades académicas"
 
 msgid "My enrolled courses"
 msgstr "Mis cursos matriculados"
@@ -3256,6 +3290,9 @@ msgstr ""
 
 msgid "My test cases"
 msgstr "Mis casos de prueba"
+
+msgid "My units"
+msgstr "Mis unidades"
 
 msgid "Name"
 msgstr "Nombre"
@@ -3641,6 +3678,12 @@ msgstr "Arriba"
 msgid "One reference in each field"
 msgstr "Una referencia en cada campo"
 
+#, python-format
+msgid "Only %(count)s of them may have a star. Take it from another one first."
+msgstr ""
+"Solo %(count)s pueden tener estrella. Quítesela antes a otro elemento del"
+" menú."
+
 msgid "Only drafts cover this concept, and students do not see them"
 msgstr "Solo borradores cubren este concepto, y los estudiantes no los ven"
 
@@ -4013,6 +4056,9 @@ msgstr "Preferencias del usuario %(role)s %(email)s"
 
 msgid "Preferences updated successfully."
 msgstr "Preferencias actualizadas con éxito."
+
+msgid "Prepared course"
+msgstr "Curso preparado"
 
 msgid "Press Run to check your solution"
 msgstr "Presione Ejecutar para validar su solución"
@@ -4798,6 +4844,9 @@ msgid ""
 msgstr ""
 "Grupos que muestran otro repositorio, y mostrarán este cuando usted "
 "guarde: %(numbers)s."
+
+msgid "See all the courses"
+msgstr "Ver todos los cursos"
 
 msgid "See the courses of the offer"
 msgstr "Ver los cursos de la oferta"
@@ -6196,6 +6245,9 @@ msgstr ""
 "nivel es su mínimo, desde 0, y usted escoge el nivel de cada calificación"
 " y escribe un valor en su rango."
 
+msgid "The list could not be loaded. Try again later."
+msgstr "No se pudo cargar la lista. Intente de nuevo más tarde."
+
 msgid "The list has no students: choose a file, or write their emails."
 msgstr "La lista no tiene estudiantes: elija un archivo o escriba sus correos."
 
@@ -6822,6 +6874,9 @@ msgstr ""
 "La solución, su entrada y mis casos de prueba son muy largos: a lo sumo "
 "%(size)s en total"
 
+msgid "The star could not be saved. Try again later."
+msgstr "No se pudo guardar la estrella. Intente de nuevo más tarde."
+
 msgid "The student has no assessments of this concept in other courses."
 msgstr "El estudiante no tiene evaluaciones de este concepto en otros cursos."
 
@@ -7037,6 +7092,9 @@ msgstr "Su unidad base será %(unit)s."
 
 msgid "There are no SSO providers. Users log in with their password."
 msgstr "No hay proveedores de SSO. Los usuarios ingresan con su contraseña."
+
+msgid "There are no institutions yet."
+msgstr "Aún no hay instituciones."
 
 msgid "There are no institutions. Add the ones whose professors offer courses."
 msgstr "No hay instituciones. Agregue aquellas cuyos docentes ofrecen cursos."
@@ -8125,6 +8183,9 @@ msgid ""
 msgstr ""
 "Entró a otro grupo de este curso en otra pestaña. Recargue la página para"
 " continuar en ese grupo."
+
+msgid "You have no courses yet."
+msgstr "Aún no tiene cursos."
 
 #, python-format
 msgid ""
@@ -10701,3 +10762,9 @@ msgstr ""
 
 #~ msgid "Site logo"
 #~ msgstr "Logo del sitio"
+
+#~ msgid "Administration"
+#~ msgstr "Administración"
+
+#~ msgid "My academic units"
+#~ msgstr "Mis unidades académicas"

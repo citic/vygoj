@@ -1,0 +1,19 @@
+{#- The lists of the menu of academic units of the header, a fragment that header-menus.js puts in
+    it: the units of the logged user, the ones that they visit most, or the institutions
+    (menus/unit_menu.py). Visitors have no stars. An institution opens its units, and the others
+    their page #}
+{% import 'menu_macros.html' as menu_macros %}
+{%- for name, title, items in [('own_units', _('My units'), it.menu.own), ('visited_units', _('Most visited'), it.menu.visited), ('menu_institutions', _('Institutions'), it.menu.institutions)] if items %}
+<h2 id="{{ name }}_title">{{ title }}</h2>
+<ul class="{{ name }}" aria-labelledby="{{ name }}_title"{% if it.menu.user_id %} data-csrf-token="{{ csrf_token() }}"{% endif %}>
+{%-   for item in items %}
+{%-     set unit = item.unit %}
+  <li class="unit">
+{%-     if it.menu.user_id %}
+{{- menu_macros.star_button(url_for('star_unit', unit_id=unit.id), unit.short_name(), item.starred) }}
+{%-     endif %}
+    <a href="{{ url_for('get_unit' if unit.parent_id or name == 'own_units' else 'get_institution', unit_id=unit.id) }}"><span class="caption"><strong class="code">{{ unit.short_name() }}</strong> <small>{{ item.details() }}</small></span></a>
+  </li>
+{%-   endfor %}
+</ul>
+{%- endfor %}

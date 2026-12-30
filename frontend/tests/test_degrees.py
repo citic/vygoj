@@ -219,7 +219,7 @@ def test_units_with_degrees_are_not_deleted(manager, units):
     """ A unit that offers degrees, or that contains one that does, is not deleted, and its button
     tells why """
     support.add_degree(app, units['ECCI'])
-    page = manager.get(f'/admin/institutions/{units["UCR"]}').text
+    page = manager.get(f'/institutions/{units["UCR"]}').text
     assert page.count('It offers degrees') == 1
     assert page.count('A unit inside it offers degrees') == 2
     for name in ('ECCI', 'FI', 'UCR'):

@@ -435,7 +435,7 @@ Set two settings in `config/config.py`, and restart the frontend:
 [[users]]
 === Users
 
-The header of every page has a gear for the administrators, the _Site settings_: the users, the institutions, the reports of what they should fix, the monitor of the backends, and two downloads, all explained below.
+The header of every page has a gear for the administrators, the _Site settings_: the users, the reports of what they should fix, the monitor of the backends, and two downloads, all explained below.
 
 Administrators manage the users in the users page, _Users_ in the _Site settings_. Each user has one or more roles: student, assistant, professor, administrative staff, and administrator, e.g. a professor who is also a student of a course of another professor. The administrative staff are the users who head an academic unit (<<academic_units>>): the role is given and taken there, not in the form of the user. Users log in with their username and password, or with the account of their institution (<<sso>>).
 
@@ -463,7 +463,7 @@ The _Import users_ section adds many users at once from a CSV or TSV file in UTF
 [[academic_units]]
 === Institutions and academic units
 
-Professors offer their courses on behalf of an institution, such as a university, and of one or several of the academic units that it is made of, such as a faculty, a school, a department, or a program. Administrators, with the help of the heads of the units (<<units_delegation>>), keep the institutions and their units in the _Institutions_ page of the _Site settings_ of the header:
+Professors offer their courses on behalf of an institution, such as a university, and of one or several of the academic units that it is made of, such as a faculty, a school, a department, or a program. Administrators, with the help of the heads of the units (<<units_delegation>>), keep the institutions and their units in the _Institutions_ page, _All the institutions_ in the _Units_ menu of the header:
 
 . _+ Add_ adds an institution, with its name (e.g. _Universidad de Costa Rica_) and its optional acronym (e.g. _UCR_), which the lists of sections show instead of the name.
 . The name of an institution opens its page, with its units as a tree: each unit is followed by the ones inside it, indented, with the prefixes of its courses, its head, and the number of sections that it offers. A section that several units offer counts in each of them, but once in the total of the institution, its first row.
@@ -489,7 +489,7 @@ The _Head_ of a unit is the person in charge of it, whatever the institution cal
 
 You do not have to keep all the units of a large institution. Choose the heads of its first units, e.g. the deans of the faculties, and each one does the rest: a dean adds the schools of the faculty and chooses their directors, and each director adds the programs of the school and chooses their coordinators.
 
-Heads have an _Academic units_ link in the _Administration_ section of the home page, which lists their institution. Its page shows the whole tree, with the buttons of the units that they manage:
+The units that you head are in the _Units_ menu of the header, in _My units_. _All the institutions_, in the same menu, lists the institutions. The page of yours shows the whole tree, with the buttons of the units that you manage:
 
 * In the unit that they head, _Add_ (+) and _Degrees_ (<<degrees>>), whose page also has its professors (<<unit_professors>>). They change neither its data nor who heads it: an administrator does it, or the head of a unit that contains it.
 * In the units inside it, at any level, all the actions: add, edit, move inside their own unit, choose the head, delete, and manage their degrees and professors.
@@ -503,7 +503,7 @@ To choose a head, administrators find any active user by their name. The heads f
 [[unit_page]]
 ==== Page of a unit
 
-Each unit has a public page, whose address, e.g. `https://vygoj.example.com/unit/2`, you may publish in the website of the institution. Anybody opens it, also without an account in VygOJ, and sees:
+Each unit has a public page, whose address, e.g. `https://vygoj.example.com/unit/2`, you may publish in the website of the institution. Anybody also finds it from the _Units_ menu of the header: _All the institutions_ lists them, and the name of each one opens the tree of its units, without the heads nor the number of sections, which only who manages units sees. Anybody opens it, also without an account in VygOJ, and sees:
 
 * The logo of the unit, or else the one of the unit that contains it, its name, and a link to its website.
 * Its degrees, with their study plans and curricula (<<degrees>>). The plans _In preparation_, the ones without a start date, are only seen by who manages the unit and by its professors.
@@ -533,7 +533,7 @@ An active professor who teaches no section of the unit, nor of the units inside 
 
 The filter above the tables finds the professors of both while you type, by their name, base unit, appointment, hours per week, or status, e.g. `ana mora`, `tenured`, or `40`.
 
-Professors reach their units from any page: the header of the site has their acronyms before the menu of the user, at the right, first the one of their base unit, which is the only one in a phone. A unit without an acronym shows its name, so an acronym saves room. The links leave the header when the professor is marked as _Retired_ or _Inactive_ in the unit, not when they have no sections.
+Professors reach their units from any page: they are in the _Units_ menu of the header, in _My units_, first their base unit. They leave it when the professor is marked as _Retired_ or _Inactive_ in the unit, not when they have no sections.
 
 The trash can removes a professor from the unit, e.g. one added by mistake. It is better to mark as _Retired_ or _Inactive_ the ones who left, so the unit remembers them. If you remove a professor from their base unit, another of their units takes its place, and the confirmation tells which one. They keep the professor role, which only administrators take away.
 
@@ -1388,7 +1388,9 @@ To protect the users and the judge, the frontend limits:
 * *Runs of solutions*: only logged users run code, one run at a time, at least 5 seconds apart, and at most 120 runs per hour. Running the same code again answers the same result without running it. When the judge is busy, a run waits a few seconds, and the users whose recent runs took more than their fair share of the judge wait longer (<<run_limits>>).
 * *Space of solutions*: each student repository has 100 MiB, and a full one saves no more versions (<<student_solutions>>).
 
-The header stays at the top of the window in every page but the ones of the problems, where it leaves its room to the code. Its logo goes to the home page, and beside it is the path to the page. At its right end, the photo or the icon of the user opens their menu: their name and roles, their page, their résumé, their preferences, the color scheme (light, dark, or the one of their system), which applies and is saved as soon as they choose it, and _Logout_.
+The header stays at the top of the window in every page but the ones of the problems, where it leaves its room to the code. Its logo goes to the home page, and beside it is the path to the page. At its right end are the menus, which a phone gathers in the button with three lines, but for the one of the user. The photo or the icon of the user opens their menu: their name and roles, their page, their résumé, their preferences, the color scheme (light, dark, or the one of their system), which applies and is saved as soon as they choose it, and _Logout_.
+
+_Courses_ has the courses that you take, teach, or prepare, the ones that you visit most lately first, with an icon that tells what you do in each one, and _Units_ your academic units and the ones that you visit most. Visitors have _Units_ too, with the institutions. The star of a course or a unit keeps it at the start of its menu, up to 10 courses and 10 units. Nobody else sees your visits nor your stars.
 
 Users choose the language of the interface, the color scheme, and the font in their preferences, where they also change their full name and their password (typing the current one, and the new one, of at least 8 characters, or 12 for administrators, twice), which logs them out in their other sessions, e.g. in a computer where they forgot to log out. The preferences also list the sessions of the user in their browsers, with the browser and system, the network address, and the times of the login and the last activity of each one: the trash can of a session ends it, e.g. one forgotten open in a computer lab, and _End other sessions_ ends all of them but the one in use, so their browsers have to log in again. A user keeps up to 16 sessions: a new login ends the least recently used ones beyond them. A session ends after 30 minutes without activity (`SESSION_IDLE_MINUTES`), e.g. one forgotten open in a computer lab, and the code typed stays in the browser for the user, who finds it when they log in again; working in a page, e.g. typing code or scrolling a statement, counts as activity. In their personal computer, users check _I trust this computer_ in their preferences, and save them: its session lasts after the browser closes, until they log out or 30 days without use (`TRUSTED_SESSION_DAYS`). Users who log in with single sign-on change their password in their provider. VygOJ is in English and Spanish.
 

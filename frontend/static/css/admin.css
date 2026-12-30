@@ -132,7 +132,11 @@
       text-decoration: underline;
     }
 
-    &[data-context] :is(.name, .course_prefixes, .head, .section_count, .head a) {
+    & .full_name {
+      color: var(--label-color);
+    }
+
+    &[data-context] :is(.name, .full_name, .course_prefixes, .head, .section_count, .head a) {
       color: var(--muted-text);
     }
 
