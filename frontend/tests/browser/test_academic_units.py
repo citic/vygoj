@@ -20,7 +20,8 @@ def test_institution_and_its_units(page: Page, admin, make_user):
     names a head with the suggestions of the form, and deletes a unit after confirming it """
     make_user('ana', roles=('professor',), fullname='Ana Mora')
     log_in(page, admin)
-    page.click('#admin_links a[href="/admin/institutions"]')
+    page.click('[popovertarget="settings_menu"]')
+    page.click('#settings_menu a[href="/admin/institutions"]')
     page.click('.add a')
     page.fill('#name', 'Universidad de Costa Rica')
     page.fill('#acronym', 'UCR')

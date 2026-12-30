@@ -1963,8 +1963,9 @@ class ProblemManager {
 
   // Leaving the page with unsaved changes asks first, so the student does not believe that they
   // lost their work, e.g. when they go on in another computer: a link of the site opens a dialog
-  // that saves them, leaves without saving them (they stay in this browser), or stays. Browsers
-  // allow only their own question for the rest (reload, close, back, another address)
+  // that saves them, leaves without saving them (they stay in this browser), or stays. So does the
+  // logout of the header, but it deletes them from this browser. Browsers allow only their own
+  // question for the rest (reload, close, back, another address)
   setupLeaving() {
     const dialog = document.getElementById('unsaved_dialog');
     if (!this.saveButton || !dialog) {
@@ -1975,23 +1976,35 @@ class ProblemManager {
         event.preventDefault();
       }
     });
-    let destination = null;
+    // What the user was doing, done after they choose to leave
+    let leave = null;
+    const ask = (event, isLogout, action) => {
+      event.preventDefault();
+      leave = action;
+      dialog.querySelector('.link_warning').hidden = isLogout;
+      dialog.querySelector('.logout_warning').hidden = !isLogout;
+      dialog.returnValue = '';
+      dialog.showModal();
+    };
+    document.querySelector('.site_header .logout').addEventListener('submit', (event) => {
+      if (this.hasUnsavedChanges()) {
+        // submit() of a form does not ask again
+        ask(event, true, () => event.target.submit());
+      }
+    });
     document.addEventListener('click', (event) => {
       const link = event.target.closest?.('a[href]');
       if (!link || event.defaultPrevented || this.leaving || !ProblemManager.leavesPage(link, event)
         || !this.hasUnsavedChanges()) {
         return;
       }
-      event.preventDefault();
-      destination = link.href;
-      dialog.returnValue = '';
-      dialog.showModal();
+      ask(event, false, () => window.location.assign(link.href));
     });
     dialog.addEventListener('close', async () => {
       const choice = dialog.returnValue;
       if (choice === 'discard' || (choice === 'save' && await this.saveSolution())) {
         this.leaving = true;
-        window.location.assign(destination);
+        leave();
       }
     });
   }

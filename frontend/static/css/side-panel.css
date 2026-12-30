@@ -6,20 +6,20 @@
   --splitter-size: 0.5rem;
 
   /* Beside the page, between the header and footer of the site, and stuck to the top of the
-     window while the page scrolls. On the left or right it is as high as the page beside it
-     (stretched), up to the part of the window that shows the page, --visible-height, which
-     side-panel.js keeps while the page scrolls, so its end is always in the window. Its content
-     never makes the page higher (contain). Its shade falls on the page, as the ones of the
+     window, or below the header that stays there, while the page scrolls. On the left or right it
+     is as high as the page beside it (stretched), up to the part of the window that shows the
+     page, --visible-height, which side-panel.js keeps while the page scrolls, so its end is always
+     in the window. Its content never makes the page higher (contain). Its shade falls on the page, as the ones of the
      header and footer of the site, which are over it */
   position: sticky;
-  top: 0;
+  top: var(--stuck-header);
   z-index: 20; /* Over the menus of the pages and the windows of files */
   display: flex;
   flex: none;
   flex-direction: column;
   box-sizing: border-box;
   width: var(--side-panel-inline);
-  max-height: var(--visible-height, 100dvh);
+  max-height: var(--visible-height, calc(100dvh - var(--stuck-header)));
   contain: size;
   border-left: 1px solid var(--card-border);
   background-color: Canvas;

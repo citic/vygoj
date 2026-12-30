@@ -316,7 +316,8 @@
         <dialog id="unsaved_dialog" class="unsaved_dialog" aria-labelledby="unsaved_title">
           <form method="dialog">
             <h2 id="unsaved_title">{{ _('Unsaved changes') }}</h2>
-            <p>{{ _('Your solution has changes that are not saved in your student repository. If you leave without saving them, they stay only in this browser, and your other computers will not get them.') }}</p>
+            <p class="link_warning">{{ _('Your solution has changes that are not saved in your student repository. If you leave without saving them, they stay only in this browser, and your other computers will not get them.') }}</p>
+            <p class="logout_warning" hidden>{{ _('Your solution has changes that are not saved in your student repository. If you log out without saving them, they are lost, because the logout deletes them from this browser.') }}</p>
             <footer>
               <button value="save" class="confirm" autofocus>{{ _('Save and leave') }}</button>
               <button value="discard" class="outline reject">{{ _('Leave without saving') }}</button>

@@ -124,7 +124,7 @@ def delete_expired_zips():
             pass
 
 class DiskReport:
-    """ What the home page and the users page warn the administrators about: the student repos
+    """ What the Reports and Users pages warn the administrators about: the student repos
     that take STUDENT_REPO_WARNING_PERCENT of their limit or more, the full ones among them, and
     the free space of the disk of DATA_FOLDER """
 
@@ -148,7 +148,7 @@ class DiskReport:
 
     @property
     def severities(self) -> list:
-        """ Return the severity of each warning of the report, for the Reports tile of the home
-        page: the repos near full, an error if some are full, and the low disk, an error """
+        """ Return the severity of each warning of the report, for the reports of the header: the
+        repos near full, an error if some are full, and the low disk, an error """
         return ((['error' if self.full else 'warning'] if self.near_full else [])
             + (['error'] if self.low else []))

@@ -10,6 +10,9 @@ import support
 
 # Seconds that the helpers wait for a state of a page: Monaco takes a while the first time
 TIMEOUT = 30
+# Height in pixels of the header of the site, which stays at the top of the window in every page but
+# the one of a problem (--header-size of site.css)
+HEADER_HEIGHT = 48
 
 def log_in(page: Page, user: support.TestUser):
     """ Log the user in with the login form of the site, and wait for the home page """

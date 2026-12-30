@@ -1,18 +1,18 @@
 <!DOCTYPE html>
 {#- Font chosen by the user, the default one for visitors and unknown values #}
-{%- set font = it.user.font if it.user and it.user.font in FONTS else DEFAULT_FONT %}
+{%- set font = session.user.font if session.user and session.user.font in FONTS else DEFAULT_FONT %}
 {#- The pages of a logged user tell the owner of the data that they keep in the browser
     (data-storage-owner), which storage-owner.js checks before any other script reads it.
     confirm.js asks before sending the forms with data-confirm. Both are classic scripts in the
     head, which run before the page has any button, and before its modules #}
-<html lang="{{ get_locale() }}"{% if it.user and it.user.color_scheme in ['light', 'dark'] %} data-color-scheme="{{ it.user.color_scheme }}"{% endif %} data-font="{{ font }}"{% if session.user %} data-storage-owner="{{ storage_owner(session.user.email) }}"{% endif %}>
+<html lang="{{ get_locale() }}"{% if session.user and session.user.color_scheme in ['light', 'dark'] %} data-color-scheme="{{ session.user.color_scheme }}"{% endif %} data-font="{{ font }}"{% if session.user %} data-storage-owner="{{ storage_owner(session.user.email) }}"{% endif %}>
   <head>
     <meta charset="utf-8">
 {%- if session.user %}
     <script src="/js/storage-owner.js"></script>
     <script src="/js/confirm.js"></script>
 {%- endif %}
-    <title>{%block title %}{{ it.get('title', _('Vygotsky Online Judge')) }}{% endblock %} - VygOJ</title>
+    <title>{%block title %}{{ it.get('title', SITE_NAME) }}{% endblock %} - VygOJ</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="author" content="Jeisson Hidalgo-Céspedes">
     <meta name="description" content="{{ _('An educative online judge for teaching and learning computing programming with emphasis in concurrent programming paradigm') }}">
@@ -29,65 +29,11 @@
 {#- Every icon of the Material Symbols font that the site uses, in the header and in the pages,
     in alphabetical order, as Google asks. All the pages load the same subset: two subsets of the
     font in a page would hide the icons of each other. Add new icons here #}
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined&amp;icon_names=account_balance,add,add_circle,arrow_back,arrow_forward,backspace,call_split,check,check_circle,chevron_left,chevron_right,close,contact_emergency,content_copy,content_cut,content_paste,delete,description,dock_to_bottom,dock_to_left,dock_to_right,edit,engineering,error,event_repeat,expand_more,folder_zip,fullscreen,fullscreen_exit,grid_view,group,history,how_to_reg,info,key,language,lock,lock_open,manage_accounts,more_time,person,person_alert,pivot_table_chart,play_arrow,publish,push_pin,receipt_long,redo,remove,restart_alt,save,schedule,school,search,space_dashboard,splitscreen_left,splitscreen_right,splitscreen_top,supervisor_account,sync,table_rows,toolbar,undo,unpublished,videocam,view_column,visibility,visibility_off,volume_up,warning">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined&amp;icon_names=account_balance,add,add_circle,arrow_back,arrow_forward,backspace,call_split,check,check_circle,chevron_left,chevron_right,close,computer,contact_emergency,contact_page,content_copy,content_cut,content_paste,contrast,dark_mode,delete,description,dock_to_bottom,dock_to_left,dock_to_right,edit,engineering,error,event_repeat,expand_more,folder_zip,fullscreen,fullscreen_exit,grid_view,group,history,how_to_reg,info,key,language,light_mode,lock,lock_open,login,logout,manage_accounts,monitoring,more_time,person,pivot_table_chart,play_arrow,publish,push_pin,receipt_long,redo,remove,restart_alt,save,schedule,school,search,settings,space_dashboard,splitscreen_left,splitscreen_right,splitscreen_top,supervisor_account,sync,table_rows,toolbar,tune,undo,unpublished,videocam,view_column,visibility,visibility_off,volume_up,warning">
 {%- block fonts %}{% endblock %}
   </head>
   <body>
-    <header class="site_header">
-      <div class="banner">
-        <a href="/"><img class="logo" src="/img/logo.svg" alt="{{ _('Site logo') }}" width="64" height="64"></a>
-        <hgroup>
-          <h1>VygOJ</h1>
-          <p class="motto">{{ _('Vygotsky Online Judge') }}</p>
-        </hgroup>
-        {#- The roles of the logged user, from the lowest to the highest as ROLES. The icon and its
-            color tell the highest one (site.css), or that nobody is logged #}
-        {%- set roles = (ROLES|select('in', it.user.roles)|list or ['student']) if it.user else [] %}
-        {%- set role = roles|last if it.user else 'visitor' %}
-        {%- set icon = {'visitor': 'person_alert', 'student': 'person', 'assistant': 'group',
-          'professor': 'contact_emergency', 'staff': 'supervisor_account',
-          'admin': 'engineering'}[role] %}
-        {#- The avatar of the user, if any, takes the place of the icon, with a border of the color
-            of the role. The caption is the full name of the user, or their username if they have
-            none; the title tells their roles and their username, which identifies them #}
-        <a class="icon_control" href="/user" data-role="{{ role }}"{% if it.user %} title="{% for name in roles %}{{ ROLES[name] }}{{ ', ' if not loop.last }}{% endfor %} · {{ it.user.email }}"{% endif %}>
-{%- if it.user and it.user.avatar_guid %}
-          <img class="avatar" src="{{ avatar_url(it.user.avatar_guid, 'small') }}" alt="">
-{%- else %}
-          <span class="icon material-symbols-outlined" aria-hidden="true">{{ icon }}</span>
-{%- endif %}
-          <span class="caption">{{ (it.user and (it.user.fullname or it.user.email)) or _('Login') }}</span>
-        </a>
-      </div>
-      <div class="navigation_bar">
-        <nav class="breadcrumbs" aria-label="{{ _('Breadcrumbs') }}">
-          <ul>
-            <li>
-              <a href="/">{{ _('Home') }}</a>
-            </li>
-{%- if it.breadcrumbs %}
-{%-   for link in it.breadcrumbs %}
-            <li>
-              <a href="{{ link.href }}">{{ link.text }}</a>
-            </li>
-{%-   endfor %}
-{%- endif %}
-          </ul>
-        </nav>
-{#- The academic units where the logged user is a professor, the base ones first, below the user,
-    as links to their pages. A unit without acronym has its name, which may be cut (site.css) #}
-{%- set places = logged_units() %}
-{%- if places %}
-        <nav class="user_units" aria-label="{{ _('My academic units') }}">
-          <ul>
-{%-   for place in places %}
-            <li><a href="{{ url_for('get_unit', unit_id=place.unit_id) }}" title="{{ place.unit.full_name() }}{% if place.is_base %} · {{ _('Base unit') }}{% endif %}">{{ place.unit.short_name() }}</a></li>
-{%-   endfor %}
-          </ul>
-        </nav>
-{%- endif %}
-      </div>
-    </header>
+{%- include 'site_header.html' %}
     {#- The page and the side panel beside it, between the header and the footer of the site: the
         panel sticks in it while the page scrolls (site.css, side-panel.css) #}
     <div class="workspace">

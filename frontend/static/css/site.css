@@ -11,6 +11,9 @@ Monospace:
 /* The side panel of every page, and what it shows, in a file of their own */
 @import url('side-panel.css');
 
+/* The header of every page and its menus, also in a file of their own */
+@import url('header.css');
+
 :root {
   color-scheme: light dark;
 
@@ -21,6 +24,17 @@ Monospace:
   --dark-scheme: 0;
   --bg-color: rgb(53 104 100);
   --head-foot-border: 1px solid gray;
+
+  /* Links on the bars of the color of the site: the header and the footer */
+  --bar-link: rgb(206 236 255);
+
+  /* Height of the header, and the part of it that stays at the top of the window while the page
+     scrolls: all of it, but nothing in the page of a problem, whose editors need the room */
+  --header-size: 3rem;
+  --stuck-header: var(--header-size);
+
+  /* Where the parts of the pages that stick to the top of the window stick (below) */
+  --sticky-top: var(--stuck-header);
   --success: #4CAF50;
   --error: #F44336;
   --warning: #FF9800;
@@ -285,6 +299,7 @@ html {
   /* stylelint-disable-next-line property-no-vendor-prefix -- iOS reads only the prefixed one */
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  scroll-padding-top: var(--sticky-top);
 }
 
 /* The body is at least as high as the window, so the footer stays at its bottom, and grows with the
@@ -393,110 +408,6 @@ details:not([open]) > summary > :is(h2, h3, h4, h5, h6)::before {
   mask-image: var(--arrow-collapsed);
 }
 
-/* The footer and the bar with the breadcrumbs are bands of the color of the site, over the side
-   panel, which gets their shades as the page does */
-.site_footer,
-.navigation_bar {
-  position: relative;
-  z-index: 30;
-  border-top: var(--head-foot-border);
-  color: white;
-  background-color: var(--bg-color);
-  box-shadow: 0 3px 5px grey;
-
-  & a {
-    color: rgb(206 236 255);
-  }
-}
-
-/* Header of every page: logo, title, and user in a row, and the bar with the breadcrumbs below */
-.site_header {
-  /* Logo on the left and user on the right, closer to the edges than to the title on wide
-     screens */
-  & > .banner {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding-inline: clamp(1rem, 6vw, 8rem);
-  }
-
-  /* Name of the site in the color of the site, and its motto below it, smaller, in spaced
-     capitals. The motto is spaced more on wide screens */
-  & hgroup {
-    text-align: center;
-  }
-
-  & h1 {
-    margin: 0;
-    font-size: 2.25rem;
-    font-weight: 800;
-    letter-spacing: 0.02em;
-    color: var(--label-color);
-    text-shadow: 0 3px 4px rgb(128 128 128 / 50%);
-  }
-
-  & .motto {
-    margin: -0.43rem 0 0.33rem;
-    font-size: 0.7rem;
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    color: var(--muted-text);
-
-    @media (width >= 640px) {
-      font-size: 0.75rem;
-      letter-spacing: 0.2em;
-    }
-  }
-}
-
-/* Bottom of the site header: the path from the home page to the current one, and at the other end,
-   below the user, the academic units of a professor, in a line of their own if both do not fit */
-.navigation_bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 1.5rem;
-  padding: 0.25rem 1rem;
-  border-bottom: var(--head-foot-border);
-
-  & ul {
-    display: flex;
-    list-style-type: none;
-    padding: 0;
-    margin: 0;
-  }
-}
-
-.user_units {
-  max-width: 100%;
-  margin-inline-start: auto;
-
-  & ul {
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 0 1rem;
-  }
-
-  /* The name of a unit without acronym may be long. Its title tells all of it */
-  & a {
-    display: block;
-    max-width: 12rem;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-}
-
-.breadcrumbs {
-  & li {
-    margin-right: 1rem;
-  }
-
-  & li:not(:first-child)::before {
-    content: "≫";
-    margin-right: 0.75rem;
-  }
-}
-
 /* The avatar of a user, their photo in a circle, or the gray icon of a person in its place for the
    ones without it (macros.html, progress-table.js). Its place sets its side (--avatar-size) */
 .avatar {
@@ -541,68 +452,21 @@ details:not([open]) > summary > :is(h2, h3, h4, h5, h6)::before {
   }
 }
 
+/* Texts only for screen readers, where the page speaks for itself: the name of the site in the header
+   of the pages with a path, and the labels of the data of a course */
+.hidden_label {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* The style sheet of the icons font gives its class a display, which would show the buttons that wait
    for their scripts, hidden until then */
 .material-symbols-outlined[hidden] {
   display: none;
-}
-
-/* Link with an icon above its caption, e.g. the user of the site header. Its icon has the color
-   of the highest role of the user (data-role): turquoise for students, blue for professors and
-   assistants, green for the staff, orange for administrators, and red for visitors who are not
-   logged in. The colors of the buttons (form.css) are lighter in the dark scheme, so they stand
-   out in both */
-.icon_control {
-  --role-color: var(--label-color);
-
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  align-items: center;
-
-  /* The underline of links would cross the icon; the pointer is enough to tell it is a link */
-  &:hover {
-    text-decoration: none;
-  }
-
-  &:is([data-role="professor"], [data-role="assistant"]) {
-    --role-color: light-dark(var(--confirm-bg), var(--info));
-  }
-
-  &[data-role="staff"] {
-    --role-color: light-dark(var(--action-bg), var(--success));
-  }
-
-  &[data-role="admin"] {
-    --role-color: light-dark(var(--reject-bg), var(--warning));
-  }
-
-  &[data-role="visitor"] {
-    --role-color: light-dark(var(--danger-bg), var(--error));
-  }
-
-  & .icon {
-    font-size: 2.75rem;
-    line-height: 1;
-    color: var(--role-color);
-  }
-
-  /* The avatar of the user in the place of the icon, as high as it, in a ring of the color of
-     their role */
-  & .avatar {
-    --avatar-size: 2.75rem;
-
-    border: 2px solid var(--role-color);
-  }
-
-  /* A long name of the user ends with an ellipsis, so it does not push the title of the site;
-     the title attribute tells the username */
-  & .caption {
-    max-width: min(16rem, 30vw);
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
 }
 
 /* Search above a list or a data table (macros.html): the rows per page of a table at the start,
@@ -1030,14 +894,16 @@ details:not([open]) > summary > :is(h2, h3, h4, h5, h6)::before {
   container: page / inline-size;
 }
 
-/* The links to the parts of a page scroll them below the panel on the top, or above the one on
-   the bottom, which stick over the page. The parts of the pages that stick to the top or the
-   bottom of the window while the page scrolls, such as the headers of a table, stick at
-   --sticky-top and --sticky-bottom, so the panel does not cover them */
-html:has(.workspace > .side_panel[data-position="top"]:not([hidden])) {
-  --sticky-top: var(--side-panel-block);
+/* The links to the parts of a page scroll them below the header and the panel on the top, or above
+   the one on the bottom, which stick over the page. The parts of the pages that stick to the top or
+   the bottom of the window while the page scrolls, such as the headers of a table, stick at
+   --sticky-top and --sticky-bottom, so the header and the panel do not cover them */
+html:has(main.problem) {
+  --stuck-header: 0px;
+}
 
-  scroll-padding-top: var(--side-panel-block);
+html:has(.workspace > .side_panel[data-position="top"]:not([hidden])) {
+  --sticky-top: calc(var(--stuck-header) + var(--side-panel-block));
 }
 
 html:has(.workspace > .side_panel[data-position="bottom"]:not([hidden])) {
@@ -1052,6 +918,12 @@ html:has(.workspace > .side_panel[data-position="bottom"]:not([hidden])) {
 
     scroll-padding-bottom: var(--side-panel-block);
   }
+}
+
+/* A table that sticks to its own frame, not to the window, has nothing over it (wide-frame.js) */
+.table_frame[data-own-scroll] {
+  --sticky-top: 0px;
+  --sticky-bottom: 0px;
 }
 
 /* Log of the messages that a script shows in a page, e.g. the jobs of the student repo. Each
@@ -1115,14 +987,14 @@ html:has(.workspace > .side_panel[data-position="bottom"]:not([hidden])) {
 
 /* Messages of the server (flask.flash), each one with the color of its category and a button
    that closes it. The notice of a session that ended (session-activity.js) stays at the top of the
-   window, so a user who works far below sees it */
+   window, below the header, so a user who works far below sees it */
 .flash_messages {
   list-style: none;
   padding: 0;
 
   &#session_ended {
     position: sticky;
-    top: 0;
+    top: var(--stuck-header);
     z-index: 2;
   }
 
@@ -1230,15 +1102,26 @@ tab-control {
   }
 }
 
-/* Footer of every page: name of the site, connection to the backend, and help */
+/* Footer of every page: name of the site, connection to the backend, and help. It is a band of the
+   color of the site, as the header (header.css), over the side panel, which gets its shade as the
+   page does */
 .site_footer {
+  position: relative;
+  z-index: 30;
   min-height: 1.5rem;
   padding: 0.25rem 1rem;
   font-family: 'JetBrains Mono', monospace;
+  border-top: var(--head-foot-border);
+  color: white;
+  background-color: var(--bg-color);
   box-shadow: 0 -3px 5px grey;
   font-size: smaller;
   display: flex;
   justify-content: space-between;
+
+  & > span a {
+    color: var(--bar-link);
+  }
 
   & > span {
     flex: 1 1 0px;

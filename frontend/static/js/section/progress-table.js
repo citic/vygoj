@@ -9,6 +9,7 @@ import {
   gradeText, showGrade, someAttempted, weightedProgress,
 } from '../progress.js';
 import transposeButton from '../transpose-button.js';
+import fitFrame from '../wide-frame.js';
 
 // Kinds of contents whose grades link to the review of the student (student_review.py), where the
 // professor sees their solution or their answers
@@ -416,15 +417,9 @@ export default class ProgressTable {
     // The table changes its width when it is resized, transposed, filtered, or shown, and the page
     // when the window does. Only the table is observed: the frame changes its height when its
     // scroll bar shows, which would observe it again in the same frame of the page
-    new ResizeObserver(() => this.fitFrame()).observe(this.table);
-    window.addEventListener('resize', () => this.fitFrame());
-  }
-
-  // Lets the frame scroll the table sideways while the table is wider than the page (data-wide of
-  // courses.css), and else keeps it without a scroll container, so its headers stick to the window
-  // in every browser
-  fitFrame() {
-    this.frame.toggleAttribute('data-wide', this.table.offsetWidth > this.frame.clientWidth);
+    const fit = () => fitFrame(this.frame, this.table);
+    new ResizeObserver(fit).observe(this.table);
+    window.addEventListener('resize', fit);
   }
 
   // Computes the grades of every student in every content, the ones that do not count, their

@@ -11,6 +11,7 @@
 // it is wider than the page, so its headers stick to the window
 import _ from './i18n.js';
 import { fold, searchWords, setupPageFilter } from './filter.js';
+import fitFrame from './wide-frame.js';
 
 // Format of the times of the assessments, in the language of the page and the time zone of the
 // browser
@@ -65,7 +66,7 @@ export default class ConceptTable {
       this.states.set(row, JSON.parse(row.dataset.state));
       ConceptTable.showTimes(row);
     });
-    const observer = new ResizeObserver(() => this.fitFrame());
+    const observer = new ResizeObserver(() => fitFrame(this.frame, this.table));
     observer.observe(table);
     observer.observe(this.frame);
     table.addEventListener('change', (event) => this.changed(event.target));
@@ -104,13 +105,6 @@ export default class ConceptTable {
     if (link && link.hash === window.location.hash) {
       this.showTarget();
     }
-  }
-
-  // Lets the frame scroll the table sideways while the table is wider than the page (data-wide of
-  // courses.css); otherwise the frame only clips it, so the headers and the last row stick to the
-  // window, not to the frame
-  fitFrame() {
-    this.frame.toggleAttribute('data-wide', this.table.offsetWidth > this.frame.clientWidth);
   }
 
   // Shows the times of the history of the row, and of the values of earlier assessments that

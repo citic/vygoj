@@ -87,23 +87,20 @@ def test_narrow_public_page(page: Page, unit_id):
         re.compile('ecci'))
 
 def test_units_in_the_header(page: Page, professor, unit_id):
-    """ The units of a professor are at the right of the breadcrumbs, below the user, and a long
-    name is cut. In a phone they go to a line of their own, without widening the page """
+    """ The units of a professor are at the end of the bar, before the menu of the user, and a long
+    name is cut. A phone has room only for the first one, without widening the page """
     name = 'Centro de Investigaciones en Tecnologías de la Información y Comunicación'
     support.add_professor(app, support.add_unit(app, name, unit_id), professor)
     log_in(page, professor)
     links = page.locator('.user_units a')
     expect(links).to_have_text(['ECCI', name])
-    crumbs, band = page.locator('.breadcrumbs'), page.locator('.navigation_bar')
-    for width in (1280, 360):
-        page.set_viewport_size({ 'width': width, 'height': 740 })
-        assert page.evaluate('document.documentElement.scrollWidth') <= width
-        first, last, home, box = (item.bounding_box() for item in (links.first, links.last,
-            crumbs, band))
-        assert last['width'] < 200 and first['x'] < last['x']
-        assert abs(last['x'] + last['width'] - (box['x'] + box['width'] - 16)) < 2
-        # On the line of the breadcrumbs, or below them if both do not fit
-        assert (first['y'] < home['y'] + home['height']) == (width == 1280 or home['x']
-            + home['width'] < first['x'])
+    first, last, user = (item.bounding_box() for item in (page.locator('.user_units li').first,
+        page.locator('.user_units li').last, page.locator('.site_header .user')))
+    assert first['x'] < last['x'] and last['width'] < 200
+    assert 0 <= user['x'] - (last['x'] + last['width']) < 20
+    page.set_viewport_size({ 'width': 360, 'height': 740 })
+    expect(links.first).to_be_visible()
+    expect(links.last).to_be_hidden()
+    assert page.evaluate('document.documentElement.scrollWidth') <= 360
     links.first.click()
     expect(page.locator('.academic_unit h2')).to_contain_text('Escuela de Computación')

@@ -405,6 +405,14 @@ MIN_ADMIN_PASSWORD_LENGTH = 12
 # takes the same time for existing and missing users, and timing does not reveal the usernames
 _MISSING_USER_HASH = generate_password_hash('this user does not exist')
 
+# Color schemes of the site that users choose, with their names: default follows the operating
+# system, and light or dark force one
+COLOR_SCHEMES = {
+    'default': lazy_gettext('Default'),
+    'light': lazy_gettext('Light mode'),
+    'dark': lazy_gettext('Dark mode'),
+}
+
 # Longest URL accepted in the next parameter of the login page
 MAX_NEXT_URL_LENGTH = 512
 
@@ -443,6 +451,23 @@ def log_out():
     flask.flash(gettext('User logged out'), 'warning')
     return flask.redirect(flask.url_for('get_index'))
 
+def save_color_scheme():
+    """ The logged user chose a color scheme in the menu of the header, which applies it at once and
+    saves it here, apart from the other preferences (header.js) """
+    user = flask.session.get('user')
+    if not user:
+        return flask.jsonify({ 'error': gettext('Your session ended.') }), 401
+    color_scheme = flask.request.form.get('color_scheme')
+    if color_scheme not in COLOR_SCHEMES:
+        flask.abort(400)
+    if color_scheme != user.get('color_scheme'):
+        db.session.execute(db.update(User).filter_by(username=user['email'])
+            .values(color_scheme=color_scheme))
+        db.session.commit()
+        flask.session['user'] = { **user, 'color_scheme': color_scheme }
+        log_event('preferences', { 'color_scheme': color_scheme })
+    return '', 204
+
 def suspended_message() -> str:
     """ Return the message for suspended users who try to log in, or who were logged in when an
     administrator suspended them, in the language of the request """
@@ -458,8 +483,9 @@ def refresh_session():
     """ Log out the logged user if an administrator suspended or deleted them after they logged in,
     if their password changed in another session, if another session of theirs ended this one, or
     if it ended for lack of activity (UserSession.expired()), and take the changes of their full
-    name, roles, and avatar. Every request checks the user and the
-    session in the database, and writes the activity of the session (UserSession.touch()) """
+    name, roles, avatar, and color scheme, which the header changes in any page. Every request
+    checks the user and the session in the database, and writes the activity of the session
+    (UserSession.touch()) """
     user = flask.session.get('user')
     # Static files do not need the user, and they are most of the requests
     if not user or flask.request.endpoint in (None, 'static'):
@@ -492,7 +518,8 @@ def refresh_session():
         flask.flash(user_session.expiry_message(), 'warning')
         return
     user_session.touch()
-    current = { name: getattr(db_user, name) for name in ('fullname', 'roles', 'avatar_guid') }
+    current = { name: getattr(db_user, name) for name in ('fullname', 'roles', 'avatar_guid',
+        'color_scheme') }
     if any(user.get(name) != value for name, value in current.items()):
         user.update(current)
         flask.session['user'] = user
@@ -526,12 +553,9 @@ class UserForm(flask_wtf.FlaskForm):
     # removes the one that they have. A new photo wins over the box
     avatar = FileField(lazy_gettext('Choose a photo'))
     remove_avatar = wtforms.BooleanField(lazy_gettext('Remove my photo'))
-    # Color scheme preference: default follows the operating system, light or dark force one
-    color_scheme = wtforms.RadioField(lazy_gettext('Color scheme'), choices=choices([
-        ('default', lazy_gettext('Default')),
-        ('light', lazy_gettext('Light mode')),
-        ('dark', lazy_gettext('Dark mode')),
-    ]), default='default')
+    # Color scheme preference (COLOR_SCHEMES)
+    color_scheme = wtforms.RadioField(lazy_gettext('Color scheme'),
+        choices=choices(COLOR_SCHEMES.items()), default='default')
     # Font of the site. RadioField rejects values that are not in the choices
     font = wtforms.RadioField(lazy_gettext('Font'),
         choices=choices((key, label) for key, (label, _) in FONTS.items()), default=DEFAULT_FONT)

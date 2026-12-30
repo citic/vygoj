@@ -54,10 +54,10 @@ def profile(response) -> str:
     return re.search(r'<section class="?student_profile\b.*</main>', response.text, re.DOTALL)[0]
 
 def breadcrumbs(response) -> list:
-    """ Return the URLs of the breadcrumbs of the page, without the one of the home page """
+    """ Return the URLs of the breadcrumbs of the page """
     assert response.status_code == 200
     links = re.search(r'<nav class="?breadcrumbs.*?</nav>', response.text, re.DOTALL)[0]
-    return re.findall(r'href="?([^" >]+)', links)[1:]
+    return re.findall(r'href="?([^" >]+)', links)
 
 def test_profile_of_a_student(client, professor, student, make_user, sections):
     """ The tab has the email of the student, their activity in the section of the page, beside its

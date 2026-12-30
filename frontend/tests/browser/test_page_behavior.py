@@ -39,7 +39,8 @@ def user_status(username: str) -> str:
         return db.session.scalar(db.select(User.status).filter_by(username=username))
 
 def test_login_and_logout(page: Page, student):
-    """ The login form starts the session of the user, and the logout button ends it """
+    """ The login form starts the session of the user, and the logout button of the menu of the
+    user, or the one of their preferences, ends it """
     page.goto('/')
     expect(page.locator('.site_header')).not_to_contain_text(student.username)
     log_in(page, student)
@@ -47,6 +48,10 @@ def test_login_and_logout(page: Page, student):
     expect(page.locator('#fullname')).to_have_value(student.fullname)
     page.click('#reject_button')
     page.wait_for_url('**/')
+    log_in(page, student)
+    page.click('[popovertarget="user_menu"]')
+    page.click('#user_menu .logout button')
+    expect(page.locator('.site_header .login')).to_be_visible()
     page.goto('/user')
     expect(page.locator('#login_button')).to_be_visible()
 

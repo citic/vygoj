@@ -7,7 +7,7 @@ from playwright.sync_api import Page, expect
 
 import conftest
 import support
-from browser.helpers import backgrounds, log_in, right_edge
+from browser.helpers import HEADER_HEIGHT, backgrounds, log_in, right_edge
 from db import db
 from users import Progress
 
@@ -100,8 +100,8 @@ def test_progress_of_students_without_attempts(page: Page, professor, student, m
 def test_the_page_scrolls_the_progress_of_a_section(page: Page, professor, student, make_user,
         course_repo):
     """ The table of the progress of a section is as high as its rows, without a scroll bar of
-    its own: the page scrolls it, while the headers of its columns stay at the top of the window,
-    and its last row at the bottom """
+    its own: the page scrolls it, while the headers of its columns stay below the header of the
+    site, and its last row at the bottom of the window """
     assert course_repo
     section_id = taught_section(student, make_user)
     log_in(page, professor)
@@ -117,17 +117,18 @@ def test_the_page_scrolls_the_progress_of_a_section(page: Page, professor, stude
     page.set_viewport_size({ 'width': width, 'height': top + 60 })
     box = table.locator('tfoot th').bounding_box()
     assert abs(box['y'] + box['height'] - (top + 60)) <= 1
-    # A short window, scrolled below the top of the table, whose headers stick to its top
+    # A short window, scrolled below the top of the table, whose headers stick below the
+    # header of the site
     page.set_viewport_size({ 'width': width, 'height': 120 })
     page.evaluate(f"window.scrollTo({{ top: {top + 40}, behavior: 'instant' }})")
     assert page.evaluate('window.scrollY') == top + 40
-    assert abs(table.locator('thead th').first.bounding_box()['y']) <= 1
+    assert abs(table.locator('thead th').first.bounding_box()['y'] - HEADER_HEIGHT) <= 1
 
 def test_a_wide_progress_of_a_section_scrolls_sideways(page: Page, professor, student, make_user,
         course_repo):
     """ A table of the progress of a section wider than the page scrolls sideways in its frame,
     without widening the page, while the headers of its rows stick to the start of the frame and
-    the ones of its columns to the top of the window (in Chromium). In a wide window, the frame
+    the ones of its columns below the header of the site (in Chromium). In a wide window, the frame
     does not scroll """
     assert course_repo
     section_id = taught_section(student, make_user)
@@ -145,7 +146,7 @@ def test_a_wide_progress_of_a_section_scrolls_sideways(page: Page, professor, st
     top = round(table.bounding_box()['y'])
     page.evaluate(f"window.scrollTo({{ top: {top + 40}, behavior: 'instant' }})")
     assert page.evaluate('window.scrollY') == top + 40
-    assert abs(table.locator('thead th').first.bounding_box()['y']) <= 1
+    assert abs(table.locator('thead th').first.bounding_box()['y'] - HEADER_HEIGHT) <= 1
     page.set_viewport_size({ 'width': 1280, 'height': 720 })
     expect(page.locator('#exercises_frame[data-wide]')).to_have_count(0)
 

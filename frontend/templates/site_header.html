@@ -1,0 +1,123 @@
+{#- The header of every page (base.html): a bar with the logo, which goes to the home page, the path
+    to the page, and the menus at its end. Its styles are in header.css, and header.js has the
+    script of its menus, which are popovers: they open, and close with Escape or a click outside,
+    without scripts. It is a template of its own, so its variables do not reach the pages.
+
+    The pages without a path, such as the home page, show the name of the site in its place. The
+    others keep it only for screen readers, since it is their h1. The path has the pages above this
+    one, and maybe this one, as links, or else the title of the page #}
+{%- set logged = session.user %}
+{%- set path = it.breadcrumbs or ([{ 'text': it.title }] if it.title else []) %}
+    <header class="site_header">
+      <a class="home" href="/" title="{{ _('Home') }}"><img class="logo" src="/img/logo_bar.svg" alt="{{ _('Home') }}" width="40" height="40"></a>
+      <h1{% if path %} class="hidden_label"{% endif %}>{{ SITE_NAME }}</h1>
+{%- if path %}
+      <nav class="breadcrumbs" aria-label="{{ _('Breadcrumbs') }}">
+        <ul>
+{%-   for link in path %}
+          <li>{% if link.href %}<a href="{{ link.href }}">{{ link.text }}</a>{% else %}<span class="current" aria-current="page">{{ link.text }}</span>{% endif %}</li>
+{%-   endfor %}
+        </ul>
+      </nav>
+{%- endif %}
+{#- The academic units where the logged user is a professor, the base ones first, as links to their
+    pages. A unit without acronym has its name, which may be cut (header.css) #}
+{%- set places = logged_units() %}
+{%- if places %}
+      <nav class="user_units" aria-label="{{ _('My academic units') }}">
+        <ul>
+{%-   for place in places %}
+          <li><a href="{{ url_for('get_unit', unit_id=place.unit_id) }}" title="{{ place.unit.full_name() }}{% if place.is_base %} · {{ _('Base unit') }}{% endif %}">{{ place.unit.short_name() }}</a></li>
+{%-   endfor %}
+        </ul>
+      </nav>
+{%- endif %}
+      <ul class="shortcuts">
+{%- if logged and 'admin' in logged.roles %}
+        {#- What the administrators of the judge do. The badge tells how many reports there are
+            (reports.py: the check of the backends and the disk), in the color of the worst one, as
+            the icon of their link #}
+{%-   set severity, count = report_summary() %}
+{%-   set severity_icon, severity_name = {'ok': ('check_circle', _('No reports')), 'warning': ('warning', _('Warnings')), 'error': ('error', _('Errors'))}[severity] %}
+{%-   set count_label = ngettext('%(num)d report', '%(num)d reports', count) %}
+        <li>
+          <button type="button" class="shortcut" popovertarget="settings_menu" title="{{ _('Site settings') }}" aria-label="{{ _('Site settings') }}{% if count %}, {{ count_label }}{% endif %}">
+            <span class="icon material-symbols-outlined" aria-hidden="true">settings</span>
+{%-   if count %}
+            <span class="badge" data-severity="{{ severity }}" aria-hidden="true">{{ count }}</span>
+{%-   endif %}
+          </button>
+          <nav id="settings_menu" class="header_menu" popover aria-label="{{ _('Site settings') }}">
+            <ul>
+              <li><a href="{{ url_for('get_users_admin') }}"><span class="icon material-symbols-outlined" aria-hidden="true">manage_accounts</span><span class="caption">{{ _('Users') }}</span></a></li>
+              <li><a href="{{ url_for('get_institutions') }}"><span class="icon material-symbols-outlined" aria-hidden="true">account_balance</span><span class="caption">{{ _('Institutions') }}</span></a></li>
+              <li><a href="{{ url_for('get_reports') }}" data-severity="{{ severity }}"><span class="icon material-symbols-outlined" role="img" aria-label="{{ severity_name }}" title="{{ severity_name }}">{{ severity_icon }}</span><span class="caption">{{ _('Reports') }}</span>{% if count %}<span class="badge" data-severity="{{ severity }}" role="img" aria-label="{{ count_label }}" title="{{ count_label }}">{{ count }}</span>{% endif %}</a></li>
+              <li><a href="{{ url_for('get_monitor') }}"><span class="icon material-symbols-outlined" aria-hidden="true">monitoring</span><span class="caption">{{ _('Monitor of the backends') }}</span></a></li>
+            </ul>
+            {#- Zip files made from the activity log: the log with tables to analyze it, and the code
+                of the runs in a folder per user, course, material, and submission #}
+            <h2 id="downloads_title">{{ _('Download') }}</h2>
+            <ul aria-labelledby="downloads_title">
+              <li><a href="{{ url_for('get_log') }}" download><span class="icon material-symbols-outlined" aria-hidden="true">receipt_long</span><span class="caption">{{ _('Activity log') }}</span></a></li>
+              <li><a href="{{ url_for('get_submissions') }}" download><span class="icon material-symbols-outlined" aria-hidden="true">folder_zip</span><span class="caption">{{ _('Submissions') }}</span></a></li>
+            </ul>
+          </nav>
+        </li>
+{%- endif %}
+{%- if logged %}
+        {#- The roles of the logged user, from the lowest to the highest as ROLES. The icon and the
+            ring tell the highest one (header.css), and the menu all of them. The avatar of the
+            user, if any, takes the place of the icon. Their name is the full one, or their
+            username if they have none, which identifies them #}
+{%-   set roles = ROLES|select('in', logged.roles)|list or ['student'] %}
+{%-   set role = roles|last %}
+{%-   set role_icon = {'student': 'person', 'assistant': 'group', 'professor': 'contact_emergency', 'staff': 'supervisor_account', 'admin': 'engineering'}[role] %}
+{%-   set name = logged.fullname or logged.email %}
+{%-   set user_id = logged_id() %}
+        <li>
+          <button type="button" class="shortcut user" popovertarget="user_menu" data-role="{{ role }}" title="{{ name }}" aria-label="{{ _('Menu of %(name)s', name=name) }}">
+{%-   if logged.avatar_guid %}
+            <img class="avatar" src="{{ avatar_url(logged.avatar_guid, 'small') }}" alt="">
+{%-   else %}
+            <span class="icon material-symbols-outlined" aria-hidden="true">{{ role_icon }}</span>
+{%-   endif %}
+          </button>
+          <section id="user_menu" class="header_menu" popover aria-label="{{ _('Menu of %(name)s', name=name) }}">
+            <p class="identity">
+              <strong class="name">{{ name }}</strong>
+              <small class="roles">{% for key in roles %}{{ ROLES[key] }}{{ ', ' if not loop.last }}{% endfor %}</small>
+{%-   if name != logged.email %}
+              <small class="username">{{ logged.email }}</small>
+{%-   endif %}
+            </p>
+            <ul>
+{%-   if user_id %}
+              <li><a href="{{ url_for('get_user_page', user_id=user_id) }}"><span class="icon material-symbols-outlined" aria-hidden="true">person</span><span class="caption">{{ _('My page') }}</span></a></li>
+{%-   endif %}
+              <li><a href="{{ url_for('user', _anchor='resume') }}"><span class="icon material-symbols-outlined" aria-hidden="true">contact_page</span><span class="caption">{{ _('Résumé') }}</span></a></li>
+              <li><a href="{{ url_for('user') }}"><span class="icon material-symbols-outlined" aria-hidden="true">tune</span><span class="caption">{{ _('Preferences') }}</span></a></li>
+            </ul>
+            {#- header.js shows it, and saves the color scheme as soon as the user chooses it #}
+            <form class="color_scheme" method="post" action="{{ url_for('save_user_color_scheme') }}" autocomplete="off" hidden>
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <span class="icon material-symbols-outlined" aria-hidden="true">contrast</span>
+              <span class="caption" id="color_scheme_title">{{ _('Color scheme') }}</span>
+              <span class="choices" role="radiogroup" aria-labelledby="color_scheme_title">
+{%-   for value, icon, label in [('light', 'light_mode', _('Light mode')), ('dark', 'dark_mode', _('Dark mode')), ('default', 'computer', _('The one of the system'))] %}
+                <label title="{{ label }}"><input type="radio" name="color_scheme" value="{{ value }}" aria-label="{{ label }}"{% if value == (logged.color_scheme or 'default') %} checked{% endif %}><span class="material-symbols-outlined" aria-hidden="true">{{ icon }}</span></label>
+{%-   endfor %}
+              </span>
+              <output class="error"></output>
+            </form>
+            {#- Logout changes the session, so it is a POST #}
+            <form class="logout" method="post" action="{{ url_for('logout') }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit"><span class="icon material-symbols-outlined" aria-hidden="true">logout</span><span class="caption">{{ _('Logout') }}</span></button>
+            </form>
+          </section>
+        </li>
+{%- else %}
+        <li><a class="shortcut login" href="{{ url_for('user') }}"><span class="icon material-symbols-outlined" aria-hidden="true">login</span><span class="caption">{{ _('Login') }}</span></a></li>
+{%- endif %}
+      </ul>
+    </header>

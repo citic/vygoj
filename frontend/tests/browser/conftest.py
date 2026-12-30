@@ -21,7 +21,7 @@ from playwright.sync_api import Page, Route, expect
 
 import conftest
 import support
-from browser.helpers import log_in
+from browser.helpers import editor_code, log_in
 
 app = conftest.app
 # Hosts of the scripts, styles, and fonts that the pages load from other sites. Their files are
@@ -208,3 +208,12 @@ def fixture_assessment(page: Page, professor, course_repo) -> tuple:
     # The script of the form shows its buttons once it listens to them
     expect(form.locator('button.add').first).to_be_visible()
     return form, section_id
+
+@pytest.fixture(name='problem_page')
+def fixture_problem_page(page: Page, professor, course_repo) -> Page:
+    """ The page of the problem sum, opened by its professor, with the editor ready """
+    assert course_repo
+    log_in(page, professor)
+    page.goto('/problem/CI0112/sum')
+    editor_code(page)
+    return page

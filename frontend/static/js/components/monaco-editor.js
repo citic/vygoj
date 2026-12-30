@@ -4,6 +4,7 @@
 import * as monaco from 'https://esm.sh/monaco-editor';
 import EditorWorker from 'https://esm.sh/monaco-editor/editor/editor.worker?worker';
 import registerAlecci from './alecci-language.js';
+import { isDark, onSchemeChange } from '../color-scheme.js';
 
 // Monaco computes some things, like diffs, in a worker
 window.MonacoEnvironment = { getWorker: () => new EditorWorker() };
@@ -12,12 +13,8 @@ window.MonacoEnvironment = { getWorker: () => new EditorWorker() };
 registerAlecci(monaco);
 
 // Monaco has one theme for all editors: dark when the page is dark, by user choice or by the OS
-const prefersDark = matchMedia('(prefers-color-scheme: dark)');
-const setTheme = () => {
-  const scheme = document.documentElement.dataset.colorScheme || (prefersDark.matches ? 'dark' : 'light');
-  monaco.editor.setTheme(scheme === 'dark' ? 'vs-dark' : 'vs');
-};
-prefersDark.addEventListener('change', setTheme);
+const setTheme = () => monaco.editor.setTheme(isDark() ? 'vs-dark' : 'vs');
+onSchemeChange(setTheme);
 setTheme();
 
 // Returns the column of a line of code that the compiler calls displayedColumn. gcc counts the

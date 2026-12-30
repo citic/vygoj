@@ -19,7 +19,7 @@ from playwright.sync_api import Locator, Page, expect
 import conftest
 import support
 from test_concept_assessment import age_assessments, assessments
-from browser.helpers import log_in
+from browser.helpers import HEADER_HEIGHT, log_in
 from courses.assessment_scheme import DEFAULT_LOCK_MINUTES
 
 app = conftest.app
@@ -124,8 +124,9 @@ def test_how_to_assess_in_the_side_panel(page: Page, row: Locator):
     expect(panel).to_be_hidden()
 
 def test_headers_stick_to_the_window(page: Page, row: Locator):
-    """ While the page scrolls the table, its headers stay at the top of the window and its total
-    row at the bottom; the frame scrolls the table sideways only while it is wider than the page """
+    """ While the page scrolls the table, its headers stay below the header of the site and its
+    total row at the bottom of the window; the frame scrolls the table sideways only while it is
+    wider than the page """
     expect(row).to_be_visible()
     page.set_viewport_size({ 'width': 1280, 'height': 240 })
     frame = page.locator('.student_concepts .table_frame')
@@ -135,11 +136,11 @@ def test_headers_stick_to_the_window(page: Page, row: Locator):
         '.getBoundingClientRect().top - 50)')
     total = page.locator('#concept_table tfoot th.name').bounding_box()
     assert abs(total['y'] + total['height'] - 240) < 2, total
-    # The top of the table above the window: the headers stick to its top
+    # The top of the table above the window: the headers stick below the header
     page.evaluate('window.scrollTo(0, document.documentElement.scrollHeight)')
     table = page.locator('#concept_table').bounding_box()
     header = page.locator('#concept_table thead th.name').bounding_box()
-    assert table['y'] < 0 and abs(header['y']) < 2, (table, header)
+    assert table['y'] < 0 and abs(header['y'] - HEADER_HEIGHT) < 2, (table, header)
     page.set_viewport_size({ 'width': 600, 'height': 240 })
     expect(frame).to_have_attribute('data-wide', '')
 

@@ -18,15 +18,6 @@ from test_problems import age_runs
 
 CODE = 'int main() { return 0; }\n'
 
-@pytest.fixture(name='problem_page')
-def fixture_problem_page(page: Page, professor, course_repo) -> Page:
-    """ The page of the problem sum, opened by its professor, with the editor ready """
-    assert course_repo
-    log_in(page, professor)
-    page.goto('/problem/CI0112/sum')
-    editor_code(page)
-    return page
-
 def run(page: Page):
     """ Press Run and wait for the button to be enabled again, after the answer """
     expect(page.locator('#run_button')).to_be_enabled()
@@ -866,7 +857,7 @@ def test_links_ask_before_leaving_unsaved_changes(problem_page: Page):
     leaves them in this browser, and Save and leave saves them first. Without unsaved changes,
     links leave at once """
     dialog = problem_page.locator('#unsaved_dialog')
-    link = problem_page.locator('.breadcrumbs a').nth(1)
+    link = problem_page.locator('.breadcrumbs a').first
     set_editor_code(problem_page, '// unsaved\n')
     expect(problem_page.locator('#save_button')).to_have_attribute('data-unsaved', 'true')
     link.click()

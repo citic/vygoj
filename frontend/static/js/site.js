@@ -14,6 +14,7 @@ import LoadChart from './load-chart.js';
 import { setupMaterialDates } from './material-dates.js';
 import './session-activity.js';
 import './fieldset-toggles.js';
+import './header.js';
 
 // Milliseconds between status checks while disconnected, so the pages notice soon that the
 // connection is back. While connected, they check after the next sample of the backends, which the

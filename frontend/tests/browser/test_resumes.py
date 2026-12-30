@@ -167,7 +167,7 @@ def test_unsaved_changes(page: Page, student):
     assert len(texts) == 2
     # Leaving the page asks with the question of the browser
     answers.append(True)
-    page.click('.site_header .breadcrumbs a')
+    page.click('.site_header .home')
     page.wait_for_url('**/')
     assert texts[2:] == ['beforeunload']
     # A row that is added and removed changes nothing, and neither the preview of a change undone
@@ -176,7 +176,7 @@ def test_unsaved_changes(page: Page, student):
     page.click('#settings_tab')
     page.fill('#fullname', 'Ann Li')
     page.fill('#fullname', student.fullname)
-    page.click('.site_header .breadcrumbs a')
+    page.click('.site_header .home')
     page.wait_for_url('**/')
     open_tab(page)
     page.fill('#address', 'San José')

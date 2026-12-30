@@ -775,7 +775,7 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   also checks the sizes of problems, solutions, and results (`SIZE_SETTINGS`, in bytes of UTF-8),
   whose defaults are the ones of the backends; see "Sizes" in `design/readme.adoc`.
 - `src/reports.py`: the reports of the administrators (`/admin/reports`, `ReportController`, and
-  the Reports tile of the home page, colored by the worst one, with their count in a badge).
+  the badge of the site settings of the header, with their count, colored by the worst one).
   `StartCheck` runs before the servers start (`manage.py check-backends`, run by `make`): it
   reports a frontend that did not stop in order after its last start (`abnormal_stop`, with the
   last event of the activity log), asks the backends for their status, compares their limits
@@ -870,7 +870,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `ProfessorRow` tells the status that the pages show: who is active but teaches no section is
     inactive, which is computed each time: never store it. The status may be health data: never log
     it, nor show it to others. `logged_units()`, a global of the templates, gives the units of the
-    logged professor to the header of every page (`base.html`), so keep it in one query. `professor_form.py`: `ProfessorForm`. `professor_controller.py`:
+    logged professor to the header of every page (`site_header.html`), so keep it in one query.
+    `professor_form.py`: `ProfessorForm`. `professor_controller.py`:
     `ProfessorController`, their changes, logged as `unit_professor`, which answer the tables again
     (`templates/professor_macros.html`), and the search of the users to add, who get the role of
     professor (see "Professors of the units" in `design/readme.adoc`).
@@ -1016,7 +1017,7 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     after the answer of a run or save that committed, `disk_low()`, the free space of the disk of
     `DATA_FOLDER` below `DATA_FOLDER_MIN_FREE` after deleting the expired zips, which stops the
     commits, the code of the log, and the jobs that write, and `DiskReport`, the warnings of
-    the administrators in the home page and the users page (see "Student repos" in
+    the administrators in the Reports and Users pages, which the header counts (see "Student repos" in
     `design/readme.adoc`).
   - `student_repo.py`: `StudentRepo(GitRepo)`, the bare git repo with the solutions that each
     user submits as a student, in `DATA_FOLDER/user/<username>/student_repo`
@@ -1153,6 +1154,10 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   application can reuse it.
 - `templates/`: Jinja2 templates. `base.html` is the layout, with the side panel of every page;
   pages extend it and fill blocks. Views pass data to templates in a single `it` object.
+  `base.html` includes `site_header.html`, the header of the site with its menus, which takes the
+  user from the session and the path to the page from `it.breadcrumbs`, without the home page, or
+  else from `it.title` (see "Header of the site" in `design/readme.adoc`). The name of the site is
+  only in `SITE_NAME` of `main.py`.
   Fragments that a script puts in the page (`question.html`, `problem_info.html`,
   `page_info.html`, `assessment_scale.html`, `deadline_cells.html`, `concept_suggestions.html`,
   `concept_requisites.html`) do not extend it.

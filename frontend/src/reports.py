@@ -8,9 +8,9 @@ and warnings to the standard error, and keeps them in DATA_FOLDER/reports/start.
 start, so they remain until the administrators configure the layers alike and start them again. A
 backend that accepts less than a setting rejects or cuts the runs that the frontend accepted: an
 error. One that accepts more is a warning, since the same values in every layer are the best. The
-home page shows the worst severity of the reports in the color of its Reports tile. The check
-also reports REPO_LOCAL_ORIGINS set in a frontend that runs without FLASK_DEBUG, a setting only for
-development """
+header of every page tells the administrators how many reports there are, in the color of the worst
+one. The check also reports REPO_LOCAL_ORIGINS set in a frontend that runs without FLASK_DEBUG, a
+setting only for development """
 import datetime
 import json
 import os
@@ -318,11 +318,11 @@ class Reports:
     """ The reports that the administrators see: the check of the start and the disk """
 
     @staticmethod
-    def summary(disk_report: DiskReport) -> tuple:
-        """ Return the worst severity of the reports of the check of the start and of the disk
-        report (ok, warning, or error), and how many reports there are, for the Reports tile of
-        the home page """
-        severities = StartCheck.severities(StartCheck.load()) + disk_report.severities
+    def summary() -> tuple:
+        """ Return the worst severity of the reports of the check of the start and of the disk (ok,
+        warning, or error), and how many reports there are, for the header of the pages of the
+        administrators """
+        severities = StartCheck.severities(StartCheck.load()) + DiskReport().severities
         return worst_severity(severities), len(severities)
 
 

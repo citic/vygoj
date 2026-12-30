@@ -113,7 +113,7 @@ def test_removing_the_photo(page: Page, student):
     page.check('#remove_avatar')
     save(page)
     assert stored_photo(student.username) is None
-    expect(page.locator('.site_header .icon')).to_be_visible()
+    expect(page.locator('.site_header .user .icon')).to_be_visible()
 
 def test_files_that_are_not_pictures(page: Page, student):
     """ A file that the browser cannot read is not sent, with an error, and the current photo shows

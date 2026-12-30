@@ -21,11 +21,9 @@ from courses.student_dates import dates_for
 from courses.student_sections import StudentSections
 from courses.student_tasks import StudentTasks
 from profiles.progress_charts import mastery_chart
-from repos.disk_space import DiskReport
 from repos.git_repo import COMMIT_PATTERN, GitError
 from repos.professor_repo import CloneError, CourseRepo
 from repos.student_repo import StudentRepo
-from reports import Reports
 from users import Progress, User, has_role
 
 # Versions of a course kept in the cache of each worker: the last pull of the main branch of its
@@ -251,8 +249,6 @@ class CourseController:
                 add_teams(taught + coordinated, user_id)
             enrolled = enrolled_entries(user_id)
             available = CourseController.section_entries(CourseSection.available_to(user_id))
-        disk_report = DiskReport() if user_id and has_role('admin') else None
-        report_severity, report_count = Reports.summary(disk_report) if disk_report else (None, 0)
         lists = { 'prepared_courses': prepared, 'taught_courses': taught,
             'coordinated_courses': coordinated, 'enrolled_courses': enrolled,
             'available_courses': available }
@@ -283,14 +279,6 @@ class CourseController:
                 'enrolled_courses'),
             'courses_per_page': COURSES_PER_PAGE,
             'sections_per_page': SECTIONS_PER_PAGE,
-            # The student repos near full and the free space of the disk, which administrators are
-            # warned about, None for other users
-            'disk_report': disk_report,
-            # The worst severity of the reports of the administrators (ok, warning, or error), the
-            # color of their Reports tile, None for other users, and how many reports there are,
-            # the number of its badge
-            'report_severity': report_severity,
-            'report_count': report_count,
             'scripts': [
                 '<script src="/js/user/repos.js" type="module" async="async"></script>',
                 '<script src="/js/courses/courses.js" type="module" async="async"></script>',

@@ -154,29 +154,27 @@ def test_users_page_sorts_by_disk(measured, params, usernames):
 
 FULL_REPOS = 'Student repositories at 90% or more of their 100.0 MiB: {}, {} of them full.'
 
-def test_disk_warnings(measured, make_user, monkeypatch):
-    """ The users page and the home page warn the administrators about the student repos near
-    full or full, with a link to the users sorted by their disk, and about a low disk of the data
-    folder; the users page also tells its free space. Other users never see them """
+def test_disk_warnings(measured, backend, monkeypatch):
+    """ The users page warns the administrators about the student repos near full or full, with a
+    link to the users sorted by their disk, and about a low disk of the data folder, and tells its
+    free space. The header counts them in the reports """
     page = measured.get('/admin/users').text
     assert FULL_REPOS.format(1, 1) in page and '/admin/users?sort=-disk' in page
     assert 'The disk of the data folder has' in page
-    home = measured.get('/').text
-    assert FULL_REPOS.format(1, 1) in home and 'The disk of the data folder has' not in home
+    check_backends(backend)
+    assert header_reports(measured) == ('error', 1)
     with app.app_context():
         db.session.execute(db.update(User).filter_by(username='carl')
             .values(student_repo_size=95 * 2**20))
         db.session.commit()
-    assert FULL_REPOS.format(2, 1) in measured.get('/').text
+    assert FULL_REPOS.format(2, 1) in measured.get('/admin/users').text
     monkeypatch.setitem(app.config, 'DATA_FOLDER_MIN_FREE', 2 ** 62)
-    assert 'less than DATA_FOLDER_MIN_FREE' in measured.get('/').text
-    measured.login(make_user('eve'))
-    assert 'disk_warnings' not in measured.get('/').text
+    assert 'less than DATA_FOLDER_MIN_FREE' in measured.get('/admin/users').text
+    assert header_reports(measured) == ('error', 2)
 
 def test_no_disk_warnings(users):
-    """ Without student repos near full, nor a low disk, the home page warns of nothing, and the
-    users page only tells the free space """
-    assert 'disk_warnings' not in users.get('/').text
+    """ Without student repos near full, nor a low disk, the users page only tells the free
+    space """
     page = users.get('/admin/users').text
     assert 'disk_warnings' in page and 'Student repositories at' not in page
 
@@ -195,36 +193,33 @@ def check_backends(backend: support.FakeBackend, **limits):
     with app.app_context():
         StartCheck.save(StartCheck.run())
 
-def reports_tile(client) -> tuple:
-    """ Return the severity of the Reports tile of the home page, and the number of its badge, 0
-    without one. Minified pages omit the quotes of some attributes """
+def header_reports(client) -> tuple:
+    """ Return the severity of the reports in the site settings of the header, and the number of
+    their badge, 0 without one. Minified pages omit the quotes of some attributes """
     tile = re.search(r'<a href="?/admin/reports"? data-severity="?(\w+).*?</a>',
         client.get('/').text)
     badge = re.search(r'<span class="?badge"?[^>]*>(\d+)</span>', tile[0])
     return tile[1], int(badge[1]) if badge else 0
 
 def test_reports_page(users, backend, monkeypatch):
-    """ The Reports page shows the check of the frontend and its backends of the last start. The
-    Reports tile of the home page, after the Users and Institutions ones, takes the color of the
-    worst report, and a badge with how many there are: a warning before the first check, none when
-    the backends have the limits of config.py, and an error when one accepts less """
-    links = re.search(r'<ul id="?admin_links.*?</ul>', users.get('/').text, re.DOTALL)[0]
-    assert re.findall(r'<a href="?([^" >]+)', links)[:3] == ['/admin/users',
-        '/admin/institutions', '/admin/reports']
-    assert reports_tile(users) == ('warning', 1)
+    """ The Reports page shows the check of the frontend and its backends of the last start. Its
+    link in the header takes the color of the worst report, and a badge with how many there are, as
+    the button of its menu: a warning before the first check, none when the backends have the
+    limits of config.py, and an error when one accepts less """
+    assert header_reports(users) == ('warning', 1)
     assert ('The frontend and its backends were not checked'
         in users.get('/admin/reports').text)
     check_backends(backend)
-    assert reports_tile(users) == ('ok', 0)
+    assert header_reports(users) == ('ok', 0)
     page = users.get('/admin/reports').text
     assert 'No abnormal stop was found before this start.' in page
     assert 'The backend has the same limits as config.py.' in page
     assert 'backend.invalid:9090' in page and 'disk_warnings' in page
     check_backends(backend, MAX_SOLUTION_TESTS=64)
-    assert reports_tile(users) == ('warning', 1)
+    assert header_reports(users) == ('warning', 1)
     check_backends(backend, MAX_PROBLEM_SIZE=1024, MAX_RUN_DURATION=None)
-    assert reports_tile(users) == ('error', 2)
-    assert 'aria-label="2 reports"' in users.get('/').text
+    assert header_reports(users) == ('error', 2)
+    assert 'aria-label="Site settings, 2 reports"' in users.get('/').text
     page = users.get('/admin/reports').text
     assert ('MAX_PROBLEM_SIZE of config.py is 16777216, but the backend accepts 1024 '
         '(MAX_PROBLEM_SIZE of its config.py)') in page
@@ -257,7 +252,7 @@ def test_abnormal_stop_is_reported(users, backend, data_folder, log_events):
     (data_folder / 'running.json').write_text('{"time": "2026-12-04 08:00:00.000"}')
     check_backends(backend)
     assert not (data_folder / 'running.json').exists()
-    assert reports_tile(users) == ('warning', 1)
+    assert header_reports(users) == ('warning', 1)
     page = users.get('/admin/reports').text
     section = re.search(r'<details id="?frontend_reports.*?</details>', page, re.DOTALL)[0]
     assert 'did not stop in order after its start on 2026-12-04 08:00:00.000 UTC' in section
@@ -265,9 +260,9 @@ def test_abnormal_stop_is_reported(users, backend, data_folder, log_events):
     with app.app_context():
         StartCheck.log_start(StartCheck.load())
     assert log_events('start')[-1]['data']['abnormal_stop'] is True
-    assert reports_tile(users) == ('warning', 1)
+    assert header_reports(users) == ('warning', 1)
     check_backends(backend)
-    assert reports_tile(users) == ('ok', 0)
+    assert header_reports(users) == ('ok', 0)
 
 def test_local_origins_without_debug_are_reported(users, backend, monkeypatch):
     """ REPO_LOCAL_ORIGINS, only for development, is an error of the start when the frontend runs
@@ -276,13 +271,13 @@ def test_local_origins_without_debug_are_reported(users, backend, monkeypatch):
     monkeypatch.setitem(app.config, 'REPO_LOCAL_ORIGINS', ['/home/user/dev'])
     monkeypatch.delenv('FLASK_DEBUG', raising=False)
     check_backends(backend)
-    assert reports_tile(users) == ('error', 1)
+    assert header_reports(users) == ('error', 1)
     section = re.search(r'<details id="?frontend_reports.*?</details>',
         users.get('/admin/reports').text, re.DOTALL)[0]
     assert 'REPO_LOCAL_ORIGINS of config.py has folders, but the frontend runs without' in section
     monkeypatch.setenv('FLASK_DEBUG', '1')
     check_backends(backend)
-    assert reports_tile(users) == ('ok', 0)
+    assert header_reports(users) == ('ok', 0)
 
 def test_start_is_logged_with_the_limits(backend, log_events):
     """ The check logs the start of the frontend with the limits of config.py and the ones that
@@ -304,13 +299,13 @@ def test_reports_of_the_disk(measured, backend):
     """ The disk counts in the Reports tile: a full student repo is an error, though the backends
     have the limits of config.py, and a repo near full a warning """
     check_backends(backend)
-    assert reports_tile(measured) == ('error', 1)
+    assert header_reports(measured) == ('error', 1)
     assert 'Student repositories at 90% or more' in measured.get('/admin/reports').text
     with app.app_context():
         db.session.execute(db.update(User).filter_by(username='ana.mora')
             .values(student_repo_size=95 * 2**20))
         db.session.commit()
-    assert reports_tile(measured) == ('warning', 1)
+    assert header_reports(measured) == ('warning', 1)
 
 def test_reports_are_for_administrators(client, make_user):
     """ Other users get neither the Reports page nor its tile """

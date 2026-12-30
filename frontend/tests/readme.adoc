@@ -138,6 +138,9 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | `test_users.py`
 | Login and logout, limits of failed logins, suspended and deleted users, sessions that end when their user changes, the sessions of each user in their browsers (their devices, list, end, limit, activity, trust, end for lack of activity, which the status of the backends does not prevent, and the signal of activity of the pages), preferences with the change of the password, and the language of the interface.
 
+| `test_header.py`
+| The header of the site: the name of the site or the path to the page, the menu of the user with all their roles, also in the help and in the pages of errors, the site settings only for administrators, and the color scheme saved from the menu, its log, and the values that are rejected.
+
 | `test_avatars.py`
 | The photos of the users: the avatars made from pictures of each format and mode, square, without metadata, and with their orientation; the pictures refused, broken, of other formats, or too big, also a small file with a huge picture; the photo chosen, replaced, and removed in the preferences, with its files, its event of the log, and its errors, which save nothing; who gets an avatar by its URL; the other sessions of the user; the photos in the pages of a section and of a student, and in the ones of the administrators, who remove them; and their deletion with the user.
 
@@ -171,7 +174,7 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | The signature sheets of a section: their rows, with every student and the empty ones, the names in uppercase, the generic sheets, the header, which leaves out the empty fields, in the language of the professor, the logos of the institution and of the units, the fields that are not valid, the order of the _Students_ tab, and who opens them.
 
 | `test_admin.py`
-| The users page (search, sort, pins, and pages), the form of a user, suspending and deleting users with their data, the import of users, the forms of single sign-on providers, and the Reports page with its tile.
+| The users page (search, sort, pins, and pages), the form of a user, suspending and deleting users with their data, the import of users, the forms of single sign-on providers, and the Reports page with its badge in the header.
 
 | `test_academic_units.py`
 | The institutions and their academic units: the lists and the tree, the forms that add, change, move, and delete units, with their errors and limits, the prefixes of their courses, their campuses, the heads, the search that finds them, and the staff role that they get and lose, and the events of the log.
@@ -509,6 +512,9 @@ The tests of the client are in `browser/` (<<browser>>):
 
 | `browser/test_section_units.py`
 | The field of the academic units of a section: the ones found while the professor writes, chosen with the keyboard and the mouse, and removed, the ones of each institution, a text that is not a unit, a search that fails, the most units, and the values that the browser remembers, which are not trusted.
+
+| `browser/test_header.py`
+| The header of the site stays at the top of the window, but not in the page of a problem, its menus fit in a phone and close each other, and the headers of the tables stick below it, also in a table wider than the page. The color scheme of the menu applies at once, stays in the next pages, and reaches the preferences, the code editors, and the Mermaid diagrams, and the menu says when it is not saved. The logout asks before it deletes an unsaved solution.
 
 | `browser/test_avatars.py`
 | The photo of the user in the preferences: a photo larger than the requests that the server accepts, reduced before it is sent, dragged, moved with the arrow keys, and zoomed; the box that removes it; a file that is not a picture; the header; and the photos in the table of the page of a section, also with the students in the columns, and in the page of a student, in a phone and in a wide page.

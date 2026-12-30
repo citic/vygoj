@@ -80,6 +80,7 @@ def test_generate_a_sheet(page: Page, professor, make_user, course_repo): # pyli
     with page.context.expect_page() as opened:
         page.click(BUTTON)
     sheet = opened.value
+    sheet.wait_for_load_state() # With its styles
     expect(sheet.locator('tbody .name')).to_have_text(['ANA MORA', 'BOB MORA', '', ''])
     expect(sheet.locator('.description')).to_have_text('First exam')
     # Only the empty cells have a line to write on, apart from the ones of the other columns, and

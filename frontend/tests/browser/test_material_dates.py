@@ -9,7 +9,7 @@ from playwright.sync_api import Page, expect
 
 import conftest
 import support
-from browser.helpers import log_in, wait_for
+from browser.helpers import HEADER_HEIGHT, log_in, wait_for
 from test_material_dates import DATES, FUTURE, PAST, commit_dates
 
 app = conftest.app
@@ -134,7 +134,7 @@ def test_professor_chooses_a_section(page: Page, professor, section_id, course_r
     expect(deadline(page, 'echo')).to_have_text('Week 6')
 
 def test_header_switches_the_dates(page: Page, professor, section_id):
-    """ The header of the deadlines stays at the top of the window while the page scrolls. It opens
+    """ The header of the deadlines stays below the one of the site while the page scrolls. It opens
     the dates of a section from the last version, without moving the page, and then it switches
     between them, the weeks of the plan, and the time left, which the page remembers """
     log_in(page, professor)
@@ -145,7 +145,7 @@ def test_header_switches_the_dates(page: Page, professor, section_id):
         document.querySelector('#contents_rows').getBoundingClientRect().top + window.scrollY)""")
     position = page.evaluate('window.scrollY')
     header = page.locator('th.deadline')
-    assert position > 0 and abs(header.bounding_box()['y']) < 1
+    assert position > 0 and abs(header.bounding_box()['y'] - HEADER_HEIGHT) < 1
     header.locator('a').click()
     page.wait_for_url(f'**/course/CI0112?section={section_id}')
     cell = deadline(page, 'echo')

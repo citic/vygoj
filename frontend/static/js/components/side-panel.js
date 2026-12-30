@@ -213,7 +213,9 @@ export default class SidePanel {
     }
     const box = this.panel.parentElement.getBoundingClientRect();
     const bottom = Math.min(box.bottom, document.documentElement.clientHeight);
-    const visible = bottom - Math.max(box.top, 0);
+    // Where it sticks: the top of the window, or the header of the site that stays there
+    const top = Number.parseFloat(window.getComputedStyle(this.panel).top) || 0;
+    const visible = bottom - Math.max(box.top, top);
     this.panel.style.setProperty('--visible-height', `${Math.max(visible, 0)}px`);
   }
 

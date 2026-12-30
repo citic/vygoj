@@ -1,4 +1,5 @@
 import '../components/tab-control.js';
+import { applyScheme } from '../color-scheme.js';
 import copyField from '../copy-field.js';
 import AvatarEditor from './avatar-editor.js';
 import UnsavedForms from './unsaved-forms.js';
@@ -10,10 +11,8 @@ const root = document.documentElement;
 document.querySelector('#settings form')?.addEventListener('change', ({ target }) => {
   if (target.name === 'font') {
     root.dataset.font = target.value;
-  } else if (target.name === 'color_scheme' && target.value === 'default') {
-    delete root.dataset.colorScheme;
   } else if (target.name === 'color_scheme') {
-    root.dataset.colorScheme = target.value;
+    applyScheme(target.value);
   }
 });
 
@@ -39,8 +38,18 @@ document.querySelectorAll('.user_preferences .sessions time').forEach((time) => 
 const tabs = document.querySelector('.preference_tabs');
 if (tabs) {
   tabs.followFragment();
-  new UnsavedForms(tabs.querySelectorAll('#settings_form, #resume_form'), tabs.dataset.unsaved)
-    .start();
+  const settingsForm = document.getElementById('settings_form');
+  const unsavedForms = new UnsavedForms(
+    [settingsForm, document.getElementById('resume_form')],
+    tabs.dataset.unsaved,
+  );
+  unsavedForms.start();
+  // The menu of the header saves the color scheme by itself, so the form takes it
+  document.querySelector('.site_header .color_scheme').addEventListener('change', ({ target }) => {
+    unsavedForms.updateSaved(settingsForm, () => {
+      settingsForm.elements.color_scheme.value = target.value;
+    });
+  });
 }
 
 // The photo of the user, only in the preferences: the login form loads this script too

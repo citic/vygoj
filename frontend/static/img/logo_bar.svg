@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- The logo (logo.svg) over the bar of the header, dark in both color schemes: its strokes are
+       light, and its mortarboard, which has the color of the bar there, is lighter -->
+  <style>
+    .head, .ring, .wood, .cap, .block, .block-top { stroke: #e8f5f3; stroke-width: 2; stroke-linejoin: round; }
+    .head { fill: #2b4a48; }
+    .ring { fill: #8fd0c8; }
+    .wood, .block { fill: #c79a72; }
+    .block-top { fill: #e2c3a4; }
+    .cap { fill: #5aa39b; }
+    .tassel { stroke: #7ee0a1; }
+    .tassel-end { fill: #7ee0a1; }
+  </style>
+  <!-- Sound block -->
+  <rect class="block" x="3" y="53" width="24" height="7" rx="2.5"/>
+  <rect class="block-top" x="5" y="50" width="20" height="4.5" rx="2"/>
+  <!-- Gavel wearing a mortarboard -->
+  <g transform="translate(25 29) scale(.9) rotate(42)">
+    <rect class="head" x="-8" y="-8" width="16" height="16" rx="2"/>
+    <rect class="ring" x="-11.5" y="-15" width="23" height="7.5" rx="2.6"/>
+    <rect class="ring" x="-11.5" y="7.5" width="23" height="7.5" rx="2.6"/>
+    <rect class="wood" x="8" y="-2.2" width="30" height="4.4" rx="2.2"/>
+    <circle class="ring" cx="38.5" r="2.8"/>
+    <path class="cap" d="M-16-18.5 0-24.5 16-18.5 0-12.5z"/>
+    <path class="tassel" d="M0-18.5 13.5-15.5v7" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle class="tassel-end" cx="13.5" cy="-7.2" r="1.8"/>
+  </g>
+</svg>

@@ -49,6 +49,16 @@ export default class UnsavedForms {
       && this.hasChanges(form));
   }
 
+  // Changes fields of a form that the server already saved in another way, e.g. the color scheme in
+  // the menu of the header, so they are not changes of the user to save
+  updateSaved(form, change) {
+    const unchanged = !this.hasChanges(form);
+    change();
+    if (unchanged) {
+      this.saved.set(form, UnsavedForms.valuesOf(form));
+    }
+  }
+
   hasChanges(form) {
     return this.saved.get(form) !== UnsavedForms.valuesOf(form);
   }

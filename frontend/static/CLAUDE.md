@@ -26,6 +26,13 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   `data-activity-interval` seconds of the `#session_ended` notice of `base.html`, so a session
   that is not trusted does not end while the user types without requests, and shows the notice
   with a link to log in again when the session ended (see "Sessions" in `design/readme.adoc`).
+- `js/header.js`: imported by `site.js`, it applies and saves the color scheme chosen in the menu
+  of the user of the header. The menus are popovers of the browser, without scripts. Its styles are
+  in `css/header.css`, which `site.css` imports.
+- `js/color-scheme.js`: whether the page is dark (`isDark()`) and when that changes
+  (`onSchemeChange()`), by the user or by the system. Scripts that color something that CSS cannot,
+  as the code editors and the diagrams, use it: never `matchMedia('(prefers-color-scheme: dark)')`,
+  which ignores the scheme that the user chose.
 - `js/filter.js`: searches that filter the rows of a list in the page, without asking the server,
   by their words, or by terms that name a field (`searchTerms()`, e.g. `concept:loop` or
   `concept:"nested loops"`). A search ends where its table does, not at the edge of the page: put
@@ -149,8 +156,8 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   closes it (the `closes_in` of its state), [+] opens a new assessment, the dates of the history
   show the earlier ones, read only, and the grade of the student in the section below their name
   follows the answers, with its components; its frame scrolls it sideways only while it
-  is wider than the page, as the one of `ProgressTable`, so its headers stick to the
-  window; the prerequisites to review before the concepts that the student does not achieve
+  is wider than the page, as the one of `ProgressTable` (`js/wide-frame.js`), so its headers
+  stick to the window; the prerequisites to review before the concepts that the student does not achieve
   follow the answers (`showSuggestions()`, from `templates/concept_suggestions.html`), and the
   buttons of the concepts of other courses show in the side panel how the student did there
   (`templates/concept_requisites.html`); and the
@@ -378,8 +385,8 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   Symbols font (`<span class="material-symbols-outlined">person</span>`), which `base.html` loads in every page with one
   subset of the icons that the site uses: two subsets in a page would hide the icons of each other,
   so pages do not load their own. Add new icons to its `icon_names`, in alphabetical order, or the page shows their names as text. The user
-  link of the header shows the full name of the user (or their username), and their photo or the
-  icon of their highest role (`data-role`), with its color.
+  menu of the header shows the full name of the user (or their username) and their roles, and its
+  button their photo or the icon of their highest role (`data-role`), with its color.
 - `initial/`: default code of each language (`solution.c`, `Solution.java`...). The server reads
   it (`ProblemLoader.default_code()`) and sends it in the `initial_code_for` of problems without
   initial code for an enabled language. `initial_code_for` has the files of each language,
@@ -558,6 +565,9 @@ behavior of a page, doing what the user does.
   for larger screens (match existing breakpoints such as `640px` when adjusting old rules),
   flexbox/grid that wraps, relative units (`rem`, `%`, `fr`, `ch`), and no fixed widths that
   overflow a phone screen. Images use `max-width: 100%`.
+- The header of the site stays at the top of the window, but in the page of a problem. What sticks
+  to the top of the window uses `top: var(--sticky-top, 0)` (below the header and a side panel on the
+  top) or `var(--stuck-header)` (below the header), never `top: 0`, which the header covers.
 - Reuse the custom properties declared in `:root` of `site.css` (`--success`, `--error`...)
   instead of hard-coding colors; add new ones there. Colors that differ in the dark scheme are
   `light-dark(light, dark)`; other values that differ, such as lengths, multiply by
