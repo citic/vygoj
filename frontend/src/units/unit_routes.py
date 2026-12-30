@@ -163,11 +163,11 @@ def add_plan(degree_id):
     degree """
     return DegreeController.add_plan(degree_id)
 
-@route('/admin/units/<int:unit_id>/free-plans/new', methods=['POST'])
-def add_free_plan(unit_id):
+@route('/admin/units/<int:unit_id>/<any(service, free):level>-plans/new', methods=['POST'])
+def add_unit_plan(unit_id, level):
     """ Administrator, or the head of the given unit or of one that contains it, adds a study plan
-    to its free courses """
-    return DegreeController.add_free_plan(unit_id)
+    to its service courses or to its free ones """
+    return DegreeController.add_unit_plan(unit_id, level)
 
 @route('/admin/plans/<int:plan_id>', methods=['POST'])
 def edit_plan(plan_id):

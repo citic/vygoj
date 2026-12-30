@@ -194,8 +194,9 @@ class PlanTerm:
     @property
     def shows_credits(self) -> bool:
         """ Whether the pages tell its credits, but the ones of the electives, which are not of the
-        plan """
-        return self.number != ELECTIVES and any(item.shows_credits for item in self.courses)
+        plan, and the ones of a level of service courses, which nobody takes at once """
+        return self.number != ELECTIVES and not self.plan.is_service \
+            and any(item.shows_credits for item in self.courses)
 
     def name(self) -> str:
         """ Return the name of the term, e.g. Term IV """
@@ -212,14 +213,14 @@ def roman_number(number: int) -> str:
 
 def term_name(number: int, plan: StudyPlan) -> str:
     """ Return the name of a term of the plan, from 1, with its number in Roman numerals, as the
-    official documents of the plans, e.g. Term IV, or the one of the electives. The free courses
-    have levels instead, since nobody takes the ones of a term at once: the courses of a series, or
-    no level """
+    official documents of the plans, e.g. Term IV, or the one of the electives. The service and free
+    courses have levels instead, since nobody takes the ones of a term at once: the courses of a
+    series, or no level """
     if number == ELECTIVES:
-        return gettext('Without a level') if plan.is_free else gettext('Electives')
-    if plan.is_free:
-        return gettext('Level %(number)s', number=roman_number(number))
-    return gettext('Term %(number)s', number=roman_number(number))
+        return gettext('Electives') if plan.is_career else gettext('Without a level')
+    if plan.is_career:
+        return gettext('Term %(number)s', number=roman_number(number))
+    return gettext('Level %(number)s', number=roman_number(number))
 
 def copy_courses(source: StudyPlan, plan: StudyPlan):
     """ Give a new plan the emphases and the courses of another one of the same institution, which

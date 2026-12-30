@@ -788,13 +788,6 @@ msgstr ""
 "Una foto de su rostro, para que sus docentes le reconozcan: JPEG, PNG, "
 "WebP o AVIF. Solo pueden verla los usuarios que ingresaron al sistema."
 
-msgid ""
-"A plan of open courses has only courses, whose codes do not end with a "
-"hyphen."
-msgstr ""
-"Un plan de cursos libres solo tiene cursos, cuyas siglas no terminan en "
-"guion."
-
 msgid "A professor is repeated, or no longer is one. Choose them again."
 msgstr "Un docente está repetido, o ya no lo es. Escójalos de nuevo."
 
@@ -1040,6 +1033,11 @@ msgid "Add a study plan to offer courses to people who are in no degree"
 msgstr ""
 "Agregar un plan de estudios para ofrecer cursos a personas que no están "
 "empadronadas en una carrera"
+
+msgid "Add a study plan to offer courses to the degrees of other units"
+msgstr ""
+"Agregar un plan de estudios para ofertar cursos a las carreras de otras "
+"unidades"
 
 msgid "Add a test case"
 msgstr "Agregar un caso de prueba"
@@ -3870,11 +3868,12 @@ msgid "Optional. The code of the campus in the institution, e.g. 11"
 msgstr "Opcional. El código del recinto en la institución, p. ej. 11"
 
 msgid ""
-"Optional. The code of the unit in its institution, e.g. 4207. The one of "
-"the degree of its open courses starts with it."
+"Optional. The code of the unit in its institution, e.g. 4207. The ones of"
+" the degrees of its service and open courses start with it."
 msgstr ""
 "Opcional. El código de la unidad en su institución, p. ej. 4207. Con él "
-"empieza el de la carrera de sus cursos libres."
+"empiezan los de las carreras de sus cursos de servicio y de sus cursos "
+"libres."
 
 msgid "Optional. The first day of the lessons"
 msgstr "Opcional. El primer día de lecciones"
@@ -4935,6 +4934,13 @@ msgstr "Semestral"
 msgid "Separated by spaces, e.g. openid profile email"
 msgstr "Separados por espacios, p. ej. openid profile email"
 
+msgid "Service courses"
+msgstr "Cursos de servicio"
+
+#, python-format
+msgid "Service courses of %(unit)s"
+msgstr "Cursos de servicio de %(unit)s"
+
 msgid "Sessions"
 msgstr "Sesiones"
 
@@ -5987,15 +5993,6 @@ msgstr ""
 
 #, python-format
 msgid ""
-"The degree of the open courses of the unit needs the code %(code)s, which"
-" another degree of the institution has. Change that one first."
-msgstr ""
-"La carrera de los cursos libres de la unidad necesita el código %(code)s,"
-" que ya tiene otra carrera de la institución. Cambie primero el de esa "
-"otra."
-
-#, python-format
-msgid ""
 "The disk of the data folder has %(free)s free, less than "
 "DATA_FOLDER_MIN_FREE (%(minimum)s): runs are judged, but neither saved "
 "nor logged with their code, and the zips, clones, and pulls of the "
@@ -6918,6 +6915,10 @@ msgstr ""
 "El servidor no tiene espacio para guardar su código ahora, intente de "
 "nuevo más tarde"
 
+#, python-format
+msgid "The service courses of %(unit)s are the ones that it teaches."
+msgstr "Los cursos de servicio de %(unit)s son los que imparte ella misma."
+
 msgid "The session ended. Its browser will have to log in again."
 msgstr "La sesión se cerró. Su navegador tendrá que ingresar de nuevo."
 
@@ -7164,6 +7165,11 @@ msgstr "No hay muestras de los días anteriores a hoy."
 msgid "There is a file named %(file)s already"
 msgstr "Ya hay un archivo llamado %(file)s"
 
+msgid ""
+"These are the courses that the unit teaches for the degrees of other "
+"units."
+msgstr "Son los cursos que la unidad imparte para las carreras de otras unidades."
+
 msgid "These assessments do not count in the grade of this course."
 msgstr "Estas evaluaciones no cuentan en la calificación de este curso."
 
@@ -7276,6 +7282,9 @@ msgstr "Esta institución fue eliminada. Escoja otra."
 
 msgid "This page has no information yet."
 msgstr "Esta página aún no tiene información."
+
+msgid "This plan has only courses, whose codes do not end with a hyphen."
+msgstr "Este plan solo tiene cursos, cuyas siglas no terminan en guion."
 
 msgid ""
 "This problem cannot be run because its files exceed the limits of the "
@@ -8524,9 +8533,6 @@ msgstr "un número mayor que 0, hasta 1000000"
 msgid "a percentage from 1 to 100, e.g. 80%"
 msgstr "un porcentaje de 1 a 100, p. ej. 80%"
 
-msgid "a plan of open courses has no emphases"
-msgstr "un plan de cursos libres no tiene énfasis"
-
 msgid "a text"
 msgstr "un texto"
 
@@ -9045,6 +9051,9 @@ msgstr "se había matriculado por su cuenta, y ahora solo usted puede retirarle"
 msgid "this device"
 msgstr "este dispositivo"
 
+msgid "this plan has no emphases"
+msgstr "este plan no tiene énfasis"
+
 msgid "today"
 msgstr "hoy"
 
@@ -9082,6 +9091,14 @@ msgid ""
 msgstr ""
 "su repositorio de estudiante aún no tiene soluciones: cada ejecución de "
 "un problema guarda una versión"
+
+#, python-format
+msgid ""
+"“%(title)s” needs the code %(code)s, which another degree of the "
+"institution has. Change that one first."
+msgstr ""
+"«%(title)s» necesita el código %(code)s, que ya tiene otra carrera de la "
+"institución. Cambie primero el de esa otra."
 
 #~ msgid "Add Course"
 #~ msgstr "Agregar curso"
@@ -10826,3 +10843,39 @@ msgstr ""
 
 #~ msgid "My academic units"
 #~ msgstr "Mis unidades académicas"
+
+#~ msgid ""
+#~ "A plan of open courses has only"
+#~ " courses, whose codes do not end "
+#~ "with a hyphen."
+#~ msgstr ""
+#~ "Un plan de cursos libres solo "
+#~ "tiene cursos, cuyas siglas no terminan"
+#~ " en guion."
+
+#~ msgid ""
+#~ "Optional. The code of the unit in"
+#~ " its institution, e.g. 4207. The one"
+#~ " of the degree of its open "
+#~ "courses starts with it."
+#~ msgstr ""
+#~ "Opcional. El código de la unidad "
+#~ "en su institución, p. ej. 4207. "
+#~ "Con él empieza el de la carrera"
+#~ " de sus cursos libres."
+
+#~ msgid ""
+#~ "The degree of the open courses of"
+#~ " the unit needs the code %(code)s,"
+#~ " which another degree of the "
+#~ "institution has. Change that one first."
+#~ msgstr ""
+#~ "La carrera de los cursos libres de"
+#~ " la unidad necesita el código "
+#~ "%(code)s, que ya tiene otra carrera "
+#~ "de la institución. Cambie primero el "
+#~ "de esa otra."
+
+#~ msgid "a plan of open courses has no emphases"
+#~ msgstr "un plan de cursos libres no tiene énfasis"
+

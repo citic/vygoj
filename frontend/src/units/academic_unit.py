@@ -19,8 +19,8 @@ from users import User, sorted_roles
 # Longest name and acronym of a unit, the sizes of their columns
 MAX_NAME_LENGTH = 128
 MAX_ACRONYM_LENGTH = 16
-# Longest code of a unit, the size of its column. The one of the degree of its free courses, and the
-# ones of their plans, start with it (degrees/free_degree.py), so it leaves room for them
+# Longest code of a unit, the size of its column. The ones of the degrees of its service and free
+# courses, and of their plans, start with it (degrees/unit_degree.py), so it leaves room for them
 MAX_UNIT_CODE_LENGTH = 12
 # Longest addresses of its website and of its logo in another server, the sizes of their columns
 MAX_WEBSITE_LENGTH = 200

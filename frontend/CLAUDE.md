@@ -917,14 +917,18 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     a key of `DEGREE_LEVELS`, and title) and `StudyPlan` (`study_plans` table: code, title, and the
     year and term when it starts). `plan_rows()` tells the state of each plan
     (`PLAN_STATES`) by those starts: never store which one is in force.
-  - `free_degree.py`: `free_degree()`, the degree of the free courses of a unit (#253), the ones of
-    people who are in no degree: a degree of the level `free` (`Degree.is_free`), stored with its
-    first plan and deleted with the last one, so it may have no id, and until then only who manages
-    the unit sees it. Its plans have levels instead of terms, and neither slots nor emphases
-    (`StudyPlan.is_free`). The page of the unit shows its title without the name of the unit
-    (`short_title()`). Its texts in English say _open courses_, never _free_, which would tell that
-    they have no cost (see "Free courses" in `design/readme.adoc`).
-  - `degree_form.py`: `DegreeForm`, `FreeDegreeForm`, without level, and `PlanForm`, with the checks
+  - `unit_degree.py`: `unit_degree()`, the two degrees that every unit has without adding them
+    (`UNIT_LEVELS`): the one of its service courses (`service`, #252), the ones that it teaches for
+    the careers of other units, and the one of its free courses (`free`, #253), the ones of people
+    who are in no degree. Each one is stored with its first plan and deleted with the last one, so
+    it may have no id, and until then only who manages the unit sees it. Their plans have levels
+    instead of terms, and neither slots nor emphases: ask `is_career` for that, and `is_free` only
+    for what is of the free courses alone, as their offers. The sections of the service courses are
+    as the ones of the careers, which share them. The page of the unit shows their titles without
+    the name of the unit (`short_title()`). The texts in English say _open courses_, never _free_,
+    which would tell that they have no cost (see "Service courses" and "Free courses" in
+    `design/readme.adoc`).
+  - `degree_form.py`: `DegreeForm`, `UnitDegreeForm`, without level, and `PlanForm`, with the checks
     of their fields. The page of a unit has all its forms at once, so each field has an id of its
     own (`plan_code`).
   - `degree_controller.py`: `DegreeController`, the changes of the degrees and their plans, also
@@ -940,8 +944,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     requisites, and emphases of a course in a plan, or a slot, whose code ends with a hyphen, e.g.
     `OPT-`, with its own unit; an elective has no term). `PlanCourse.unit` is the unit of the plan,
     and `teaching_unit` the one that teaches the course. Name the terms with `term_name()`, which
-    are levels in a plan of free courses. After a change that takes a course from a plan call
-    `delete_unused_courses()`.
+    are levels in a plan of service or free courses. After a change that takes a course from a plan
+    call `delete_unused_courses()`.
   - `plan_emphasis.py`: `PlanEmphasis` (`plan_emphases` table), an emphasis of a plan, and its form.
     A course without emphases is common to all of them, so delete the ones that are only in an
     emphasis (`own_courses()`) with it. `emphasis_controller.py`: `EmphasisController`, their

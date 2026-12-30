@@ -173,8 +173,8 @@ class PlanImport: # pylint: disable=too-many-instance-attributes
         """ Return the emphases that the text names, between commas or semicolons, the ones of the
         plan, or else new ones, or raise CourseError """
         names = [name for name in map(clean_line, re.split('[,;]', text)) if name]
-        if names and self.plan.is_free:
-            raise CourseError(gettext('a plan of open courses has no emphases'))
+        if names and not self.plan.is_career:
+            raise CourseError(gettext('this plan has no emphases'))
         if any(len(name) > MAX_EMPHASIS_NAME_LENGTH for name in names):
             raise CourseError(gettext('the name of an emphasis has more than %(count)d characters',
                 count=MAX_EMPHASIS_NAME_LENGTH))

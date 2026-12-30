@@ -14,7 +14,7 @@ import support
 from courses.section_calendar import today
 from db import db
 from degrees.degree import Degree, StudyPlan
-from degrees.free_degree import free_code
+from degrees.unit_degree import unit_degree_code
 from units.academic_unit import MAX_ACRONYM_LENGTH, AcademicUnit
 
 app = conftest.app
@@ -161,7 +161,7 @@ def test_title_in_the_page_of_the_unit(client, admin, school, title, shown):
 def test_code(fields, code):
     """ The code is the one of the unit, or else its acronym, or else its id, and leaves room for
     the ones of its plans """
-    assert free_code(AcademicUnit(id=5, **fields)) == (code if fields else 'U599')
+    assert unit_degree_code(AcademicUnit(id=5, **fields), 'free') == (code if fields else 'U599')
 
 def test_who_adds_plans(client, make_user, units, school):
     """ Only who manages the unit adds plans to its free courses """
@@ -231,7 +231,7 @@ def test_import(manager, plan_id):
         return manager.post('/admin/plans/9/import', data={ 'courses': (io.BytesIO(text.encode()),
             'courses.csv') })
     page = send('code,name,credits,term,emphases\nPY-9,Otro,0,1,Web\n').text
-    assert 'a plan of open courses has no emphases' in page
+    assert 'this plan has no emphases' in page
     text = 'code,name,credits,term\nPY-9,Otro,0,II\nPY-1,,0,\n'
     page = send(text)
     assert support.cells(page, 'term') == ['Level II', 'Without a level']

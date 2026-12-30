@@ -45,7 +45,7 @@ class PlanCourseForm(flask_wtf.FlaskForm):
         super().__init__(**kwargs)
         self.term.choices = choices((number, term_name(number, plan))
             for number in [*range(1, terms + 1), ELECTIVES])
-        if plan.is_free:
+        if not plan.is_career:
             self.term.label.text = gettext('Level')
         self.emphases.choices = choices((emphasis.id, emphasis.name)
             for emphasis in plan.emphases)
@@ -59,10 +59,10 @@ class PlanCourseForm(flask_wtf.FlaskForm):
     def check(self, plan: StudyPlan, item: PlanCourse, access: UnitAccess,
             codes: dict | None = None):
         """ Add an error to the form if the plan has the course already, if it has no name nor a
-        unit of the institution, or if any of both is not the one that the course has in the plans
-        of other units, which the user does not manage. Check its requisites too. codes are the ones
-        of the courses that the plan will have, by themselves in lower case, or else the ones that
-        it has """
+        unit of the institution, if any of both is not the one that the course has in the plans of
+        other units, which the user does not manage, or if it is a service course that another unit
+        teaches. Check its requisites too. codes are the ones of the courses that the plan will
+        have, by themselves in lower case, or else the ones that it has """
         if codes is None:
             codes = { other.code.lower(): other.code for other in plan.courses }
         for field in (self.requisites, self.corequisites):
@@ -89,14 +89,20 @@ class PlanCourseForm(flask_wtf.FlaskForm):
             if unit and unit.id != course.unit_id:
                 self.unit.errors.append(gettext('This course is also in study plans that you do'
                     ' not manage, taught by: %(unit)s', unit=course.unit.full_name()))
+        # A code alone takes the course as it is, with its unit
+        teacher = unit if course is None or self.renames(item, course) else course.unit
+        if teacher and not self.unit.errors and plan.is_service \
+                and plan.unit not in teacher.path():
+            self.unit.errors.append(gettext('The service courses of %(unit)s are the ones that it'
+                ' teaches.', unit=plan.unit.full_name()))
 
     def check_code(self, plan: StudyPlan, item: PlanCourse):
         """ Add an error to the code if the requisites of the other courses cannot have it, or if it
-        is the one of a slot among free courses, which nobody has to take """
+        is the one of a slot among service or free courses, which nobody has to complete """
         code = self.code.data
-        if plan.is_free and is_slot(code):
-            self.code.errors.append(gettext('A plan of open courses has only courses, whose codes'
-                ' do not end with a hyphen.'))
+        if not plan.is_career and is_slot(code):
+            self.code.errors.append(gettext('This plan has only courses, whose codes do not end'
+                ' with a hyphen.'))
         if not is_requisite_code(code):
             self.code.errors.append(gettext('A code has no commas, nor "and" or "or" between'
                 ' spaces.'))

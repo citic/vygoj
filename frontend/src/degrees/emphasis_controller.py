@@ -18,10 +18,10 @@ class EmphasisController:
     @staticmethod
     def add_emphasis(plan_id: int):
         """ Add an emphasis to the plan of the given id, whose courses are common to all of them
-        until the user chooses their emphases. The free courses have none, nor the button that adds
-        them """
+        until the user chooses their emphases. The service and free courses have none, nor the
+        button that adds them """
         plan, _ = find_for_change(StudyPlan, plan_id)
-        if plan.is_free:
+        if not plan.is_career:
             flask.abort(404)
         if len(plan.emphases) >= MAX_EMPHASES:
             return refuse({ 'name': gettext('A study plan has at most %(count)d emphases.',

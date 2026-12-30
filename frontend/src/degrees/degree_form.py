@@ -7,8 +7,8 @@ from wtforms import validators
 
 from courses.course_section import TERMS
 from db import db
-from degrees.degree import (DEGREE_LEVELS, FREE_LEVEL, MAX_CODE_LENGTH, MAX_START_YEAR,
-    MAX_TITLE_LENGTH, MIN_START_YEAR, Degree, StudyPlan)
+from degrees.degree import (DEGREE_LEVELS, MAX_CODE_LENGTH, MAX_START_YEAR, MAX_TITLE_LENGTH,
+    MIN_START_YEAR, UNIT_LEVELS, Degree, StudyPlan)
 from forms import choices, clean_line
 
 def code_field(field_id: str) -> wtforms.StringField:
@@ -36,7 +36,7 @@ class DegreeForm(flask_wtf.FlaskForm):
     code = code_field('degree_code')
     level = wtforms.SelectField(lazy_gettext('Degree level'), id='degree_level',
         choices=choices((level, name) for level, name in DEGREE_LEVELS.items()
-            if level != FREE_LEVEL))
+            if level not in UNIT_LEVELS))
     title = title_field('degree_title')
 
     def check(self, degree: Degree):
@@ -44,11 +44,12 @@ class DegreeForm(flask_wtf.FlaskForm):
         if is_code_taken(self.code.data, degree, Degree.institution_id == degree.institution_id):
             self.code.errors.append(gettext('Another degree of the institution has this code.'))
 
-class FreeDegreeForm(DegreeForm):
-    """ The data of the degree of the free courses, whose level never changes (free_degree.py) """
-    code = code_field('free_degree_code')
+class UnitDegreeForm(DegreeForm):
+    """ The data of the degree of the service or free courses of a unit, whose level never changes
+    (degrees/unit_degree.py) """
+    code = code_field('unit_degree_code')
     level = None
-    title = title_field('free_degree_title')
+    title = title_field('unit_degree_title')
 
 class PlanForm(flask_wtf.FlaskForm):
     """ The data of a study plan. Its ids are not the ones of the other forms of the page """

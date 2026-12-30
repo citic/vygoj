@@ -22,13 +22,13 @@ def fixture_unit_id(database) -> int: # pylint: disable=unused-argument
     institution_id = support.add_unit(app, 'Universidad de Costa Rica', acronym='UCR')
     return support.add_unit(app, 'Escuela de Computación', institution_id, acronym='ECCI')
 
-# The rows of the table, without the one of the free courses before they have plans, which who
-# manages the unit always sees
-ROWS = '.degrees tbody tr:not(#degree_free)'
+# The rows of the table, without the ones of the service and free courses before they have plans,
+# which who manages the unit always sees
+ROWS = '.degrees tbody tr:not(#degree_service, #degree_free)'
 
 def open_degrees(page: Page, user, unit_id: int) -> Locator:
     """ Log the user in, open the degrees of the unit, and return the rows of its table, without the
-    one of the free courses """
+    ones of the service and free courses """
     log_in(page, user)
     page.goto(f'/unit/{unit_id}#degrees')
     expect(page.locator('.degrees .add .open_form')).to_be_visible()
@@ -201,7 +201,7 @@ def test_free_courses(page: Page, admin, unit_id):
     form.locator('[type="submit"]').click()
     expect(rows).to_have_count(2)
     expect(free).to_have_count(0)
-    rows.first.locator('[data-form="free_degree_form"]').click()
+    rows.first.locator('[data-form="unit_degree_form"]').click()
     expect(form.locator('[name="title"]')).to_have_value('Open courses of Escuela de Computación')
     expect(form.locator('[name="level"]')).to_have_count(0)
     form.locator('[name="title"]').fill('Cursos libres')
@@ -221,7 +221,7 @@ def test_forms_fit_in_the_page(page: Page, admin, unit_id, width):
     support.add_degree(app, unit_id, plans=PLANS)
     page.set_viewport_size({ 'width': width, 'height': 700 })
     open_degrees(page, admin, unit_id)
-    check_forms_fit(page, page.locator('.degrees .open_form'), 8)
+    check_forms_fit(page, page.locator('.degrees .open_form'), 9)
 
 def test_degrees_of_the_head(page: Page, make_user, unit_id):
     """ Who heads a unit manages its degrees from its row, without the form of the unit """

@@ -197,6 +197,9 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | `test_free_degree.py`
 | The free courses of the academic units (#253): the degree that every unit has for them, who sees it before its first plan stores it, its code, title, and form without level, the last plan, which deletes it, the plans with levels, without slots nor emphases, and their credits, import, and offers, the code of the unit, and the events of the log.
 
+| `test_service_courses.py`
+| The service courses of the academic units (#252): the degree that every unit has for them, stored with its first plan, its code, its plans with levels and only with courses of the unit, also in the import, their offers of a term, whose sections, numbers, and coordinators are the ones of the careers that share a course, and their schedule without neighbors, as the one of the free courses.
+
 | `test_offers.py`
 | The offers of courses of the study plans (#249): the forms that add, change, copy, publish, and delete them, with their errors and limits, the next term that they suggest, the sections that a copy takes, also of the courses that several plans share, the courses that an offer has, who sees the ones in preparation and who changes them, and the events of the log.
 

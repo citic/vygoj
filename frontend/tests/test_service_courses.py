@@ -1,0 +1,246 @@
+""" The service courses of the academic units (#252), the ones that a unit teaches for the careers
+of other units: the degree that every unit has for them, stored with its first study plan and
+deleted with the last one, its plans, with levels instead of terms, which only take courses that the
+unit teaches, and their offers, which share the sections and coordinators of the courses that are
+also in a career of the unit. See "Service courses" in design/readme.adoc """
+import html
+import io
+import json
+import re
+
+import pytest
+
+import conftest
+import support
+from courses.section_calendar import today
+from db import db
+from degrees.degree import Degree, StudyPlan
+from degrees.plan_course import InstitutionCourse
+from units.academic_unit import AcademicUnit
+
+app = conftest.app
+
+SERVICE = { 'code': '420798', 'level': 'service', 'title': 'Service courses of Escuela de'
+    ' Computación' }
+PLAN = { 'code': '42079801', 'title': '', 'start_year': '2026', 'start_term': '' }
+# The service plan of the school. CI-0112 is in its career too, and CI-0203 follows CI-0202
+SERVICE_COURSES = [('CI-0112', 'Programación I', 4, None), ('CI-0202', 'Informática', 4, 1),
+    ('CI-0101', 'Microcomputadores', 3, 1), ('CI-0203', 'Informática II', 4, 2)]
+
+@pytest.fixture(name='school')
+def fixture_school(units) -> int:
+    """ The id of ECCI, whose code is 4207, with a career, whose plan 1 has CI-0112 and CI-0113 """
+    with app.app_context():
+        AcademicUnit.find(units['ECCI']).code = '4207'
+        db.session.commit()
+    support.add_degree(app, units['ECCI'], plans=[{ 'code': '420705', 'start_year': 2017 }])
+    support.add_plan_courses(app, 1, [('CI-0112', 'Programación I', 4, 1),
+        ('CI-0113', 'Programación II', 4, 2)])
+    return units['ECCI']
+
+@pytest.fixture(name='plan_id')
+def fixture_plan_id(school) -> int:
+    """ The study plan in force of the service courses of the school, whose id is 2 """
+    support.add_degree(app, school, plans=[{ 'code': '42079801', 'start_year': 2020 }], **SERVICE)
+    support.add_plan_courses(app, 2, SERVICE_COURSES)
+    return 2
+
+@pytest.fixture(name='manager')
+def fixture_manager(client, admin):
+    """ The administrator logged in """
+    client.login(admin)
+    return client
+
+def plans_url(unit_id: int) -> str:
+    """ Return the URL that adds a plan to the service courses of the unit """
+    return f'/admin/units/{unit_id}/service-plans/new'
+
+def stored() -> dict:
+    """ Return the codes of the plans of each degree of the database, by its level """
+    with app.app_context():
+        return { degree.level: sorted(plan.code for plan in degree.plans)
+            for degree in db.session.scalars(db.select(Degree)) }
+
+def suggested(page: str, url: str) -> dict:
+    """ Return what the button of the page with the URL suggests """
+    button = re.search(f'data-url="?{re.escape(url)}[^"\\s]*"? data-values=\'([^\']*)\'', page)
+    return json.loads(html.unescape(button[1]))
+
+def plain_text(page: str) -> str:
+    """ Return the texts of the page, without its tags """
+    return ' '.join(html.unescape(re.sub('<[^>]*>', '', page)).split())
+
+def add_url(offer_id: int, code: str) -> str:
+    """ Return the URL that adds a section of the course to the offer """
+    course_id = support.institution_course_id(app, code)
+    return f'/admin/offers/{offer_id}/courses/{course_id}/sections/new'
+
+def shown_numbers(response) -> list:
+    """ Return the numbers of the sections of the table of an offer """
+    return re.findall(r'<button [^>]*class="choose code"[^>]*>(\d+)</button>', response.text)
+
+# Degree -------------------------------------------------------------------------------------------
+
+def test_degree_and_its_plans(client, admin, school, log_events):
+    """ Who manages a unit sees the degree of its service courses between its careers and its free
+    courses. Its first plan stores it, and the last one deletes it, both logged """
+    url = f'/unit/{school}'
+    assert '420798' not in client.get(url).text
+    client.login(admin)
+    page = client.get(url).text
+    assert '420798 Service courses Service courses' in plain_text(page)
+    assert page.index('degree_1') < page.index('degree_service') < page.index('degree_free')
+    with app.app_context():
+        year = today().year
+    assert suggested(page, plans_url(school)) == { 'code': '42079801', 'start_year': year }
+    response = client.post(plans_url(school), data=PLAN)
+    assert response.status_code == 200 and 'degree_service' not in response.text
+    # The free courses go on without plans
+    assert 'degree_free' in response.text
+    assert stored() == { 'bachelor': ['420705'], 'service': ['42079801'] }
+    assert suggested(response.text, plans_url(school))['code'] == '42079802'
+    client.logout()
+    assert '420798 Service courses Service courses' in plain_text(client.get(url).text)
+    client.login(admin)
+    assert client.post('/admin/plans/2/delete').status_code == 302
+    assert stored() == { 'bachelor': ['420705'] }
+    assert [(event['data']['action'], event['data'].get('code'))
+        for event in log_events('degree', 'study_plan')] == [('add', '420798'),
+            ('add', '42079801'), ('delete', '42079801'), ('delete', '420798')]
+
+def test_refused_plans(manager, units, school):
+    """ The degree needs its code, and only these two degrees have plans of this kind """
+    support.add_degree(app, units['EF'], code='420798')
+    response = manager.post(plans_url(school), data=PLAN)
+    assert response.status_code == 400
+    assert '“Service courses” needs the code 420798' in response.json['errors']['code']
+    assert 'service' not in stored()
+    for level in ('bachelor', 'x'):
+        url = f'/admin/units/{school}/{level}-plans/new'
+        assert manager.post(url, data=PLAN).status_code in (404, 405)
+    # Nobody chooses the level of a degree
+    response = manager.post(f'/admin/units/{school}/degrees/new', data={ **SERVICE, 'code': '9' })
+    assert response.status_code == 400 and list(response.json['errors']) == ['level']
+
+# Curriculum ---------------------------------------------------------------------------------------
+
+def test_levels(client, admin, school, plan_id):
+    """ The courses are in levels, or without one, with their credits, which nobody sums because
+    nobody takes all of them """
+    for user in (None, admin):
+        if user:
+            client.login(user)
+        page = client.get(f'/unit/{school}?plan={plan_id}').text
+        texts = plain_text(re.search(r'<section class="?curriculum\b.*?</section>', page,
+            re.DOTALL)[0])
+        assert all(text in texts for text in ('Level I CI-0202 4 Informática', 'Level II CI-0203 4',
+            'Without a level CI-0112 4', 'the courses that the unit teaches for the degrees'))
+        assert not [text for text in ('credits', 'Term I', 'Electives', 'OPT-',
+            'Escuela de Computación:', 'Add an emphasis') if text in texts]
+    # A new course has no suggested credits, since the service ones have some
+    assert 'credits' not in suggested(client.get(f'/unit/{school}?plan={plan_id}').text,
+        f'/admin/plans/{plan_id}/courses/new')
+
+def test_courses(manager, units, school, plan_id, log_events):
+    """ The plan only has courses that the unit, or a unit inside it, teaches, and neither slots nor
+    emphases """
+    section_id = support.add_unit(app, 'Sección de Servicio', school)
+    support.add_degree(app, units['EF'], code='1', plans=[{ 'code': '1' }])
+    support.add_plan_courses(app, 3, [('FS-0100', 'Física', 3, 1)])
+    course = { 'code': 'CI-0108', 'name': 'Computación para economistas', 'credits': '4',
+        'unit_id': str(school), 'term': '3', 'requisites': 'CI-0202' }
+    url = f'/admin/plans/{plan_id}/courses/new'
+    # A code alone takes the course that the institution has, with its unit
+    for fields, field in (({ 'unit_id': units['EF'] }, 'unit'), ({ 'unit_id': units['FI'] },
+            'unit'), ({ 'code': 'FS-0100', 'name': '' }, 'unit'), ({ 'code': 'OPT-' }, 'code')):
+        response = manager.post(url, data={ **course, **fields })
+        assert response.status_code == 400 and list(response.json['errors']) == [field], fields
+    assert manager.post(f'/admin/plans/{plan_id}/emphases/new', data={ 'name': 'A' }) \
+        .status_code == 404
+    assert not log_events('plan_course', 'plan_emphasis')
+    response = manager.post(url, data=course)
+    assert response.status_code == 200 and 'Level III' in response.text
+    assert manager.post(url, data={ **course, 'code': 'CI-0109', 'unit_id': section_id }) \
+        .status_code == 200
+
+def test_import(manager, units, plan_id):
+    """ A file of courses follows the same rules """
+    with app.app_context():
+        AcademicUnit.find(units['EF']).course_prefixes = ['FS']
+        db.session.add(StudyPlan(id=9, degree_id=StudyPlan.find(plan_id).degree_id,
+            code='42079802'))
+        db.session.commit()
+    def send(text: str):
+        return manager.post('/admin/plans/9/import', data={ 'courses': (io.BytesIO(text.encode()),
+            'courses.csv') })
+    page = send('code,name,credits,term\nCI-0202,,4,I\nFS-0100,Física,3,\n')
+    result, = support.cells(page, 'result')
+    assert 'The service courses of Escuela de Computación (ECCI) are the ones' in result
+    page = send('code,name,credits,term\nCI-0202,,4,I\nCI-0101,,3,\n')
+    assert support.cells(page, 'term') == ['Level I', 'Without a level']
+
+# Offers -------------------------------------------------------------------------------------------
+
+def test_offers_of_a_term(manager, plan_id):
+    """ The service courses are offered in a term, as the ones of the careers, and never permanently
+    """
+    url = f'/admin/plans/{plan_id}/offers/new'
+    response = manager.post(url, data={ 'year': '', 'term': '', 'duration': 'indefinite' })
+    assert response.status_code == 400
+    assert set(response.json['errors']) == { 'year', 'term', 'duration' }
+    response = manager.post(url, data={ 'year': '2027', 'term': 'I', 'duration': 'semester' })
+    assert response.status_code == 200 and 'Plan 42079801 Service courses' in \
+        plain_text(response.text)
+    assert suggested(response.text, url)['term'] in ('I', 'II')
+
+def test_sections_shared_with_a_career(client, manager, school, plan_id, make_user):
+    """ A course that is also in a career of the unit has the same sections, numbers, and
+    coordinator in the offers of both. The other ones are only in the offer of the service courses
+    """
+    ann = make_user('ann', fullname='Ann Mora', roles=('professor',))
+    career_id, service_id = support.add_offer(app, 1), support.add_offer(app, plan_id)
+    page = manager.get(f'/unit/{school}?offer={service_id}')
+    assert [text.partition(' · ')[0] for text in support.cells(page, 'term')] == ['Level I',
+        'Level I', 'Level II', 'Without a level']
+    data = { 'virtuality': 'in_person', 'schedule': 'L 7-9' }
+    for offer_id, code, number in ((career_id, 'CI-0112', 1), (service_id, 'CI-0112', 2),
+            (service_id, 'CI-0202', 1)):
+        page = manager.get(f'/unit/{school}?offer={offer_id}').text
+        assert suggested(page, add_url(offer_id, code)) == { 'number': f'{number:03}' }
+        assert manager.post(add_url(offer_id, code), data={ **data, 'number': number }) \
+            .status_code == 200
+    course_id = support.institution_course_id(app, 'CI-0112')
+    assert manager.post(f'/admin/offers/{service_id}/courses/{course_id}/coordinator',
+        data={ 'coordinator': 'Ann Mora', 'coordinator_id': ann.id }).status_code == 200
+    client.logout()
+    for offer_id, numbers in ((career_id, ['001', '002']), (service_id, ['001', '001', '002'])):
+        page = client.get(f'/unit/{school}?offer={offer_id}')
+        assert shown_numbers(page) == numbers and page.text.count('Coordinator: Ann Mora') == 2
+    # The sections of a service course are as the ones of a career, not as the free ones
+    assert support.section_values(app, 'is_free', 'modality') == [(False, 'regular')] * 3
+
+@pytest.mark.parametrize('level', ['service', 'free'])
+def test_schedule_without_neighbors(client, school, level):
+    """ Nobody takes at once the courses of a level, so their lessons may be at the same time. Their
+    corequisites may not """
+    support.add_degree(app, school, plans=[{ 'code': '1', 'start_year': 2020 }],
+        **{ **SERVICE, 'level': level })
+    support.add_plan_courses(app, 2, SERVICE_COURSES)
+    support.set_requisites(app, 2, { 'CI-0203': ('', 'CI-0202') })
+    offer_id = support.add_offer(app, 2)
+    page = client.get(f'/unit/{school}?offer={offer_id}').text
+    courses = json.loads(html.unescape(re.search(r"data-courses='([^']*)'", page)[1]))
+    assert not any(course['neighbors'] for course in courses)
+    assert { course['code'] for course in courses if course['corequisites'] } == { 'CI-0202',
+        'CI-0203' }
+
+def test_course_that_no_career_has(manager, school, plan_id):
+    """ A course of the plan stays in the institution, though no career has it, until the plan
+    leaves it """
+    with app.app_context():
+        item_id = next(item.id for item in StudyPlan.find(plan_id).courses
+            if item.code == 'CI-0101')
+    assert manager.post('/admin/plans/1/delete').status_code == 302
+    assert support.count(app, InstitutionCourse) == len(SERVICE_COURSES) and school
+    assert manager.post(f'/admin/plan-courses/{item_id}/delete').status_code == 200
+    assert support.institution_course_id(app, 'CI-0101') is None

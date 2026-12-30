@@ -30,12 +30,14 @@ def share_students(item: PlanCourse, other: PlanCourse) -> bool:
 
 def scheduled_courses(curriculum: Curriculum) -> dict:
     """ Return the courses of the plan, in every emphasis, as {course id: ScheduledCourse}. The
-    slots (e.g. OPT-) are not courses, and the electives, which have no term, have no neighbors """
+    slots (e.g. OPT-) are not courses, and the electives, which have no term, have no neighbors, nor
+    do the service and free courses, whose levels nobody takes at once """
     items = [item for item in curriculum.plan_items if item.course is not None]
     courses = { item.course_id: ScheduledCourse(item.course) for item in items }
     ids = { item.code.lower(): item.course_id for item in items }
     for item, other in itertools.combinations(items, 2):
-        if item.term is not None and item.term == other.term and share_students(item, other):
+        if curriculum.plan.is_career and item.term is not None and item.term == other.term \
+                and share_students(item, other):
             link(courses, 'neighbors', item.course_id, other.course_id)
     for item in items:
         for code in all_codes(parse_requisites(item.corequisites)):

@@ -22,8 +22,9 @@ MAX_TITLE_LENGTH = 200
 # Most degrees of a unit, and most study plans of a degree
 MAX_DEGREES = 50
 MAX_PLANS = 30
-# Level of the degree with the free courses of a unit (degrees/free_degree.py), which nobody chooses
-FREE_LEVEL = 'free'
+# Levels of the degrees that every unit has for its courses out of the careers
+# (degrees/unit_degree.py), which nobody chooses: the service courses and the free ones
+SERVICE_LEVEL, FREE_LEVEL = UNIT_LEVELS = ('service', 'free')
 # Levels of the degrees, from the first one that a student gets, as {value: name}. The free courses
 # may have a cost, so their name does not say free
 DEGREE_LEVELS = {
@@ -31,6 +32,7 @@ DEGREE_LEVELS = {
     'licentiate': lazy_gettext('Licentiate degree'),
     'master': lazy_gettext("Master's degree"),
     'doctorate': lazy_gettext('Doctorate'),
+    SERVICE_LEVEL: lazy_gettext('Service courses'),
     FREE_LEVEL: lazy_gettext('Open courses'),
 }
 # Range of the years when the plans start. There are plans older than the judge
@@ -75,19 +77,31 @@ class Degree(db.Model):
         return db.session.get(Degree, degree_id) if is_id(degree_id) else None
 
     @property
+    def is_career(self) -> bool:
+        """ Whether students complete it, instead of being the one of the service or free courses of
+        its unit (UNIT_LEVELS) """
+        return self.level not in UNIT_LEVELS
+
+    @property
     def is_free(self) -> bool:
-        """ Whether it is the degree of the free courses of its unit, not a career """
+        """ Whether it is the degree of the free courses of its unit """
         return self.level == FREE_LEVEL
+
+    @property
+    def is_service(self) -> bool:
+        """ Whether it is the degree of the courses that its unit teaches for the careers of others
+        """
+        return self.level == SERVICE_LEVEL
 
     def full_name(self) -> str:
         """ Return the code and the title of the degree """
         return f'{self.code} {self.title}'
 
     def short_title(self) -> str:
-        """ Return the title for the page of the unit, where the one of the free courses does not
-        repeat the name of the unit, unless somebody wrote another one """
-        if self.is_free and self.title in free_titles(self.unit):
-            return str(DEGREE_LEVELS[FREE_LEVEL])
+        """ Return the title for the page of the unit, where the ones of the service and free
+        courses do not repeat the name of the unit, unless somebody wrote another one """
+        if not self.is_career and self.title in unit_degree_titles(self.unit, self.level):
+            return str(DEGREE_LEVELS[self.level])
         return self.title
 
     def short_name(self) -> str:
@@ -152,14 +166,25 @@ class StudyPlan(db.Model):
         return self.degree.unit
 
     @property
+    def is_career(self) -> bool:
+        """ Whether students complete it. The plans of the service and free courses have levels
+        instead of terms, and neither slots nor emphases """
+        return self.degree.is_career
+
+    @property
     def is_free(self) -> bool:
         """ Whether its courses are the free ones of its unit """
         return self.degree.is_free
 
-    def is_only_free(self) -> bool:
-        """ Return whether it is the only plan of the free courses of its unit, whose degree is
-        stored, and deleted, with it """
-        return self.is_free and len(self.degree.plans) == 1
+    @property
+    def is_service(self) -> bool:
+        """ Whether its courses are the ones that its unit teaches for the careers of others """
+        return self.degree.is_service
+
+    def keeps_degree(self) -> bool:
+        """ Return whether it is the only plan of the service or free courses of its unit, whose
+        degree is stored, and deleted, with it """
+        return not self.is_career and len(self.degree.plans) == 1
 
     def start_date(self) -> datetime.date | None:
         """ Return the day when the plan starts, estimated from its term (TERM_MONTHS), or None if
@@ -181,33 +206,36 @@ class StudyPlan(db.Model):
         return { 'code': self.code, 'title': self.title, 'start_year': self.start_year,
             'start_term': self.start_term }
 
-def free_title(unit: AcademicUnit) -> str:
-    """ Return the title of a new degree of the free courses of the unit """
-    return gettext('Open courses of %(unit)s', unit=unit.name)[:MAX_TITLE_LENGTH]
+def unit_degree_title(unit: AcademicUnit, level: str) -> str:
+    """ Return the title of a new degree of the unit of the given level, one of UNIT_LEVELS """
+    title = gettext('Open courses of %(unit)s', unit=unit.name) if level == FREE_LEVEL \
+        else gettext('Service courses of %(unit)s', unit=unit.name)
+    return title[:MAX_TITLE_LENGTH]
 
-def free_titles(unit: AcademicUnit) -> set:
+def unit_degree_titles(unit: AcademicUnit, level: str) -> set:
     """ Return that title in each language, since the database has it in the one of who added it """
     titles = set()
     for language in LANGUAGES:
         with force_locale(language):
-            titles.add(free_title(unit))
+            titles.add(unit_degree_title(unit, level))
     return titles
 
 db.Index('degrees_code_key', Degree.institution_id,
     db.func.lower(Degree.code), unique=True)
-# A unit has one degree of free courses at most
-db.Index('degrees_free_key', Degree.unit_id, unique=True,
-    postgresql_where=sqlalchemy.text(f"level = '{FREE_LEVEL}'"))
+# A unit has one degree of service courses, and one of free courses, at most
+db.Index('degrees_unit_level_key', Degree.unit_id, Degree.level, unique=True,
+    postgresql_where=sqlalchemy.text(f"level IN ('{SERVICE_LEVEL}', '{FREE_LEVEL}')"))
 db.Index('study_plans_code_key', StudyPlan.degree_id, db.func.lower(StudyPlan.code), unique=True)
 
 def degrees_of(unit: AcademicUnit) -> list:
     """ Return the degrees that the unit offers, by their levels and titles """
-    degrees = db.session.scalars(db.select(Degree)
+    return sorted(db.session.scalars(db.select(Degree)
         .where(Degree.unit_id == unit.id)
-        .options(selectinload(Degree.plans))).all()
-    levels = list(DEGREE_LEVELS)
-    return sorted(degrees, key=lambda degree: (levels.index(degree.level),
-        fold(degree.title), degree.code))
+        .options(selectinload(Degree.plans))), key=degree_order)
+
+def degree_order(degree: Degree) -> tuple:
+    """ Return the sort key of a degree among the ones of its unit """
+    return (list(DEGREE_LEVELS).index(degree.level), fold(degree.title), degree.code)
 
 def units_with_degrees() -> set:
     """ Return the ids of the units that offer degrees, which are not deleted """

@@ -579,6 +579,34 @@ def test_free_offers(empty_database):
         assert connection.scalars(sqlalchemy.text(
             'SELECT id FROM teaching_teams ORDER BY id')).all() == [2, 3]
 
+# Revision before the service courses of the units, and the one of its migration
+BEFORE_SERVICE_COURSES = '3f9c62e8a0d4'
+SERVICE_COURSES = 'b6d1f04c93e7'
+
+def test_service_courses(empty_database):
+    """ The migration lets a unit have a degree of service courses beside the one of free courses,
+    and only one of each. Its downgrade makes careers of the former """
+    flask_db, engine = empty_database
+    process = flask_db('upgrade', SERVICE_COURSES)
+    assert process.returncode == 0, process.stderr
+    add = sqlalchemy.text("INSERT INTO degrees (unit_id, institution_id, code, level, title)"
+        " VALUES (1, 1, :code, :level, 'x')")
+    with engine.begin() as connection:
+        connection.execute(sqlalchemy.text("INSERT INTO academic_units (id, name, skips_holy_week,"
+            " course_prefixes) VALUES (1, 'UCR', false, '{}')"))
+        connection.execute(add, [{ 'code': level, 'level': level }
+            for level in ('bachelor', 'free', 'service')])
+        connection.execute(add, { 'code': '1', 'level': 'bachelor' })
+    for level in ('free', 'service'):
+        with pytest.raises(sqlalchemy.exc.IntegrityError), engine.begin() as connection:
+            connection.execute(add, { 'code': '2', 'level': level })
+    process = flask_db('downgrade', BEFORE_SERVICE_COURSES)
+    assert process.returncode == 0, process.stderr
+    with engine.connect() as connection:
+        assert connection.scalars(sqlalchemy.text(
+            "SELECT level FROM degrees WHERE code IN ('free', 'service') ORDER BY code")).all() \
+            == ['free', 'bachelor']
+
 def test_sections_with_the_same_code_stop_the_migration(empty_database):
     """ The migration stops, and tells which, if a section that nobody opened has the code of one of
     a repo, since both would be the same one """

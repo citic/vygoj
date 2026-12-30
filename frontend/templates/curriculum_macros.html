@@ -89,13 +89,13 @@
             </li>
 {%- endmacro %}
 
-{#- The emphases of the plan, none for the free courses, as links that show the curriculum in each one, after the one of the
+{#- The emphases of the plan, none for the service and free courses, as links that show the curriculum in each one, after the one of the
     courses that all of them share, with the buttons that change the one that shows and add another
     one for who changes the plan #}
 {%- macro emphasis_links(it) %}
 {%- macro add_button() %}<button type="button" class="open_form button outline confirm small" data-form="emphasis_form" data-url="{{ url_for('add_plan_emphasis', plan_id=it.plan.id) }}" hidden>+ {{ _('Add an emphasis') }}</button>{% endmacro %}
 {%- if not it.emphases %}
-{%-   if it.can_edit and not it.plan.is_free %}
+{%-   if it.can_edit and it.plan.is_career %}
             <div class="emphasis_choice">
               <p class="add_emphasis">{{ add_button() }}</p>
             </div>
@@ -121,9 +121,10 @@
 {%- endmacro %}
 
 {#- The credits of the plan, and the ones of each unit that teaches its courses, which are the legend of
-    the colors of the boxes. The ones of free courses without credits are only the legend #}
+    the colors of the boxes. The ones of service courses, which nobody takes all, and of free courses
+    without credits, are only the legend #}
 {%- macro credits_legend(it) %}
-{%- set has_credits = it.credits or not it.plan.is_free %}
+{%- set has_credits = it.plan.is_career or it.plan.is_free and it.credits %}
 {%- if has_credits or it.unit_credits %}
             <ul class="unit_credits">
 {%-   if has_credits %}
@@ -148,9 +149,9 @@
 {%- elif not it.can_edit %}
             <p class="empty">{{ _('The plan has no courses yet.') }}</p>
 {%- else %}
-            <p class="empty">{{ _('The plan has no courses yet. Add them to a level, or without one, or import all of them from a file.') if it.plan.is_free else _('The plan has no courses yet. Add the ones of its first term, or import all of them from a file.') }}</p>
+            <p class="empty">{{ _('The plan has no courses yet. Add them to a level, or without one, or import all of them from a file.') if not it.plan.is_career else _('The plan has no courses yet. Add the ones of its first term, or import all of them from a file.') }}</p>
 {%-   call macros.review_form(url_for('import_plan', plan_id=it.plan.id), _('Import courses'), _('File of courses'), 'courses', level=4) %}
-{%-     call macros.table_file('courses_file', 'courses', _('A CSV or TSV file with a row per course and the columns code, name, credits, and term, the number of its level, or nothing for a course without a level. And optionally unit, the acronym or name of the academic unit that teaches it, or else the letters of the code tell it; and requisites and corequisites, the codes of the courses.') if it.plan.is_free else _('A CSV or TSV file with a row per course and the columns code, name, credits, and term, the number of its term, or nothing for an elective. And optionally unit, the acronym or name of the academic unit that teaches it, or else the letters of the code tell it; requisites and corequisites, the codes of the courses; and emphases, the names of the ones that have it, or nothing if it is common to all of them.'), 'curriculum', required=true) %}
+{%-     call macros.table_file('courses_file', 'courses', _('A CSV or TSV file with a row per course and the columns code, name, credits, and term, the number of its level, or nothing for a course without a level. And optionally unit, the acronym or name of the academic unit that teaches it, or else the letters of the code tell it; and requisites and corequisites, the codes of the courses.') if not it.plan.is_career else _('A CSV or TSV file with a row per course and the columns code, name, credits, and term, the number of its term, or nothing for an elective. And optionally unit, the acronym or name of the academic unit that teaches it, or else the letters of the code tell it; requisites and corequisites, the codes of the courses; and emphases, the names of the ones that have it, or nothing if it is common to all of them.'), 'curriculum', required=true) %}
 {{- macros.review_button() }}
 {%-     endcall %}
 {%-   endcall %}
@@ -186,7 +187,7 @@
 {%- endif %}
             <template id="course_form">
               <form class="floating_form" aria-label="{{ _('Course of the plan') }}">
-                <div class="field search_field code">{{ it.form.code.label }} {{ it.form.code(autocomplete='off', placeholder=_('e.g. MA-0291') if it.plan.is_free else _('e.g. MA-0291 or OPT-')) }}</div>
+                <div class="field search_field code">{{ it.form.code.label }} {{ it.form.code(autocomplete='off', placeholder=_('e.g. MA-0291') if not it.plan.is_career else _('e.g. MA-0291 or OPT-')) }}</div>
 {{- degree_macros.floating_field(it.form.credits, min=0, max=it.max_credits) }}
 {{- degree_macros.floating_field(it.form.term) }}
 {{- degree_macros.floating_field(it.form.name) }}
