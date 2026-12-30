@@ -29,11 +29,14 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
 - `js/header.js`: imported by `site.js`, it applies and saves the color scheme chosen in the menu
   of the user of the header. The menus are popovers of the browser, without scripts. Its styles are
   in `css/header.css`, which `site.css` imports.
-- `js/header-menus.js`: imported by `site.js`, it asks for the lists of the menus of courses and
-  units of the header when they open (`data-url` of `.list`), and saves their stars
+- `js/header-menus.js`: imported by `site.js`, it asks for the lists of the menus of courses,
+  units, and deadlines of the header when they open (`data-url` of `.list`), and saves their stars
   (`aria-pressed`). The other menus of a narrow window are in `.site_menus`, a popover there and a
   part of the bar in a wide one: the 641 pixels of the script and of `css/header.css` are the same
   (see "Header of the site" in `design/readme.adoc`).
+- `js/deadline-count.js`: `DeadlineCount`, the badge of the menu of deadlines, whose count the tab
+  keeps some minutes (`sessionStorage`). A page whose exercise gets another grade sends
+  `GRADED_EVENT` to the window (see "Menu of deadlines" in `design/readme.adoc`).
 - `js/color-scheme.js`: whether the page is dark (`isDark()`) and when that changes
   (`onSchemeChange()`), by the user or by the system. Scripts that color something that CSS cannot,
   as the code editors and the diagrams, use it: never `matchMedia('(prefers-color-scheme: dark)')`,

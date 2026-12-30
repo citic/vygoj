@@ -356,6 +356,9 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | `test_section_deadlines.py`
 | The deadlines that the professor of a section sets by hand (#214): their values, the materials that take each one, the sections of the contents that follow their last exercise, the minute when they close, their changes in the contents of the course, the cells that the server answers, the log, and the automatic ones that come back, the sections without start date, the changes that are not valid, who makes them, and the update of the section, which keeps them. It uses the helpers of `test_material_dates.py`.
 
+| `test_deadline_menu.py`
+| The menu of deadlines of the header (#250): the exercises that a student has not passed and that close in the next days, the near ones apart, without the ones that have no points, the ones that have not opened, the extensions, the archived sections, the courses that the user also teaches, the ones that it leaves out, the count of the badge, and who has the menu.
+
 | `test_deadline_shift.py`
 | The shift of the deadlines that follow the one that the professor of a section changes (#235): the ones that shift by their dates, and the ones that stay, their starts, the time of their days, an exam that moves to an earlier date, the shifts taken back, the dates by hand of before, where the new ones are set, the changes that are refused, and the ones that arrive twice, the cells that the server answers, and the log. Also the opening of a material that changes by hand, alone or with its deadline, to a later or an earlier date, and the warning of the ones that did not move. It uses the helpers of `test_material_dates.py` and `test_section_deadlines.py`.
 
@@ -515,6 +518,9 @@ The tests of the client are in `browser/` (<<browser>>):
 
 | `browser/test_section_units.py`
 | The field of the academic units of a section: the ones found while the professor writes, chosen with the keyboard and the mouse, and removed, the ones of each institution, a text that is not a unit, a search that fails, the most units, and the values that the browser remembers, which are not trusted.
+
+| `browser/test_deadline_menu.py`
+| The menu of deadlines of the header (#250): its dates with the time left, its badge, which a tab keeps some minutes, does not take from another user, asks for again when the student passes a problem, and corrects when the menu opens, a count that fails, a deadline of the menu that passes without closing the problem of the page, and its place in a phone. It uses the helpers of `test_deadline_menu.py`.
 
 | `browser/test_header.py`
 | The header of the site stays at the top of the window, but not in the page of a problem, its menus fit in the window and close each other, a phone gathers them in a button, and the headers of the tables stick below it, also in a table wider than the page. The color scheme of the menu applies at once, stays in the next pages, and reaches the preferences, the code editors, and the Mermaid diagrams, and the menu says when it is not saved. The menus of courses and units ask for their lists when they open, keep the stars, also with the keyboard, and tell their errors. The logout asks before it deletes an unsaved solution.

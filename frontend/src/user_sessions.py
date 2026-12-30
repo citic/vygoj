@@ -25,7 +25,7 @@ MAX_USER_AGENT_LENGTH = 256
 # Endpoints that the pages ask for by themselves, which are not activity of the user: the status of
 # the backends, which every page asks for every minute, and the refreshes of the monitor of the
 # administrators would keep a forgotten session active
-PASSIVE_ENDPOINTS = ('get_status', 'get_monitor_state', 'get_monitor_days')
+PASSIVE_ENDPOINTS = ('get_status', 'get_deadline_count', 'get_monitor_state', 'get_monitor_days')
 # Longest time between two signals of the activity of the user in a page (session-activity.js),
 # which is also at most a third of SESSION_IDLE_MINUTES
 MAX_ACTIVITY_INTERVAL = datetime.timedelta(minutes=5)

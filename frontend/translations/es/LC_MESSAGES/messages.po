@@ -336,6 +336,10 @@ msgid "%(jobs)s of %(slots)s running"
 msgstr "%(jobs)s de %(slots)s en ejecución"
 
 #, python-format
+msgid "%(menu)s, closing soon: %(count)s"
+msgstr "%(menu)s, cierran pronto: %(count)s"
+
+#, python-format
 msgid "%(month)s-%(day)s"
 msgstr "%(day)s-%(month)s"
 
@@ -1220,6 +1224,12 @@ msgid ""
 "whole year"
 msgstr "Una oferta sin año es permanente, y una sin ciclo es de todo el año"
 
+#, python-format
+msgid "And %(num)d more that closes later."
+msgid_plural "And %(num)d more that close later."
+msgstr[0] "Y %(num)d más que cierra después."
+msgstr[1] "Y %(num)d más que cierran después."
+
 msgid "Annual"
 msgstr "Anual"
 
@@ -1661,6 +1671,9 @@ msgstr "Cerrar el panel"
 msgid "Closed %(time)s ago"
 msgstr "Cerró hace %(time)s"
 
+msgid "Closing soon"
+msgstr "Cierran pronto"
+
 msgid "Code"
 msgstr "Código"
 
@@ -1938,6 +1951,9 @@ msgstr "Día %(number)s"
 
 msgid "Deadline"
 msgstr "Fecha límite"
+
+msgid "Deadlines"
+msgstr "Entregas"
 
 msgid "Default"
 msgstr "Predeterminado"
@@ -3377,6 +3393,9 @@ msgstr "Nueva unidad de %(unit)s"
 msgid "Next"
 msgstr "Siguiente"
 
+msgid "Next 14 days"
+msgstr "Próximos 14 días"
+
 msgid "No"
 msgstr "No"
 
@@ -3417,6 +3436,9 @@ msgstr "Sin fecha límite"
 
 msgid "No errors"
 msgstr "Sin errores"
+
+msgid "No exercise that you have not passed closes in the next 14 days."
+msgstr "Ningún ejercicio por aprobar cierra en los próximos 14 días."
 
 msgid "No lessons in Holy Week"
 msgstr "Sin lecciones en Semana Santa"
@@ -3955,6 +3977,10 @@ msgid "Page"
 msgstr "Página"
 
 #, python-format
+msgid "Page %(number)s"
+msgstr "Página %(number)s"
+
+#, python-format
 msgid "Page %(page)d of %(pages)d"
 msgstr "Página %(page)d de %(pages)d"
 
@@ -4100,6 +4126,10 @@ msgstr "Imprimir"
 
 msgid "Problem"
 msgstr "Problema"
+
+#, python-format
+msgid "Problem %(number)s"
+msgstr "Problema %(number)s"
 
 msgid "Problem information"
 msgstr "Información del problema"
@@ -4847,6 +4877,9 @@ msgstr ""
 
 msgid "See all the courses"
 msgstr "Ver todos los cursos"
+
+msgid "See my courses"
+msgstr "Ver mis cursos"
 
 msgid "See the courses of the offer"
 msgstr "Ver los cursos de la oferta"

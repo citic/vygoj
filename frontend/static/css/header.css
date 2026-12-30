@@ -348,6 +348,51 @@
   }
 }
 
+/* An exercise of the menu of deadlines: its title, where it is, and at the end of the row its
+   deadline and the time left, in the color of its urgency (site.css, material-dates.js). What has
+   not opened has no link, and looks as in the contents of a course */
+.header_menu .deadline {
+  & .unopened {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 0.625rem;
+    min-width: 0;
+  }
+
+  & .title {
+    color: CanvasText;
+  }
+
+  & .unopened .title {
+    color: var(--muted-text);
+  }
+
+  & .finish {
+    flex: none;
+    color: var(--urgency-color);
+    font-size: 0.9375rem;
+    font-weight: 700;
+    text-align: end;
+    white-space: nowrap;
+
+    & .time_left {
+      display: block;
+      font-size: 0.875rem;
+      font-weight: 400;
+    }
+  }
+
+  & .start .time_left {
+    display: none;
+  }
+
+  /* It closed while the menu is open */
+  &[data-state="closed"] :is(.title, .finish) {
+    color: var(--muted-text);
+  }
+}
+
 /* The link to all the courses or institutions, below their list */
 .header_menu .all {
   color: var(--label-color);
@@ -372,6 +417,10 @@
 
   .shortcut[popovertarget="units_menu"] {
     anchor-name: --units-button;
+  }
+
+  .shortcut[popovertarget="deadlines_menu"] {
+    anchor-name: --deadlines-button;
   }
 
   .shortcut[popovertarget="settings_menu"] {
@@ -405,6 +454,10 @@
 
   #units_menu {
     position-anchor: --units-button;
+  }
+
+  #deadlines_menu {
+    position-anchor: --deadlines-button;
   }
 
   #settings_menu {
@@ -461,6 +514,11 @@
   .shortcuts > .more {
     display: none;
   }
+}
+
+/* The point of the button of a narrow window, only while a menu inside has a badge */
+.site_header:not(:has(.site_menus .shortcut > .badge:not([hidden]))) .more .badge {
+  display: none;
 }
 
 @media (width < 641px) {

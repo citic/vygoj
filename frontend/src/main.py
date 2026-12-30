@@ -36,6 +36,7 @@ from courses.section_update import SectionUpdateController
 from courses.student_review import ReviewController
 from courses.student_sections import SectionChoiceController
 from limits import Limits
+from menus.deadline_menu import header_user
 from menus.menu_controller import MenuController
 from pages.page_controller import PageController
 from pages.page_info import PageInfoController
@@ -93,11 +94,11 @@ app.jinja_env.globals.update(storage_owner=storage_owner, activity_interval=acti
 app.jinja_env.globals.update(avatar_url=avatar_url)
 # The pages with academic units show their logos (units/unit_logo.py)
 app.jinja_env.globals.update(logo_src=logo_src, logo_unit=logo_unit)
-# The header also has the name of the site, the menu of the logged user, whose link to their page
-# needs their id, and the reports for the administrators (templates/site_header.html). TODO(jhc):
-# let each installation choose its name
+# The header also has the name of the site, the menus of the logged user, which need their id and
+# whether they are a student of a section (menus/deadline_menu.py), and the reports for the
+# administrators (templates/site_header.html). TODO(jhc): let each installation choose its name
 app.jinja_env.globals.update(SITE_NAME=lazy_gettext('Vygotsky Online Judge'),
-    logged_id=User.logged_id, report_summary=Reports.summary)
+    header_user=header_user, report_summary=Reports.summary)
 # The header of a course shows the names of its instructors (courses/instructor.py)
 app.jinja_env.globals.update(course_instructors=course_instructors)
 
@@ -673,6 +674,16 @@ def get_unit_menu():
 def star_unit(unit_id):
     """ User gave a star to an academic unit in the menu of the header, or took it """
     return MenuController.star_unit(unit_id)
+
+@app.route('/menu/deadlines')
+def get_deadline_menu():
+    """ The menu of deadlines of the header opened, and asks for its list """
+    return MenuController.get_deadlines()
+
+@app.route('/menu/deadlines/count')
+def get_deadline_count():
+    """ A page asks how many deadlines of its user are near, for the badge of the header """
+    return MenuController.count_deadlines()
 
 @app.route('/user/session/<int:session_id>/end', methods=['POST'])
 def end_user_session(session_id):

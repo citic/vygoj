@@ -25,6 +25,7 @@
     last button opens, and wide ones show it as a part of the bar, never as a popover (header.css).
     A visitor has a single one, which always fits #}
 {%- set is_admin = logged and 'admin' in logged.roles %}
+{%- set user = header_user() %}
 {%- if is_admin %}
 {%-   set severity, count = report_summary() %}
 {%- endif %}
@@ -52,6 +53,19 @@
               </ul>
             </section>
           </li>
+{%- if user and user.is_student %}
+          {#- What closes soon, for who is enrolled in a section, whatever their roles are. The badge
+              counts the ones whose deadlines are near (deadline-count.js) #}
+          <li>
+            <button type="button" class="shortcut" popovertarget="deadlines_menu" title="{{ _('Deadlines') }}" data-count-url="{{ url_for('get_deadline_count') }}"><span class="icon material-symbols-outlined" aria-hidden="true">event</span><span class="caption">{{ _('Deadlines') }}</span><span class="badge" data-severity="error" aria-hidden="true" hidden></span></button>
+            <section id="deadlines_menu" class="header_menu" popover aria-label="{{ _('Deadlines') }}">
+              <div class="list" data-url="{{ url_for('get_deadline_menu') }}" aria-live="polite"></div>
+              <ul class="all">
+                <li><a href="{{ url_for('get_index', _anchor='enrolled_courses') }}"><span class="icon material-symbols-outlined" aria-hidden="true">chevron_right</span><span class="caption">{{ _('See my courses') }}</span></a></li>
+              </ul>
+            </section>
+          </li>
+{%- endif %}
         </ul>
 {%- if is_admin %}
         <ul class="shortcuts common">
@@ -96,7 +110,6 @@
 {%-   set role = roles|last %}
 {%-   set role_icon = {'student': 'person', 'assistant': 'group', 'professor': 'contact_emergency', 'staff': 'supervisor_account', 'admin': 'engineering'}[role] %}
 {%-   set name = logged.fullname or logged.email %}
-{%-   set user_id = logged_id() %}
         <li>
           <button type="button" class="shortcut user" popovertarget="user_menu" data-role="{{ role }}" title="{{ name }}" aria-label="{{ _('Menu of %(name)s', name=name) }}">
 {%-   if logged.avatar_guid %}
@@ -114,8 +127,8 @@
 {%-   endif %}
             </p>
             <ul>
-{%-   if user_id %}
-              <li><a href="{{ url_for('get_user_page', user_id=user_id) }}"><span class="icon material-symbols-outlined" aria-hidden="true">person</span><span class="caption">{{ _('My page') }}</span></a></li>
+{%-   if user %}
+              <li><a href="{{ url_for('get_user_page', user_id=user.id) }}"><span class="icon material-symbols-outlined" aria-hidden="true">person</span><span class="caption">{{ _('My page') }}</span></a></li>
 {%-   endif %}
               <li><a href="{{ url_for('user', _anchor='resume') }}"><span class="icon material-symbols-outlined" aria-hidden="true">contact_page</span><span class="caption">{{ _('Résumé') }}</span></a></li>
               <li><a href="{{ url_for('user') }}"><span class="icon material-symbols-outlined" aria-hidden="true">tune</span><span class="caption">{{ _('Preferences') }}</span></a></li>
@@ -142,9 +155,9 @@
         <li class="more">
           <button type="button" class="shortcut" popovertarget="site_menus" title="{{ _('More menus') }}" aria-label="{{ _('More menus') }}">
             <span class="icon material-symbols-outlined" aria-hidden="true">menu</span>
-{%-   if is_admin and count %}
-            <span class="badge" data-severity="{{ severity }}" aria-hidden="true"></span>
-{%-   endif %}
+            {#- A point while a menu inside has a badge (header.css), in the color of the reports or
+                of the deadlines #}
+            <span class="badge" data-severity="{{ severity if is_admin and count else 'error' }}" aria-hidden="true"></span>
           </button>
         </li>
 {%- else %}

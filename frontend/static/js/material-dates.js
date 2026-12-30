@@ -34,7 +34,7 @@ const HOUR = 3600;
 // each hour, unless the user passed its material
 const BLINK_HOURS = 24;
 // Event of the element with the dates of a material (data-state) whose deadline passes while the
-// page is open, which reaches the document
+// page is open
 const CLOSED_EVENT = 'materialclosed';
 
 // When the server sent each date of the page, in milliseconds, WeakMap of HTMLTimeElement to
@@ -151,7 +151,7 @@ function showUrgency(element, seconds) {
     delete dataset.urgency;
     if (dataset.state !== 'closed') {
       dataset.state = 'closed';
-      element.dispatchEvent(new CustomEvent(CLOSED_EVENT, { bubbles: true }));
+      element.dispatchEvent(new CustomEvent(CLOSED_EVENT));
     }
     return;
   }
@@ -188,8 +188,9 @@ function showTimeLeft() {
 
 // Shows the notice of a problem or page whose deadline passed (closed_notice of macros.html), and
 // calls the function that leaves it to be read only, now or when the deadline passes while the
-// page is open. Only the pages whose deadline stops the user have the notice, not the review of a
-// student
+// page is open: its own one (material_dates of macros.html), not the one of another exercise in the
+// menu of deadlines of the header. Only the pages whose deadline stops the user have the notice,
+// not the review of a student
 export function whenClosed(close) {
   const notice = document.getElementById('closed_notice');
   if (!notice) {
@@ -199,10 +200,11 @@ export function whenClosed(close) {
     notice.hidden = false;
     close();
   };
-  if (!notice.hidden || document.querySelector('.material_dates')?.dataset.state === 'closed') {
+  const dates = document.querySelector('.material_dates');
+  if (!notice.hidden || dates?.dataset.state === 'closed') {
     show();
   } else {
-    document.addEventListener(CLOSED_EVENT, show, { once: true });
+    dates?.addEventListener(CLOSED_EVENT, show, { once: true });
   }
 }
 

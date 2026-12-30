@@ -1,0 +1,40 @@
+{#- The lists of the menu of deadlines of the header, a fragment that header-menus.js puts in it: the
+    exercises that the logged user has not passed (menus/deadline_menu.py), first the ones whose
+    deadlines are near, which the header counts (data-count, deadline-count.js). material-dates.js
+    writes their dates and the time left, and colors them by it, as in the contents of a course.
+    What has not opened, e.g. an exam, tells when it does, and has no link until then #}
+{% import 'macros.html' as macros %}
+{#- What the row of a deadline tells: its exercise, where it is, when it opens until then, and when
+    it closes #}
+{%- macro deadline_texts(deadline, dates) %}
+        <span class="caption"><span class="title"{{ macros.content_lang(deadline.course) }}>{{ deadline.material.title or deadline.material.folder or deadline.material.name }}</span> <small class="place">{{ deadline.course.name }} · {{ _('Page %(number)s', number=deadline.number) if deadline.material.type == 'page' else _('Problem %(number)s', number=deadline.number) }}</small>
+{%-   if dates.state == 'waiting' %} <small class="start">{{ _('Opens') }}: {{ macros.shown_time(dates.start, compact=true) }}</small>{% endif %}</span>
+        <span class="finish">{{ macros.shown_time(dates.finish, compact=true) }}</span>
+{%- endmacro %}
+{%- set soon, later = it.menu.groups() %}
+<section class="deadlines" data-count="{{ it.menu.count() }}">
+{%- for name, title, deadlines in [('soon_deadlines', _('Closing soon'), soon), ('later_deadlines', _('Next 14 days'), later)] if deadlines %}
+  <h2 id="{{ name }}_title">{{ title }}</h2>
+  <ul class="{{ name }}" aria-labelledby="{{ name }}_title">
+{%-   for deadline in deadlines %}
+{%-     set dates = deadline.shown() %}
+    <li class="deadline" data-state="{{ dates.state }}" data-urgency="{{ dates.urgency }}">
+{%-     if deadline.is_open() %}
+      <a href="{{ deadline.material.build_url() }}">
+{{- deadline_texts(deadline, dates) }}
+      </a>
+{%-     else %}
+      <p class="unopened">
+{{- deadline_texts(deadline, dates) }}
+      </p>
+{%-     endif %}
+    </li>
+{%-   endfor %}
+  </ul>
+{%- else %}
+  <p class="empty">{{ _('No exercise that you have not passed closes in the next 14 days.') }}</p>
+{%- endfor %}
+{%- if it.menu.left_out() %}
+  <p class="left_out">{{ ngettext('And %(num)d more that closes later.', 'And %(num)d more that close later.', it.menu.left_out()) }}</p>
+{%- endif %}
+</section>

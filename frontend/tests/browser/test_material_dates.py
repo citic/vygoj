@@ -209,9 +209,11 @@ def test_student_switches_to_the_time_left(page: Page):
     for remaining, text in ((17 * 3600 + 33 * 60 + 40, '17h 33min left'),
             (17 * 3600 + 40, '17h left'), (45, '1min left'),
             (-(13 * 3600 + 18 * 60), 'Closed 13h 18min ago')):
-        # The page asks for the status of the judge after each jump, whose timeout uses the same
-        # clock, so the next jump waits for the answer
-        with page.expect_event('requestfinished', lambda sent: sent.url.endswith('/status')):
+        # The page asks for the status of the judge, and for the count of the deadlines of the
+        # header, after each jump, whose timeouts use the same clock, so the next jump waits for
+        # the answers
+        with (page.expect_event('requestfinished', lambda sent: sent.url.endswith('/status')),
+                page.expect_event('requestfinished', lambda sent: sent.url.endswith('/count'))):
             page.clock.fast_forward((seconds - remaining) * 1000)
         seconds = remaining
         expect(left).to_have_text(text)

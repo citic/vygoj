@@ -198,7 +198,7 @@ def test_contents_of_a_student(client, professor, student, course_repo):
     support.enroll(app, student, first)
     client.login(student)
     response = client.get('/course/CI0112')
-    assert not deadlines(response) and 'Deadline' not in response.text
+    assert not deadlines(response) and not re.search(r'class="?deadline\b', response.text)
     assert professor
     commit_dates(course_repo, DATES)
     past = support.add_section(app, number=3, **PAST)
@@ -312,7 +312,7 @@ def test_dates_of_problems_and_pages(client, professor, student, course_repo, st
     for url in ('/problem/CI0112/sum', '/page/CI0112/cursors'):
         response = client.get(url)
         assert re.search(r'<dl class="?material_dates"?', response.text), url
-        assert states(response) == [state] and 'Deadline' in response.text
+        assert states(response) == [state] and re.search(r'<dt>Deadline\b(?!s)', response.text)
         assert ('<dt>Opens' in response.text) == (state == 'waiting')
     client.logout()
     client.login(professor)

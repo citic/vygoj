@@ -477,15 +477,17 @@ def test_activity_signal(client, student):
     response = client.post('/user/session/active', json={})
     assert response.status_code == 401 and response.json == { 'error': 'Your session ended.' }
 
-def test_status_does_not_keep_sessions(client, student, backend):
-    """ The status of the backends, which the pages ask for by themselves, does not keep a
-    session that is not trusted, e.g. a page forgotten open in a computer lab """
+@pytest.mark.parametrize('url', ['/status', '/menu/deadlines/count'])
+def test_status_does_not_keep_sessions(client, student, backend, url):
+    """ The status of the backends, and the count of the deadlines of the header, which the pages
+    ask for by themselves, do not keep a session that is not trusted, e.g. a page forgotten open in
+    a computer lab """
     assert backend
     session_id = client.login(student)
     age_session(session_id, idle_limit() - ACTIVITY_RESOLUTION)
-    client.get('/status')
+    client.get(url)
     age_session(session_id, idle_limit() + ACTIVITY_RESOLUTION)
-    client.get('/status')
+    client.get(url)
     assert session_user(client) is None
 
 @pytest.mark.parametrize('settings', [

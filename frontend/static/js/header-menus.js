@@ -1,8 +1,10 @@
-// The menus of courses and academic units of the header (site_header.html). They are popovers,
-// which open without scripts, with only the link to all the courses or institutions. This script
-// asks the server for their lists when they open, so the pages do not wait for them, and saves the
-// stars that keep a course or a unit at the start of its menu
+// The menus of courses, academic units, and deadlines of the header (site_header.html). They are
+// popovers, which open without scripts, with only the link to all the courses or institutions. This
+// script asks the server for their lists when they open, so the pages do not wait for them, and
+// saves the stars that keep a course or a unit at the start of its menu
 import _ from './i18n.js';
+import DeadlineCount from './deadline-count.js';
+import { setupMaterialDates } from './material-dates.js';
 
 // Milliseconds to wait for a list, or for the server to save a star
 const TIMEOUT = 10000;
@@ -20,8 +22,11 @@ function message(text, name = 'status') {
 
 /** A menu whose list comes from the server */
 class ListMenu {
-  constructor(menu) {
+  constructor(menu, count = null) {
     this.menu = menu; // HTMLElement with popover
+    // The badge of the menu of deadlines, or null in the others. Its list changes with the time and
+    // the grades, so each opening asks for it again, with a new count for the badge
+    this.count = count; // DeadlineCount | null
     // The place of the list, whose data-url has it
     this.list = menu.querySelector('.list'); // HTMLElement
     // Whether the list is here, with the last stars in their order
@@ -64,7 +69,9 @@ class ListMenu {
       }
       const page = new DOMParser().parseFromString(await response.text(), 'text/html');
       this.list.replaceChildren(...page.body.children);
-      this.loaded = true;
+      setupMaterialDates([this.list]);
+      this.count?.take(Number(this.list.querySelector('[data-count]').dataset.count));
+      this.loaded = this.count === null;
     } catch (error) {
       console.error(`could not load ${this.list.dataset.url}: ${error.message}`);
       this.list.replaceChildren(message(_('The list could not be loaded. Try again later.'), 'error'));
@@ -107,7 +114,14 @@ class ListMenu {
   }
 }
 
-document.querySelectorAll('.header_menu:has(> .list)').forEach((menu) => new ListMenu(menu).start());
+// Only the students of a section have the menu of deadlines
+const deadlineButton = document.querySelector('[popovertarget="deadlines_menu"]');
+const deadlineCount = deadlineButton && new DeadlineCount(deadlineButton);
+deadlineCount?.start();
+
+document.querySelectorAll('.header_menu:has(> .list)').forEach((menu) => {
+  new ListMenu(menu, menu.id === 'deadlines_menu' ? deadlineCount : null).start();
+});
 
 // The menus that a narrow window opens with a button are a part of the bar in a wide one, e.g.
 // after the user turns a tablet

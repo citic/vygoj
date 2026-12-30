@@ -1,11 +1,13 @@
-""" The requests of the menus of courses and units of the header of every page (#250), which
-static/js/header-menus.js sends: the list of each one, an HTML fragment, when it opens, so the pages
-make no queries for them, and the stars that the user gives in them. See "Menus of courses and
-units" in design/readme.adoc """
+""" The requests of the menus of courses, units, and deadlines of the header of every page (#250),
+which static/js/header-menus.js sends: the list of each one, an HTML fragment, when it opens, so the
+pages make no queries for them, the stars that the user gives in them, and how many deadlines are
+near, which static/js/deadline-count.js asks for from time to time. See "Menus of courses and units"
+and "Menu of deadlines" in design/readme.adoc """
 import flask
 from flask_babel import gettext
 
 from menus.course_menu import CourseMenu
+from menus.deadline_menu import DeadlineMenu
 from menus.star import MAX_STARS, Star
 from menus.unit_menu import UnitMenu
 from units.academic_unit import AcademicUnit
@@ -31,6 +33,23 @@ class MenuController:
         """ Return the lists of the menu of units, also for visitors """
         return flask.render_template('unit_menu.html', it={
             'menu': UnitMenu(User.logged_id()) }), 200, LIST_HEADERS
+
+    @staticmethod
+    def get_deadlines():
+        """ Return the list of the menu of deadlines, only for logged users """
+        user_id = User.logged_id()
+        if user_id is None:
+            return session_ended()
+        return flask.render_template('deadline_menu.html', it={
+            'menu': DeadlineMenu(user_id) }), 200, LIST_HEADERS
+
+    @staticmethod
+    def count_deadlines():
+        """ Return how many deadlines of the logged user are near, as JSON """
+        user_id = User.logged_id()
+        if user_id is None:
+            return session_ended()
+        return flask.jsonify({ 'count': DeadlineMenu(user_id).count() }), 200, LIST_HEADERS
 
     @staticmethod
     def star_course(name: str):

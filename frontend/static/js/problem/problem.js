@@ -4,6 +4,7 @@ import {
 } from '../vyg.js';
 import { CHECK_EVENT, STATUS_EVENT, formatBytes } from '../site.js';
 import { showGrade } from '../progress.js';
+import { GRADED_EVENT } from '../deadline-count.js';
 import { whenClosed } from '../material-dates.js';
 import _ from '../i18n.js';
 import '../components/monaco-editor.js';
@@ -2223,8 +2224,13 @@ class ProblemManager {
       return;
     }
     const grade = Math.round(Math.min(Math.max((100 * points) / total, 0), 100) * 100) / 100;
+    const oldLevel = element.dataset.gradeLevel;
     showGrade(element, grade, { suffix: '%' });
     element.hidden = false;
+    if (element.dataset.gradeLevel !== oldLevel) {
+      // The header counts the deadlines of what the user has not passed
+      window.dispatchEvent(new CustomEvent(GRADED_EVENT));
+    }
   }
 
   // Shows the diagnostics of the judge and the compiler (warnings or errors), if any

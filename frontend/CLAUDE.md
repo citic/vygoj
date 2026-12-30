@@ -890,13 +890,18 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `calendar_controller.py`: `CalendarController.save()` (`POST /admin/institutions/<id>/calendar`),
     which asks first (`templates/calendar_update.html`) when the calendar changes dates of the
     sections (`calendar_changes()` of `src/courses/calendar_changes.py`).
-- `src/menus/`: package with the menus of courses and units of the header (#250, imported as
-  `menus.star`...), see "Menus of courses and units" in `design/readme.adoc`.
+- `src/menus/`: package with the menus of courses, units, and deadlines of the header (#250,
+  imported as `menus.star`...), see "Menus of courses and units" and "Menu of deadlines" in
+  `design/readme.adoc`.
   - `menu_controller.py`: `MenuController`, the lists that the menus ask for when they open, HTML
     fragments, and the changes of the stars. Never make a query for a menu in every page.
   - `course_menu.py`: `CourseMenu`, the courses that the user may enter now, by what they do in each
     one. Visits and stars only order them: never show a course because of them. `unit_menu.py`:
     `UnitMenu`, the units of the user, the most visited ones, or the institutions.
+  - `deadline_menu.py`: `DeadlineMenu`, the exercises that a student has not passed and that close
+    soon, with their dates of `dates_for()`, and how many are near, for the badge. `header_user()`,
+    a global of the templates, is the only query that the header makes for the menus in every page:
+    the id of the user and whether they are a student.
   - `star.py`: `Star` (`stars` table), the courses and units that a user keeps at the start.
   - `unit_visit.py`: `UnitVisit` (`unit_visits` table), how much each user visits each unit lately,
     counted by the routes of their pages (`count()`). The visits to courses are in
@@ -1171,7 +1176,7 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   else from `it.title` (see "Header of the site" in `design/readme.adoc`). The name of the site is
   only in `SITE_NAME` of `main.py`.
   Fragments that a script puts in the page (`question.html`, `problem_info.html`,
-  `course_menu.html`, `unit_menu.html`,
+  `course_menu.html`, `unit_menu.html`, `deadline_menu.html`,
   `page_info.html`, `assessment_scale.html`, `deadline_cells.html`, `concept_suggestions.html`,
   `concept_requisites.html`) do not extend it.
   `macros.html`, `concept_macros.html` (the table of the concepts of a student, editable for the
