@@ -288,9 +288,10 @@ class SectionController:
                 section_code=section_code(section))
             flask.flash(gettext('You are enrolled in %(name)s, section %(number)s.', name=name,
                 number=section.padded_number()), 'success')
-        # The home page shows the list of the course: enrolled, or still available
-        return flask.redirect(flask.url_for('get_index',
-            _anchor='enrolled_courses' if enrolled else 'available_courses'))
+        # The home page shows the list of the course: enrolled, or still available, or the one of
+        # the free courses, which has both
+        return flask.redirect(flask.url_for('get_index', _anchor='free_courses' if section.is_free
+            else 'enrolled_courses' if enrolled else 'available_courses'))
 
     @staticmethod
     def own_course(name: str) -> RepoCourse:

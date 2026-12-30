@@ -114,8 +114,11 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   which each subclass implements; the values it skips are kept in `warnings`. The questions of
   pages are not in configuration files, but in AsciiDoc (`src/pages/question_reader.py`).
 - `src/courses/`: package with the courses (imported as `courses.repo_course`...).
-  - `course_controller.py`: `CourseController` lists the courses of the home page (prepared,
-    taught sections, enrolled, available), lets only the professors, students, and administrators
+  - `home_page.py`: the home page (`get_index()`): the study plans of the student
+    (`students/student_plan.py`), and the cards of the courses of each list (prepared, taught
+    sections, coordinated, enrolled, free, and available), `section_entries()`. It is apart from
+    `course_controller.py`, which cannot import the stored grades (`course_grade.py`).
+  - `course_controller.py`: `CourseController` lets only the professors, students, and administrators
     enter a course (`find_course()`) in the version that each one sees (the owner of its repo the
     main branch, students and the other professors the commit of their section), with the code of
     the section of their solutions and grades (`find_course_version()`: the one of their section, or
@@ -124,7 +127,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     its repo and commit, read from that commit of the clone (`CourseRepo.read_catalog()`), with its
     commit and repo in the `commit` and `repo` of the `vyg.Course`. The course page
     (`get_course()`) has the grade of the user in their section in its summary (`grade_of()`, by the assessment scheme of the
-    section, also in the card of the course in the home page, `course_grade()`), and the tabs
+    section, also in the card of the course in the home page, `course_grade()` of `home_page.py`),
+    and the tabs
     Exercises, its contents, Concepts, the concepts of its map with the assessments of the user,
     read only, only when the map has concepts, and Others, the components of tasks of the scheme of
     the section with the grades of the user (`StudentTasks`), read only, only when it has some with
@@ -1002,6 +1006,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `plan_progress.py`: `plan_progress()`, the table of that tab with the last grade of each student
     in each course (`static/js/admin/plan-progress.js`), see "Grades of the students of the degrees"
     in `design/readme.adoc`.
+  - `student_plan.py`: `StudentPlan`, a study plan in the home page of its student
+    (`templates/student_plan_macros.html`), with the state of each course (`ATTEMPT_STATES`) and the
+    requisites that they lack, see "Study plans of a student" in `design/readme.adoc`.
   - `student_import.py`: `StudentImport`, the students of a CSV or TSV file as the plan would have
     them, read as the class lists (`courses/class_list.py`) and checked with `StudentForm`;
     `student_import_controller.py`: `StudentImportController`, which shows them first

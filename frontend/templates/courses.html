@@ -1,16 +1,22 @@
 {% import 'macros.html' as macros %}
+{% import 'student_plan_macros.html' as plan_macros with context %}
 {% extends 'base.html' %}
 {%- block styles %}
     <link rel="stylesheet" href="/css/courses.css">
+{%- if it.plans %}
+    <link rel="stylesheet" href="/css/student-plan.css">
+{%- endif %}
 {%- endblock %}
 {%- block main %}
       <main class="courses">
 {%- if it.user %}
 {%- set professor = 'professor' in it.user.roles %}
-        {#- The lists of courses of the user, each one in a tab with the number of its courses: the
+        {#- The study plans where the user is a student, and the lists of their courses, each one in a
+            tab, the lists with the number of their courses: the
             courses of the repos of the professor, the sections that they teach, the courses that
-            they coordinate, only for who coordinates or coordinated one, the courses where
-            the user is enrolled, and the open sections where they may enroll. The first list with
+            they coordinate, only for who coordinates or coordinated one, the study plans, the
+            courses where the user is enrolled, the free ones, where they are enrolled or may
+            enroll, and the other open sections where they may enroll. The first tab with
             courses is selected, or the one of the URL or the last one that the user chose
             (courses.js). The search at the right of the tabs filters the selected list #}
         <details id="course_lists" class="course_lists" open>
@@ -24,7 +30,13 @@
 {%- if it.coordinated_courses %}
 {{- macros.course_tab('coordinated_courses', _('Courses I coordinate'), it.coordinated_courses, it.selected_list == 'coordinated_courses') }}
 {%- endif %}
+{%- for plan in it.plans %}
+{{- plan_macros.plan_tab(plan, it.selected_list == plan.id) }}
+{%- endfor %}
 {{- macros.course_tab('enrolled_courses', _('My enrolled courses'), it.enrolled_courses, it.selected_list == 'enrolled_courses') }}
+{%- if it.free_courses %}
+{{- macros.course_tab('free_courses', _('Open courses'), it.free_courses, it.selected_list == 'free_courses') }}
+{%- endif %}
 {%- if it.available_courses %}
 {{- macros.course_tab('available_courses', _('Available courses'), it.available_courses, it.selected_list == 'available_courses') }}
 {%- endif %}
@@ -95,6 +107,9 @@
 {%- endcall %}
 {%- endif %}
 {%- endif %}
+{%- for plan in it.plans %}
+{{- plan_macros.plan_panel(plan, it.selected_list == plan.id, it.attempt_states) }}
+{%- endfor %}
             {#- The courses where the user is enrolled, each one with the section that they see, the
                 next one, if any, and their progress. Who takes two sections at once has both below
                 the header, with their grades, and Enter chooses which one they see. They withdraw
@@ -105,7 +120,7 @@
                           <button type="submit" class="small quiet danger material-symbols-outlined"{% if not self_enrolled %} disabled{% endif %} title="{{ _('Withdraw from the course') if self_enrolled else _('Your professor enrolled you: ask them to withdraw you') }}" aria-label="{{ _('Withdraw from section %(number)s of %(name)s', number=section.padded_number(), name=entry.course.name) }}">delete</button>
                         </form>
 {%- endmacro %}
-{%- call(entry) macros.course_panel('enrolled_courses', it.enrolled_courses, it.selected_list == 'enrolled_courses', _('You are not enrolled in any course yet: enroll in one of the available courses.'), it.courses_per_page) %}
+{%- macro enrolled_card(entry) %}
 {%- set sections %}
 {%- if entry.sections %}
 {%- call(row) macros.section_table(entry, 'enrolled', it.sections_per_page, enrolled=true) %}
@@ -123,11 +138,10 @@
 {%- endif %}
                         <a class="enter button outline" href="/course/{{ entry.course.name }}">{{ _('Enter') }}<span class="symbol material-symbols-outlined" aria-hidden="true">chevron_right</span></a>
 {%- endcall %}
-{%- endcall %}
-{%- if it.available_courses %}
+{%- endmacro %}
             {#- Open sections of the courses where the user is not enrolled, in the card of their
                 course, each one with Enroll, and the field of its password if it has one #}
-{%- call(entry) macros.course_panel('available_courses', it.available_courses, it.selected_list == 'available_courses', '', it.courses_per_page) %}
+{%- macro available_card(entry) %}
 {%- set sections %}
 {%- call(row) macros.section_table(entry, 'available', it.sections_per_page) %}
 {%- set section = row.section %}
@@ -149,6 +163,21 @@
 {%- endset %}
 {%- call macros.course_entry(entry, sections=sections) %}
 {%- endcall %}
+{%- endmacro %}
+{%- set none_yet = _('You are only enrolled in open courses.') if it.free_courses|selectattr('shown_section', 'defined')|list else _('You are not enrolled in any course yet: enroll in one of the available courses.') %}
+{%- call(entry) macros.course_panel('enrolled_courses', it.enrolled_courses, it.selected_list == 'enrolled_courses', none_yet, it.courses_per_page) %}
+{{- enrolled_card(entry) }}
+{%- endcall %}
+{%- if it.free_courses %}
+            {#- The free courses, for people who may be in no degree: first the ones where the user
+                is enrolled, and then the ones where they may enroll #}
+{%- call(entry) macros.course_panel('free_courses', it.free_courses, it.selected_list == 'free_courses', '', it.courses_per_page) %}
+{{- enrolled_card(entry) if entry.shown_section else available_card(entry) }}
+{%- endcall %}
+{%- endif %}
+{%- if it.available_courses %}
+{%- call(entry) macros.course_panel('available_courses', it.available_courses, it.selected_list == 'available_courses', '', it.courses_per_page) %}
+{{- available_card(entry) }}
 {%- endcall %}
 {%- endif %}
           </tab-control>

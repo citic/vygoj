@@ -78,7 +78,8 @@ def test_change_students(page: Page, professor, unit_id):
     # The search does not find the new name, so all of them show
     expect(form).to_have_count(0)
     expect(search).to_have_value('')
-    expect(rows.locator('.student .label')).to_have_text(['Ana <i>Rojas</i>', 'Eva Vega', 'Luis Solís'])
+    expect(rows.locator('.student .label')).to_have_text(['Ana <i>Rojas</i>', 'Eva Vega',
+        'Luis Solís'])
     expect(rows.locator('.open_form').first).to_be_focused()
     questions = answer_confirmations(page)
     rows.nth(1).locator('.open_form').click()

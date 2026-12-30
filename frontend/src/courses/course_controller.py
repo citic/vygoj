@@ -3,19 +3,17 @@ import threading
 import flask
 from flask import current_app as app
 import vyg
-from courses.course_section import (NO_SECTION_CODE, CourseSection, Enrollment, current_section,
-    newest_open_section, newest_section, section_code, section_labels)
+from courses.course_section import (NO_SECTION_CODE, CourseSection, newest_open_section,
+    newest_section, section_code, section_labels)
 from courses.assessment_scheme import AssessmentScheme
 from courses.concept_map import ConceptMap
 from courses.course_contents import list_materials
 from courses.contents_view import contents_view
 from courses.course_viewer import CourseViewer, hides_drafts, owns_version
-from courses.instructor import load_instructors
 from courses.material_dates import CourseDates
 from courses.material_points import course_drafts, course_values, weights_of
 from courses.repo_course import RepoCourse, is_course_name, parse_courses
 from courses.rubric import concepts_rubric
-from courses.section_team import add_teams, coordinated_sections
 from courses.student_concepts import StudentConcepts
 from courses.student_dates import dates_for
 from courses.student_sections import StudentSections
@@ -24,16 +22,11 @@ from profiles.progress_charts import mastery_chart
 from repos.git_repo import COMMIT_PATTERN, GitError
 from repos.professor_repo import CloneError, CourseRepo
 from repos.student_repo import StudentRepo
-from users import Progress, User, has_role
+from users import Progress, User
 
 # Versions of a course kept in the cache of each worker: the last pull of the main branch of its
 # repo and the commits of its sections. The oldest one loaded is dropped first
 MAX_CACHED_VERSIONS = 8
-# Courses in each page of a list of the home page, and sections of a course beyond which its card
-# splits them in pages of this size, with a search (static/js/courses/courses.js)
-COURSES_PER_PAGE = 10
-SECTIONS_PER_PAGE = 10
-
 # The threads of a gunicorn worker share the cache of courses. The lock prevents two threads from
 # changing it at once
 _cache_lock = threading.Lock()
@@ -174,126 +167,6 @@ class CourseController:
         course of the given name, in the version that the page shows (shown_view()), but without
         loading the course, e.g. for the activity log, or None if they may not enter it """
         return shown_view(name)[2]
-
-    @staticmethod
-    def prepared_entries(repo_courses: list) -> list:
-        """ Return the cards of the courses of the repos of a professor that can be loaded, as
-        dictionaries with the course, its row, the number of its students in every section, and,
-        if several repos have the course, the one that the links of the card open (version) """
-        counts = Enrollment.course_counts(CourseSection.course_id.in_(
-            [repo_course.id for repo_course in repo_courses]))
-        repeated = RepoCourse.repeated_names([repo_course.name for repo_course in repo_courses])
-        entries = []
-        for repo_course in repo_courses:
-            course = CourseController.load_course(repo_course)
-            if course:
-                entries.append({ 'course': course, 'repo_course': repo_course,
-                    'students': counts.get((repo_course.id, repo_course.name), 0),
-                    'version': repo_course if repo_course.name in repeated else None })
-        return entries
-
-    @staticmethod
-    def section_entries(sections: list, professor_id: int = None) -> list:
-        """ Return the cards of the courses of the sections that can be loaded, in the order of
-        the sections, as dictionaries with the course, its row, None without a repo, the number of
-        its students in these sections, its sections, as dictionaries with the section and its
-        number of students, and whether its repo is of the professor of the given id (is_owned), and
-        whether they see its contents (is_visible): who teaches one of them, or owns the repo, but
-        not who only coordinates the course. The card shows the main branch of the repo to its
-        owner if the course is not hidden, or else the commit of its last section. The professor
-        gets a card for each repo of a course that several ones have, and another one for its
-        sections without a repo, with the version that its links open (version) """
-        counts = CourseSection.student_counts(sections)
-        course_counts = Enrollment.course_counts(
-            CourseSection.id.in_([section.id for section in sections]))
-        entries = {}
-        for section in sections:
-            repo_course, key = section.course, (section.course_id, section.course_name)
-            entry = entries.setdefault(key, { 'repo_course': repo_course,
-                'is_owned': repo_course is not None and repo_course.owned_by(professor_id),
-                'students': course_counts.get(key, 0), 'sections': [], 'version': None })
-            entry['sections'].append({ 'section': section,
-                'students': counts.get(section.id, 0) })
-        names = [name for _, name in entries]
-        repeated = RepoCourse.repeated_names(names) if professor_id else ()
-        for (course_id, name), entry in entries.items():
-            sections = [row['section'] for row in entry['sections']]
-            repo_course = entry['repo_course']
-            course, whole = None, entry['is_owned'] and not repo_course.hidden
-            entry['is_visible'] = entry['is_owned'] or any(section.is_taught_by(professor_id)
-                for section in sections) if professor_id else True
-            if professor_id and (course_id is None or name in repeated or names.count(name) > 1):
-                entry['version'] = repo_course if whole else current_section(sections)
-            if whole:
-                course = CourseController.load_course(repo_course)
-            entry['course'] = course or CourseController.section_course(
-                max(sections, key=lambda section: section.id))
-        return [entry for entry in entries.values() if entry['course']]
-
-    @staticmethod
-    def get_index():
-        """ Get the homepage view: the courses that the logged user prepared and the sections that
-        they teach (professors), the courses where they are enrolled, and the open sections where
-        they may enroll """
-        user = flask.session.get('user')
-        user_id = User.logged_id()
-        professor = bool(user_id) and has_role('professor')
-        prepared = taught = coordinated = enrolled = available = []
-        if user_id:
-            if professor:
-                prepared = CourseController.prepared_entries(RepoCourse.prepared_by(user_id))
-                taught = CourseController.section_entries(CourseSection.taught_by(user_id),
-                    user_id)
-                coordinated = CourseController.section_entries(coordinated_sections(user_id),
-                    user_id)
-                add_teams(taught + coordinated, user_id)
-            enrolled = enrolled_entries(user_id)
-            available = CourseController.section_entries(CourseSection.available_to(user_id))
-        lists = { 'prepared_courses': prepared, 'taught_courses': taught,
-            'coordinated_courses': coordinated, 'enrolled_courses': enrolled,
-            'available_courses': available }
-        load_instructors([entry['course'] for entries in lists.values() for entry in entries])
-        it = {
-            'user': user if user_id else None,
-            'breadcrumbs': [
-            ],
-            # Cards of the courses of the repos of the professor, None for other users
-            'prepared_courses': prepared if professor else None,
-            # Cards of the courses with the sections that the professor teaches, None for others
-            'taught_courses': taught if professor else None,
-            # Cards of the courses that the professor coordinates or coordinated, with all the
-            # sections of their terms
-            'coordinated_courses': coordinated,
-            # Cards of the courses where the user is enrolled, each one with the section that they
-            # see, the two that they take at once, and the next one, if any
-            'enrolled_courses': enrolled,
-            # The grade of the user in each of those courses, in the section of their grades,
-            # which the course page shows, as {name: grade_summary()}
-            'grades': { entry['course'].name: CourseController.course_grade(entry['course'])
-                for entry in enrolled },
-            # Cards of the courses with the open sections where the user may enroll
-            'available_courses': available,
-            # The id of the list of courses whose tab is selected: the first one with courses. The
-            # script of the page selects another one if the URL or the browser tells it
-            'selected_list': next((name for name, entries in lists.items() if entries),
-                'enrolled_courses'),
-            'courses_per_page': COURSES_PER_PAGE,
-            'sections_per_page': SECTIONS_PER_PAGE,
-            'scripts': [
-                '<script src="/js/user/repos.js" type="module" async="async"></script>',
-                '<script src="/js/courses/courses.js" type="module" async="async"></script>',
-                '<script src="/js/site.js" type="module" async="async"></script>',
-            ],
-        }
-        return flask.render_template('courses.html', it=it)
-
-    @staticmethod
-    def course_grade(course) -> dict:
-        ''' Return the grade of the logged user in the course (vyg.Course), in the section of their
-        grades, which the course page shows (grade_of()), for the card of the course '''
-        _, section, code = CourseController.course_view(course.name)
-        return CourseController.grade_of(course, section, code,
-            Progress.load(course.name, code))[2]
 
     @staticmethod
     def grade_of(course, section, code: str, grades: dict, user_id: int = None) -> tuple:
@@ -520,31 +393,3 @@ def choosable_sections(section: CourseSection | None, code: str) -> list:
         return []
     student = StudentSections.of_course(User.logged_id(), section.course_name)
     return student.at_once if student.other() else []
-
-def section_grade(section: CourseSection) -> dict | None:
-    """ Return the grade of the logged user in the section, one of the two that they take at once,
-    or None if its version of the course cannot be loaded """
-    course = CourseController.section_course(section)
-    if not course:
-        return None
-    code = section_code(section)
-    return CourseController.grade_of(course, section, code, Progress.load(course.name, code))[2]
-
-def enrolled_entries(user_id: int) -> list:
-    """ Return the cards of the courses where the user is enrolled, as section_entries(), each
-    one with the version of the section that the course page shows them (shown_section), the two
-    that they take at once with their grade in each one (sections, only when they are two), whether
-    they enrolled by themselves in each one, so they may withdraw (self_enrolled), and the next one
-    (next_section), where they take the course again once it starts, or None """
-    courses = { student.shown.course_name: student
-        for student in StudentSections.of_user(user_id) }
-    entries = CourseController.section_entries([student.shown for student in courses.values()])
-    for entry in entries:
-        student = courses[entry['course'].name]
-        entry['shown_section'] = student.shown
-        entry['self_enrolled'] = student.enrollments[student.shown.id].self_enrolled
-        entry['sections'] = [{ 'section': section, 'grade': section_grade(section),
-            'self_enrolled': student.enrollments[section.id].self_enrolled }
-            for section in student.at_once] if student.other() else []
-        entry['next_section'] = student.next_section()
-    return entries

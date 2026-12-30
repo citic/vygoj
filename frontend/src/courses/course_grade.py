@@ -1,12 +1,12 @@
-""" The grades of the students in the sections (#256): one for each student and section, the last one
-that the pages show them, which is their final grade once the section ends. The pages of a section
-calculate its grades (courses/section_average.py) from all the work of its students, with the version
-of the course and the assessment scheme that the section has. This table keeps the results, so the
-unit of a degree sees the grades of its students in all their courses with a query, without loading
-the repo of each one, and they survive the deletion of the section or of its repo: each row has a copy
-of the data of the section. They are the base of the academic record of a student (#242). The requests
-that change a grade call store_grades() after their commit, and rebuild() calculates all of them
-again. See "Final grades" in design/readme.adoc """
+""" The grades of the students in the sections (#256): one for each student and section, the last
+one that the pages show them, which is their final grade once the section ends. The pages of a
+section calculate its grades (courses/section_average.py) from all the work of its students,
+with the version of the course and the assessment scheme that the section has. This table keeps
+the results, so the unit of a degree sees the grades of its students in all their courses with a
+query, without loading the repo of each one, and they survive the deletion of the section or of
+its repo: each row has a copy of the data of the section. They are the base of the academic
+record of a student (#242). The requests that change a grade call store_grades() after their
+commit, and rebuild() calculates all of them again. See "Final grades" in design/readme.adoc """
 import datetime
 
 from sqlalchemy.dialects import postgresql
@@ -45,8 +45,8 @@ class CourseGrade(db.Model):
     grade = db.Column(db.Float, nullable=False)
     # When it was calculated for the last time
     updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=now)
-    # Copy of the data of the section (section_copy()), as its columns, for when it is deleted. While
-    # it exists, use the ones of the section, which may have changed after the grade
+    # Copy of the data of the section (section_copy()), as its columns, for when it is deleted.
+    # While it exists, use the ones of the section, which may have changed after the grade
     course_name = db.Column(db.String(64), nullable=False)
     course_title = db.Column(db.String(MAX_TITLE_LENGTH), nullable=False)
     section_code = db.Column(db.String(10), nullable=False)
@@ -71,9 +71,9 @@ def section_copy(section: CourseSection, title: str) -> dict:
 
 def store_grades(section_id: int, user_ids: list = None) -> bool:
     """ Calculate and store the grades of the students of the section, or only the ones of the users
-    of the given ids, also of the ones who withdrew, as its pages show them, and commit them. Call it
-    after the commit of what changed them, so it reads all of it. Return False, and keep the stored
-    grades, if the course of the section cannot be loaded """
+    of the given ids, also of the ones who withdrew, as its pages show them, and commit them. Call
+    it after the commit of what changed them, so it reads all of it. Return False, and keep the
+    stored grades, if the course of the section cannot be loaded """
     students = db.select(Enrollment.user_id).where(Enrollment.section_id == section_id)
     if user_ids is not None:
         students = students.where(Enrollment.user_id.in_(user_ids))

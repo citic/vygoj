@@ -120,7 +120,8 @@ class SectionChoiceController:
             section_code=section_code(section))
         flask.flash(gettext('You withdrew from %(name)s, section %(number)s.', name=name,
             number=section.padded_number()), 'success')
-        return flask.redirect(flask.url_for('get_index', _anchor='enrolled_courses'))
+        return flask.redirect(flask.url_for('get_index',
+            _anchor='free_courses' if section.is_free else 'enrolled_courses'))
 
 def sections_at_once(sections: list) -> list:
     """ Return the sections that a user takes now, of the given ones of a course where they are

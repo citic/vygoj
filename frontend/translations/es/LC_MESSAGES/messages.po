@@ -1894,6 +1894,9 @@ msgstr "Sigla"
 msgid "Course contents"
 msgstr "Contenidos"
 
+msgid "Course in progress"
+msgstr "Curso en progreso"
+
 msgid "Course of another professor"
 msgstr "Curso de otro docente"
 
@@ -2553,6 +2556,9 @@ msgstr "Prórroga hasta el %(date)s"
 msgid "Extension expired on %(date)s"
 msgstr "Prórroga vencida el %(date)s"
 
+msgid "Failed course"
+msgstr "Curso reprobado"
+
 msgid "Fields marked with * are required."
 msgstr "Los campos marcados con * son obligatorios."
 
@@ -2615,6 +2621,9 @@ msgstr "Filtrar, p. ej. student:ana o exercise:2.3"
 
 msgid "Filter, e.g. student:ana or task:3.2"
 msgstr "Filtrar, p. ej. student:ana o task:3.2"
+
+msgid "Finished without a grade"
+msgstr "Terminado sin calificación"
 
 msgid "First day"
 msgstr "Primer día"
@@ -4115,6 +4124,9 @@ msgstr "Partes del grupo"
 msgid "Parts of the test case"
 msgstr "Partes del caso de prueba"
 
+msgid "Passed course"
+msgstr "Curso aprobado"
+
 msgid "Password"
 msgstr "Contraseña"
 
@@ -4162,6 +4174,10 @@ msgstr "Lugar del panel"
 #, python-format
 msgid "Plan %(code)s"
 msgstr "Plan %(code)s"
+
+#, python-format
+msgid "Plan %(plan)s of %(degree)s"
+msgstr "Plan %(plan)s de %(degree)s"
 
 #, python-format
 msgid "Plan %(plan)s of %(degree)s deleted."
@@ -4832,7 +4848,7 @@ msgstr "Grupo %(code)s"
 
 #, python-format
 msgid "Section %(code)s, in progress"
-msgstr "Grupo %(code)s, en curso"
+msgstr "Grupo %(code)s, en progreso"
 
 #, python-format
 msgid "Section %(number)s"
@@ -5292,6 +5308,9 @@ msgstr "Enunciado a la derecha"
 
 msgid "Statement on top"
 msgstr "Enunciado arriba"
+
+msgid "States of the courses"
+msgstr "Estados de los cursos"
 
 msgid "Status"
 msgstr "Estado"
@@ -7155,6 +7174,9 @@ msgstr ""
 "conservan, pero nadie los atiende hasta que usted elija a otro docente. "
 "¿Continuar?"
 
+msgid "The study plan has no courses yet."
+msgstr "El plan de estudios aún no tiene cursos."
+
 msgid "The study plan has no students yet. Import their list below."
 msgstr "El plan de estudios no tiene estudiantes todavía. Importe la lista abajo."
 
@@ -7169,6 +7191,14 @@ msgid ""
 msgstr ""
 "La tabla debe tener los nombres de sus columnas antes de los estudiantes,"
 " y entre ellas el carné, el nombre y el correo."
+
+msgid ""
+"The tabs of a course are the times that you took it. The requisites only "
+"inform you: enroll in your courses as your institution tells you."
+msgstr ""
+"Las pestañas de un curso son las veces que lo ha llevado. Los requisitos "
+"son solo informativos: matricule sus cursos como lo indique su "
+"institución."
 
 #, python-format
 msgid ""
@@ -7620,6 +7650,10 @@ msgstr "Hora de la fecha límite"
 
 msgid "Time when it opens"
 msgstr "Hora de inicio"
+
+#, python-format
+msgid "Times that you took %(name)s"
+msgstr "Veces que llevó %(name)s"
 
 msgid "Title"
 msgstr "Título"
@@ -8392,6 +8426,9 @@ msgstr ""
 "Aún no está matriculado en ningún curso: matricule uno de los cursos "
 "disponibles."
 
+msgid "You are only enrolled in open courses."
+msgstr "Solo está matriculado en cursos libres."
+
 msgid "You cannot remove your own administrator role."
 msgstr "No puede quitar su propio rol de administrador."
 
@@ -8451,6 +8488,9 @@ msgstr ""
 "Entró a otro grupo de este curso en otra pestaña. Recargue la página para"
 " continuar en ese grupo."
 
+msgid "You have its requisites"
+msgstr "Tiene sus requisitos"
+
 msgid "You have no courses yet."
 msgstr "Aún no tiene cursos."
 
@@ -8462,6 +8502,17 @@ msgstr ""
 "Usted está a cargo de %(units)s: puede agregar unidades dentro, cambiar "
 "las que ya están ahí, escoger quién está a cargo de ellas y administrar "
 "las carreras de todas."
+
+msgid "You lack requisites"
+msgstr "Le faltan requisitos"
+
+#, python-format
+msgid "You lack: %(courses)s"
+msgstr "Le faltan: %(courses)s"
+
+#, python-format
+msgid "You passed %(passed)s of %(total)s credits"
+msgstr "Ha aprobado %(passed)s de %(total)s créditos"
 
 #, python-format
 msgid "You reached %(runs)d runs in an hour. Try again in %(num)d minute."

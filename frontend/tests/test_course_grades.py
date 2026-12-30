@@ -55,9 +55,7 @@ def add_progress(user, code: str = support.TERM_CODE, grade: float = 80):
 def fixture_section_id(student, course_repo) -> int:
     """ The section of the term, of code TERM_CODE, with the student """
     assert course_repo
-    section_id = support.add_section(app, **support.TERM_SECTION)
-    support.enroll(app, student, section_id)
-    return section_id
+    return support.add_taken_section(app, student)
 
 # Requests that change a grade ---------------------------------------------------------------------
 

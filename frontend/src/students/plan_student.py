@@ -48,6 +48,14 @@ def students_of(plan: StudyPlan) -> list:
         .options(contains_eager(PlanStudent.student)).where(PlanStudent.plan_id == plan.id))
     return sorted(students, key=lambda row: (fold(row.student.fullname), row.student.student_code))
 
+def plans_of(user_id: int) -> list:
+    """ Return the study plans where the user is a student, in the order in which they were admitted
+    to them, but the ones in preparation, which only their units see """
+    plans = db.session.scalars(db.select(StudyPlan).join(PlanStudent,
+        PlanStudent.plan_id == StudyPlan.id).join(PlanStudent.student)
+        .where(InstitutionStudent.user_id == user_id).order_by(PlanStudent.id))
+    return [plan for plan in plans if plan.start_date() is not None]
+
 def student_counts(unit: AcademicUnit) -> dict:
     """ Return how many students each study plan of the unit has, as {plan id: count}, without the
     plans that have none """

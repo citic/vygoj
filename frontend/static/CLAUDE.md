@@ -210,7 +210,9 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   contain the units found in gray (`data-context`) (see "Filter of the units" in
   `design/readme.adoc`).
 - `js/<page>/<page>.js`: one module per page (`problem/`, `course/`, `courses/` for the home page,
-  `page/` for the pages of courses, `user/`). `course/course.js` opens the version of the course
+  `page/` for the pages of courses, `user/`). The home page of a student also has the grids of their
+  study plans (`CurriculumGrid` below, `templates/student_plan_macros.html`), whose colors tell the
+  state of each course (`data-state`, `css/student-plan.css`), not its unit. `course/course.js` opens the version of the course
   that the professor chooses below its header, the last one or the one of a section
   (`section_choice`), at the same position of the page, and selects the tab of the course page,
   Exercises, Concepts, or Others, by the fragment of the URL (`#concepts`, `#concept=<code>`,
@@ -274,7 +276,7 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   the events of the pointer or with Shift and the arrow keys, also to the electives, which have no
   places, and the form of the emphases, whose changes update the address of the page
   (`data-page-url`). `CurriculumGrid` (`js/admin/curriculum-grid.js`), which the offers of courses
-  share, gives the widths of the boxes to the styles from their credits (`--width`, `--total`), and
+  and the study plans of the home page share, gives the widths of the boxes to the styles from their credits (`--width`, `--total`), and
   their colors from the units that teach them (`data-color`, the palette of `curriculum.css`).
   `CourseSearch` (`js/admin/course-search.js`) is the `SearchField` of the code, which finds the
   courses of the institution and fills the form, and `TeachingUnit` (`js/admin/teaching-unit.js`)

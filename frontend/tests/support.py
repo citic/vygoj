@@ -630,6 +630,13 @@ def enroll(app: flask.Flask, user: TestUser, section_id: int):
         db.session.add(Enrollment(user_id=user.id, section_id=section_id))
         db.session.commit()
 
+def add_taken_section(app: flask.Flask, user: TestUser) -> int:
+    """ Add the section of the term of today (TERM_SECTION) of the sample course, with the user
+    enrolled in it, and return its id """
+    section_id = add_section(app, **TERM_SECTION)
+    enroll(app, user, section_id)
+    return section_id
+
 def add_course_grade(app: flask.Flask, user: TestUser, section_id: int, grade: float | None):
     """ Enroll the user in the section, if they are not in it, and store their grade in it
     (CourseGrade), or none, without the work that earned it """
@@ -723,7 +730,7 @@ def cells(response, name: str, tag: str = 'td') -> list:
 
 # Lists of courses of the home page, in the order of the page
 COURSE_LISTS = ('prepared_courses', 'taught_courses', 'coordinated_courses', 'enrolled_courses',
-    'available_courses')
+    'free_courses', 'available_courses')
 
 def course_lists(response) -> dict:
     """ Return the HTML of each list of courses of the home page (the panel of its tab), as
@@ -731,8 +738,9 @@ def course_lists(response) -> dict:
     text = response.text
     starts = { name: match.start() for name in COURSE_LISTS
         if (match := re.search(rf'<section id="?{name}\b', text)) }
-    # Each list ends where the next one starts, and the last one with the tabs
-    last = text.find('</tab-control>')
+    # Each list ends where the next one starts, and the last one with the tabs, after the ones of
+    # the courses of the study plans
+    last = text.find('</tab-control>', max(starts.values(), default=0))
     ends = { name: min((start for start in starts.values() if start > starts[name]),
         default=last if last >= 0 else len(text)) for name in starts }
     return { name: text[starts[name]:ends[name]] if name in starts else ''

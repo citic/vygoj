@@ -35,6 +35,12 @@ class CourseAttempt:
         """ Return the code of the section, e.g. 2026b11002 """
         return section_code(self.section) if self.section else self.data.section_code
 
+    def short_code(self) -> str:
+        """ Return the part of the code of the section that tells when it was, e.g. 26b, the second
+        term of 2026, or its number if it has no year, e.g. 001 """
+        code = self.code()
+        return code[2:5] if self.data.year else code[-3:]
+
     def is_current(self) -> bool:
         """ True if the section goes on """
         return self.section is not None and not self.section.has_ended()

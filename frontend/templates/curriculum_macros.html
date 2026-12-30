@@ -11,7 +11,11 @@
 
 {#- What tells the scripts about a course of the plan (PlanCourse): the unit that teaches it, which
     gives its color, its credits, its width, and links, its CourseLinks, whose ids tell the arrows #}
-{%- macro course_data(item, links, can_edit=false) %} data-unit="{{ item.teaching_unit.id }}" data-credits="{{ item.credits }}" data-requisites="{{ links.requisites|join(' ') }}" data-corequisites="{{ links.corequisites|join(' ') }}" data-late="{{ links.late|join(' ') if can_edit }}"
+{%- macro course_data(item, links, can_edit=false) %} data-unit="{{ item.teaching_unit.id }}"{{ link_data(item, links, can_edit) }}
+{%- endmacro %}
+
+{#- The part of them that gives the width and the arrows, without the color #}
+{%- macro link_data(item, links, can_edit=false) %} data-credits="{{ item.credits }}" data-requisites="{{ links.requisites|join(' ') }}" data-corequisites="{{ links.corequisites|join(' ') }}" data-late="{{ links.late|join(' ') if can_edit }}"
 {%- endmacro %}
 
 {#- The title of the box of a course, which also tells the unit that teaches it and its requisites #}

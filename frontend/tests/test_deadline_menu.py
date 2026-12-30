@@ -73,9 +73,7 @@ def titles(client) -> list:
 def fixture_section_id(student, course_repo) -> int:
     """ The section of the term of today of the sample course, where the student is enrolled """
     assert course_repo
-    section_id = support.add_section(app, **support.TERM_SECTION)
-    support.enroll(app, student, section_id)
-    return section_id
+    return support.add_taken_section(app, student)
 
 def test_deadlines_of_a_student(client, student, section_id):
     """ The menu has the exercises that close in 14 days, by their deadlines, the ones of the next

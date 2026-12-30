@@ -1,3 +1,4 @@
+import CurriculumGrid from '../admin/curriculum-grid.js';
 import '../components/tab-control.js';
 import { searchWords, setupPageFilter } from '../filter.js';
 import PagedList from '../paged-list.js';
@@ -52,7 +53,8 @@ function courseText(item) {
   return [...parts].map((part) => part.textContent).join(' ');
 }
 
-// The lists of courses of the home page, a tab for each one, and a search at the right of the tabs
+// The study plans of the user and their lists of courses in the home page, a tab for each one, and
+// a search at the right of the tabs of the lists
 // that keeps the courses of the selected list that contain every word of it, ignoring case and
 // accents, a page at a time. The page has every course of the lists, so it filters them without
 // asking the server
@@ -136,6 +138,11 @@ const tabControl = document.querySelector('.course_lists tab-control');
 if (tabControl) {
   new CourseLists(tabControl).start();
 }
+
+// The study plans of the user, whose grids are as the ones of the page of an academic unit
+document.querySelectorAll('.student_plan:has(.plan_grid)').forEach((plan) => {
+  new CurriculumGrid(plan).setup();
+});
 
 // Each section of the home page stays folded or unfolded as the user leaves it, by its id, because
 // its title changes with the language of the interface. Sections start unfolded, also when

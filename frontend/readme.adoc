@@ -589,7 +589,7 @@ The rest is the same: a plan is duplicated, its courses are imported from a file
 * A section may have no professor, for the people who learn by themselves. Add it without choosing professors, and name who coordinates the course, because they configure it (<<self_taught_sections>>). Until then, the page tells you which courses nobody coordinates, and nobody can enroll in those sections.
 * If professors already have sections of open courses, which they offered by themselves, add them to the offer with their students and grades (<<adopted_sections>>).
 
-The home page tells which courses are open ones: _Open course_ is in their cards, or in the rows of their sections if the user has other sections of the same course.
+The home page has the open courses in a tab of their own, _Open courses_, with the ones where the user is enrolled and the ones where they may enroll. _Open course_ is in their cards, or in the rows of their sections if the user has other sections of the same course, which is then in _My enrolled courses_.
 
 [[curriculum]]
 ===== Curriculum of a study plan
@@ -661,6 +661,22 @@ The table of the students has the courses of the plan, in its terms, and the las
 These grades are personal data: use them only to guide the students and to plan the courses. The professors of the unit do not see them.
 
 Press the name of a student to correct their code, name, or email, also for the other units of the institution where they study, or to remove them from the plan, e.g. if they left the degree. Their account, enrollments, and grades are kept.
+
+[[student_plans]]
+==== Study plans of a student
+
+The students of a degree see its study plan in a tab of their home page, once their academic unit adds them to its list (<<plan_students>>) and they log in with the email of the list. Who is in two degrees has a tab for each one. Each course of the plan is a box, whose color and icon tell how the student goes in it:
+
+* Green, a check: they passed it. The box has the final grade.
+* Blue, a triangle: they take it now. The box has the grade that they have until today.
+* Red, a cross: they failed it.
+* White with a gray border, a dash: it ended, but they have no grade in VygOJ.
+* White with a turquoise border, a person with a check: they have not taken it, and have its requisites.
+* Gray, a padlock: they lack some of its requisites. The title of the box, which shows when the pointer is over it, names them.
+
+Above the box there is a small tab for each time that the student took the course, with the term, e.g. `27a` for the first term of 2027, in the color of its result. The last one is open, and its _Enter_ button opens the course. Above the plan are the credits that they passed, and the links that choose the emphasis, if the plan has several.
+
+The colors only inform the student: they do not stop them from enrolling. VygOJ knows only the courses that they took in it. A course that they passed in another way still shows as one that they have not taken.
 
 [[offers]]
 ==== Offers of courses
@@ -1046,7 +1062,7 @@ The browser remembers the fields of the form for each section. VygOJ stores noth
 
 The _Settings_ tab also has the _Assistants_ of the section, below its form: type the username or the email of each user who helps you in the section, up to 20, and press _Add_; the (−) button removes one added by mistake. Their résumé shows the section in their work experience (<<user_resumes>>), also after the section or its course is deleted. It gives them no permissions: assistants see neither the progress nor the data of the students, and they enter the course only if they are enrolled in it.
 
-The home page shows four lists of courses in the _Courses_ section, and another one for who coordinates courses, each one in a tab with the number of its courses. The first list with courses is open, and the page remembers the last list that the user chose. Each course is a card with its image, code, title, description, and authors, its _Enter_ button, and its sections inside it, a row each, whose actions are small icons with their name in a tooltip. A list shows ten courses at a time, with arrows to its other pages, and the search at the right of the tabs finds the courses of the open list by their code, title, description, or authors. A course with more than ten sections shows them ten at a time too, with a search of its sections above them:
+The home page shows the courses in the _Courses_ section, in lists, each one in a tab with the number of its courses, and the study plans of the student (<<student_plans>>), each one in a tab too. The first tab with courses is open, and the page remembers the last one that the user chose. Each course is a card with its image, code, title, description, and authors, its _Enter_ button, and its sections inside it, a row each, whose actions are small icons with their name in a tooltip. A list shows ten courses at a time, with arrows to its other pages, and the search at the right of the tabs finds the courses of the open list by their code, title, description, or authors. A course with more than ten sections shows them ten at a time too, with a search of its sections above them:
 
 [cols="1,4",options="header"]
 |===
@@ -1056,7 +1072,8 @@ The home page shows four lists of courses in the _Courses_ section, and another 
 | My taught sections | Only for professors: the sections that they teach, also the ones that an academic unit assigned to them (<<assigned_sections>>), with their students, and the icons _Update_ (two arrows), _Edit_ (a pencil), and _Delete_ (a trash can), which deletes or archives the section (<<section_closing>>). A click on any other part of the row of a section opens its page, with the progress of its students. _Offer_ (the plus icon) offers the course in more sections
 | Courses I coordinate | Only for who coordinates a course: all its sections, with who teaches each one, and the icons that update, edit, and archive them (<<coordinated_courses>>)
 | My enrolled courses | The courses where the user is enrolled, with their section and grade, both sections of who takes an open one and the one of a term at once, each one with its grade and its _Enter_ icon, and the next section, from its start date, of who will take a course again. The _Withdraw_ icon (a trash can) withdraws who enrolled by themselves (<<withdrawals>>)
-| Available courses | The sections where the user may enroll by themselves, from their start date until their end date, with the icon _Enroll_ (a person with a check). Who repeats a course enrolls again in another section, but nobody is in two sections of a course at once: the sections whose dates overlap, from their start date to their end date, with the one of the user are not listed. Only a section of indefinite duration and one with another duration may be taken at once. A section without an end date never ends
+| Open courses | The courses for people who may be in no degree (<<free_courses>>): the ones where the user is enrolled, and the ones where they may enroll
+| Available courses | The other sections where the user may enroll by themselves, from their start date until their end date, with the icon _Enroll_ (a person with a check). Who repeats a course enrolls again in another section, but nobody is in two sections of a course at once: the sections whose dates overlap, from their start date to their end date, with the one of the user are not listed. Only a section of indefinite duration and one with another duration may be taken at once. A section without an end date never ends
 |===
 
 Each course of the configuration file may have an `image`, shown at the left of its title, and a `banner`, a wide image shown at the right of its card in the home page, where it fades into the card, and behind the summary of the course page. Their paths are relative to the root of the repository, e.g. `"image": "img/progra1.svg"`. A simple picture of 64 × 60 pixels with rounded corners works best as the image, since the cards show it small, and a banner of 1200 × 300 pixels with its motif at the right, away from its top and bottom edges, since its left part fades and wide cards may cut those edges. SVG files keep them sharp at any size.

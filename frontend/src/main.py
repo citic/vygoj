@@ -19,6 +19,7 @@ from backend_sampler import BackendSampler
 from backend_samples import BackendSample
 from browser_storage import storage_owner
 from content.media_urls import check_config as check_media_config, csp_sources
+from courses import home_page
 from courses.assistant_controller import AssistantController
 from courses.course_controller import CourseController
 from courses.course_section import DURATIONS, MODALITIES, version_args, with_version
@@ -331,7 +332,7 @@ def get_index():
     """ Homepage: list of my courses and available courses """
     # The return value of a view function is the response to the client
     log_event('visit')
-    return CourseController.get_index()
+    return home_page.get_index()
 
 @app.route('/course/<name>')
 def get_course(name):
