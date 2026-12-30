@@ -24,7 +24,7 @@ DEPS+=authlib~=1.0 flask-babel~=4.0 flask-migrate~=4.0 flask-squeeze~=5.0 flask-
 # Create and update the tables of the database before running the web app or creating an
 # administrator. It runs once, before gunicorn starts its workers, which would otherwise change the
 # same tables at the same time and fail
-run release server service admin activity: database
+run release server service admin activity grades: database
 
 # The servers show the interface in the languages of translations/, compiled from their .po files
 run release server service: translations
@@ -52,8 +52,8 @@ TOOLS=../tools
 # Lint also checks the tests and those tools
 PYLINT_SRC+=$(wildcard tests/*.py tests/browser/*.py $(TOOLS)/*.py)
 
-.PHONY: activity admin backends-check browser check-repo config database lint-static migration pull \
-	test test-browser test-quick translations update-translations
+.PHONY: activity admin backends-check browser check-repo config database grades lint-static \
+	migration pull test test-browser test-quick translations update-translations
 
 # Add the missing secrets to config/config.py with random values (common/make_config.py), so the
 # servers start with the minimal security. It never changes the settings that the file has
@@ -96,6 +96,12 @@ pull: install
 # log may be left out, so stop the servers first
 activity: install
 	$(ACT) && cd $(SRC) && python manage.py activity
+
+# Calculate the grades of the students in all the sections again (manage.py grades), which the units
+# of their degrees and themselves see: once, for the sections of the versions that did not store them,
+# or if a request failed after changing one. It may run while the servers do
+grades: install
+	$(ACT) && cd $(SRC) && python manage.py grades
 
 # Check the files of a course repo in this computer with the schemas of tools/schemas/, also the
 # ones not committed yet: make check-repo REPO=~/dev/pexercises. It writes the errors, and fails if

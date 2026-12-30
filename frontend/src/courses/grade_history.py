@@ -18,7 +18,7 @@ from courses.section_calendar import local_date, today
 from courses.task_grade import MAX_SCORE, TaskGrade
 from daily_activity import counted_places, event_moment
 from db import db, is_id
-from users import Progress, User
+from users import User
 
 MAX_EVALUATION_LENGTH = 64
 # Events of the activity log with the grade of a problem or a page
@@ -74,16 +74,6 @@ class GradeHistory(db.Model):
         GradeHistory.record(task.score, user_id=task.user_id, course=task.course,
             section_code=task.section_code, component_id=task.component_id,
             task_number=task.task_number)
-
-def store_grade(course: str, section_code: str, evaluation: str, grade: float):
-    """ Store the last grade that the logged user got in a problem or a page of the course in the
-    section of the given code (Progress.store()), and in its history, and commit them. The grades
-    without a section, the ones of the professors, have no history """
-    user_id = User.logged_id()
-    if user_id and section_code != NO_SECTION_CODE:
-        GradeHistory.record(grade, user_id=user_id, course=course, section_code=section_code,
-            evaluation=evaluation)
-    Progress.store(course, section_code, evaluation, grade)
 
 class TaskScore(typing.NamedTuple):
     """ The score that a task had, as the one of a TaskGrade, for the grades of the components

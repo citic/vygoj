@@ -52,6 +52,9 @@ erDiagram
     users ||--o{ student_deadlines : "has extended"
     course_sections |o--o{ section_assistants : "is helped by"
     users ||--o{ section_assistants : "helps in"
+    course_sections |o--o{ course_grades : "is graded with"
+    users ||--o{ course_grades : "earns"
+    academic_units |o--o{ course_grades : "is the institution of"
     sso_providers ||..o{ user_identities : "alias"
 
     users {
@@ -359,6 +362,20 @@ erDiagram
         datetime start "when it opens for the student, null for the date of the section"
         datetime deadline "last minute for the student, null for the one of the section"
         boolean early "the start is before the one of the section on purpose"
+    }
+    course_grades {
+        int id PK
+        int user_id FK
+        int section_id FK "unique with the user, null after the section is deleted"
+        float grade "0 to 100"
+        datetime updated_at
+        string course_name "copy of the data of the section"
+        string course_title
+        string section_code
+        int institution_id FK
+        int year
+        string term
+        date start_date
     }
     section_assistants {
         int id PK

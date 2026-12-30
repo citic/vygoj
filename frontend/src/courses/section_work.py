@@ -7,6 +7,7 @@ import dataclasses
 from courses.assessment_scheme import AssessmentScheme
 from courses.concept_assessment import ConceptAssessment
 from courses.course_controller import CourseController
+from courses.course_grade import CourseGrade
 from courses.course_section import CourseSection, Enrollment, section_code
 from courses.grade_history import GradeHistory
 from courses.rubric import delete_unused_schemes
@@ -118,6 +119,8 @@ def delete_work(section: CourseSection):
     for model, *conditions in ((Progress,), (Answer,), (GradeHistory,),
             (Run, Run.finished.is_not(None))):
         db.session.execute(db.delete(model).where(of_section(model, section), *conditions))
+    # The grade of a work that also counts in the other section stays there
+    db.session.execute(db.delete(CourseGrade).filter_by(section_id=section.id))
     DailyActivity.forget_section(section)
 
 def delete_section(section: CourseSection):

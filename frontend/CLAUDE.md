@@ -524,9 +524,15 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `check_task_fields()`, the fields of a change, checked.
   - `grade_history.py`: `GradeHistory` (`grade_history` table), the grade of each student in each
     problem, page, and task at the end of each day, for the charts of their progress, and
-    `rebuild()`, which makes it again from the log (`make activity`). Store the grades of problems
-    and pages with `store_grade()`, never with `Progress.store()` alone, and log them in their
-    event (`GRADE_EVENTS`). See "Grades over time" in `design/readme.adoc`.
+    `rebuild()`, which makes it again from the log (`make activity`). Log the grades of problems and
+    pages in their event (`GRADE_EVENTS`). See "Grades over time" in `design/readme.adoc`.
+  - `course_grade.py`: `CourseGrade` (`course_grades` table), the grade of each student in each
+    section, the final one once it ends, with a copy of the data of the section, which survives it.
+    Store the grades of problems and pages with `store_grade()`, which also keeps their history,
+    never with `Progress.store()` alone, and call `store_grades()` after the commit of any other
+    change of the grades of a section: its assessments, tasks, scheme, version, or repo. Read this
+    table, instead of loading the courses, to show the grades of many courses at once. `rebuild()`
+    calculates all of them (`make grades`). See "Final grades" in `design/readme.adoc`.
   - `student_tasks.py`: `StudentTasks`, the components of tasks of the tree of the scheme of a
     section with the grades of a student, read only: the rows of their tables (`table()`), the
     components of a nested scheme inside the component that it breaks down, with the state of
@@ -1193,7 +1199,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   `/admin/users` (`admin.py`).
   `log output.zip` and `submissions output.zip` write the archives of the activity log, and
   `activity` counts the activity of the users again from it, and makes the history of their grades
-  (`make activity`).
+  (`make activity`). `grades` calculates the grades of the students in all the sections again
+  (`make grades`).
   `repo-job kind username [repo_id]` runs a background job of `repo_jobs.py`, and
   `pull username repo` the pull of a professor repo in the foreground
   (`make pull REPO=user/repo`). `bare-repos` converts once the clones of professor repos made
@@ -1201,9 +1208,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   converted them). `check-backends` reports a frontend that did not stop in order, compares the
   limits of the backends with `config.py` (`reports.py`), and logs the `start` event with both;
   `make` runs it before the servers start, and it returns 0 even with errors. Their logic is in
-  `users.py`, `activity_log.py`, `daily_activity.py`, `courses/grade_history.py`, `repo_jobs.py`,
-  and `reports.py`, so the web
-  application can reuse it.
+  `users.py`, `activity_log.py`, `daily_activity.py`, `courses/grade_history.py`,
+  `courses/course_grade.py`, `repo_jobs.py`, and `reports.py`, so the web application can reuse
+  it.
 - `templates/`: Jinja2 templates. `base.html` is the layout, with the side panel of every page;
   pages extend it and fill blocks. Views pass data to templates in a single `it` object.
   `base.html` includes `site_header.html`, the header of the site with its menus, which takes the

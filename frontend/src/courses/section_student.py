@@ -25,6 +25,7 @@ from courses.concept_assessment import NOTE_FIELDS, ConceptAssessment, check_fie
 from courses.concept_map import Concept
 from courses.contents_view import contents_view
 from courses.course_controller import CourseController
+from courses.course_grade import store_grades
 from courses.course_section import CourseSection, section_code
 from courses.grade_history import GradeHistory
 from courses.material_points import weights_of
@@ -284,6 +285,7 @@ class SectionStudentController:
         if not (changed or new):
             return concepts.answer(concept)
         db.session.commit()
+        store_grades(section_id, [user_id])
         concepts.log(assessment, changed, new)
         return concepts.answer(concept)
 
@@ -310,6 +312,8 @@ class SectionStudentController:
             if 'score' in changed:
                 GradeHistory.record_task(grade)
             db.session.commit()
+            if 'score' in changed:
+                store_grades(section_id, [user_id])
             tasks.log(grade, changed)
         elif new:
             # An empty grade is not stored

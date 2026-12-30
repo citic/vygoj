@@ -23,6 +23,7 @@ from courses.rubric_form import rubric_key, scale_key
 from courses.scheme_owner import SchemeOwner
 from courses.scheme_tree import name_taken, remove_unused, section_label, sections_using
 from courses.course_controller import CourseController
+from courses.course_grade import store_grades
 from courses.course_viewer import CourseViewer
 from courses.repo_course import RepoCourse
 from courses.section_assistant import SectionAssistant
@@ -203,8 +204,9 @@ class SectionController:
     @staticmethod
     def applied(owner: SchemeOwner, before: dict, changed: list) -> None:
         """ Log the tree of the scheme of each section before (section_trees()) and after a change,
-        if it changed, and tell the professor that it was applied, also to the other sections that
-        use the changed schemes, rubrics, or scales """
+        if it changed, store the grades of its students (courses/course_grade.py), and tell the
+        professor that it was applied, also to the other sections that use the changed schemes,
+        rubrics, or scales """
         after = section_trees(owner.sections)
         for section in owner.sections:
             if after[section.id] != before[section.id]:
@@ -221,6 +223,8 @@ class SectionController:
         scales = { item.id for item in changed if isinstance(item, Scale) }
         users = { other.id: other for other in (*sections_using(schemes),
             *sections_using_items(rubrics, scales)) } if changed else {}
+        for section_id in sorted({ *users, *(section.id for section in owner.sections) }):
+            store_grades(section_id)
         others = [section_label(other) for other in sorted(users.values(), key=lambda s: s.id)
             if other not in owner.sections]
         if others:

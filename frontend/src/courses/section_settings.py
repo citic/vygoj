@@ -13,6 +13,7 @@ import vyg
 from activity_log import log_event
 from content.material_warnings import warning_text
 from courses.course_controller import CourseController, empty_course
+from courses.course_grade import store_grades
 from courses.course_section import CourseSection, section_code, section_numbers
 from courses.period_changes import PERIOD_FIELDS, PeriodChanges, period_changes
 from courses.repo_course import RepoCourse
@@ -140,6 +141,11 @@ class SettingsChange:
         for other in sections:
             SectionAssistant.refresh(other)
         db.session.commit()
+        for other in sections:
+            # Another repo has other exercises and concepts, and the grades keep the institution
+            if (other in self.moved or other.institution_id
+                    != states[other.id].values['institution_id']):
+                store_grades(other.id)
         for repo_course, commit in { (states[other.id].course, states[other.id].commit)
                 for other in self.moved }:
             release_version(repo_course, commit)

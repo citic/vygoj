@@ -6,6 +6,7 @@
     python manage.py repo-job kind username [repo_id]    # a background job of a repo of a user
     python manage.py pull username repo                  # clone or pull a professor repo now
     python manage.py activity                            # count the activity of the users again
+    python manage.py grades                              # the grades of the students again
     python manage.py check-backends                      # the last stop and the backends, at start
     python manage.py bare-repos                          # convert the old clones, once
 
@@ -23,13 +24,15 @@ each change, e.g. from their editor (see "Local origins" in design/readme.adoc).
 activity makes the daily totals of the activity of the users and the history of the grades of the
 students again from the activity log, e.g. to count what they did before VygOJ had them, or after a
 change of TIME_ZONE (make activity).
+grades calculates the grades of the students in all the sections again, e.g. to store the ones of
+the sections before VygOJ kept them (make grades).
 check-backends runs before the servers start (make runs it): it checks whether the frontend stopped
 in order after its last start, and compares the limits of the backends with config.py; it logs the
 start event with the limits of both, writes the errors and warnings to the standard error, and
 keeps them for the Reports page of the administrators. bare-repos converts the clones of professor
 repos made before clones were bare, once, when that version is deployed. Their logic lives in
-users.py, activity_log.py, daily_activity.py, courses/grade_history.py, repo_jobs.py, reports.py,
-and professor_repo.py, so the web application may reuse it """
+users.py, activity_log.py, daily_activity.py, courses/grade_history.py, courses/course_grade.py,
+repo_jobs.py, reports.py, and professor_repo.py, so the web application may reuse it """
 import getpass
 import sys
 
@@ -38,7 +41,7 @@ from werkzeug.security import generate_password_hash
 import daily_activity
 from db import db
 from activity_log import log_event, log_folder, read_events, write_archive
-from courses import grade_history
+from courses import course_grade, grade_history
 from courses.course_controller import CourseController
 from courses.course_section import repo_commits
 from main import app
@@ -51,7 +54,7 @@ from users import (MAX_PASSWORD_LENGTH, MAX_USERNAME_LENGTH, MIN_ADMIN_PASSWORD_
 
 USAGE = ('Usage: python manage.py admin [username] | log output.zip'
     ' | submissions output.zip | repo-job kind username [repo_id] | pull username repo'
-    ' | activity | check-backends | bare-repos')
+    ' | activity | grades | check-backends | bare-repos')
 
 # Administrators ----------------------------------------------------------------------------------
 
@@ -126,6 +129,16 @@ def count_activity() -> int:
     rows = grade_history.rebuild(read_events(log_folder()))
     print(f'manage: history of the grades made from the log: {rows} rows')
     return 0
+
+def store_grades() -> int:
+    """ Calculate the grades of the students of all the sections again (courses/course_grade.py).
+    Return the exit status: 1 if the course of a section could not be loaded """
+    count, failed = course_grade.rebuild()
+    print(f'manage: grades of the students of {count - len(failed)} sections stored')
+    if failed:
+        print('manage: the courses of these sections could not be loaded, so their grades did not '
+            f'change: {", ".join(failed)}', file=sys.stderr)
+    return 1 if failed else 0
 
 # Repos of the users -------------------------------------------------------------------------------
 
@@ -210,10 +223,12 @@ COMMANDS = {
     'repo-job': run_repo_job,
     'pull': pull_repo,
     'activity': count_activity,
+    'grades': store_grades,
     'check-backends': check_backends,
     'bare-repos': convert_repos,
 }
-MAX_ARGUMENTS = { 'repo-job': 3, 'pull': 2, 'activity': 0, 'check-backends': 0, 'bare-repos': 0 }
+MAX_ARGUMENTS = { 'repo-job': 3, 'pull': 2, 'activity': 0, 'grades': 0, 'check-backends': 0,
+    'bare-repos': 0 }
 
 def main() -> int:
     """ Run the subcommand of the command line. Return the exit status: 0 on success """

@@ -25,7 +25,7 @@ from courses.chosen_version import ChosenVersion
 from courses.course_controller import CourseController, file_version, shown_version
 from courses.course_section import with_version
 from courses.course_viewer import hides_drafts, owns_version
-from courses.grade_history import store_grade
+from courses.course_grade import store_grade
 from courses.material_access import Attempt, MaterialAccess, enter_course
 from courses.other_version import OtherVersion
 from db import db

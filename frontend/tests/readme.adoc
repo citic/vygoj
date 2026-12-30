@@ -155,6 +155,9 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | `test_grade_history.py`
 | The history of the grades of the students (#226): the last grade of each day in problems, pages, and tasks, also in both sections of a student who takes two at once, the grades of professors, which have none, the rules of its table, the grades until a day, and the table made again from the log, also from one with deleted users or edited by hand. It uses the helpers of `test_activity_log.py`, `test_page_questions.py`, `test_problems.py`, `test_task_grades.py`, and `test_work_in_both_sections.py`.
 
+| `test_course_grades.py`
+| The stored grade of each student in each section (#256): the same one that the pages calculate after a run, an answer, an assessment, a task, and a change of the scheme, the version, or the repo, also in both sections of a student who takes two at once, the ones of the students who withdraw and of the sections that are deleted or lose their repo, two changes at once, and the command that stores all of them again.
+
 | `test_progress_charts.py`
 | The charts of the progress of a student (#226): the share of each concept by levels and criteria, also with other rubrics and with the ones that do not fit, the weeks, areas, and lines of the axes, the grade with what each component adds to it, which ends in the one of the header of the page, also without history, and who sees each chart in each page. It uses the helpers of `test_concept_assessment.py`, `test_grade_history.py`, `test_rubrics.py`, and `test_task_grades.py`.
 

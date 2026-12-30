@@ -208,6 +208,13 @@ sudo -iu vygoj-frontend make -C vygoj/frontend update
 sudo systemctl restart vygoj-frontend
 ----
 
+The first update that stores the final grades of the students needs a step more, once, after the restart: it calculates the grades of all the sections. Meanwhile, the units and the students do not see the grades of the courses that they took before in their study plans. It takes a moment for each section, and may run again at any time, e.g. if a grade there is not the one of the page of the section:
+
+[source,sh]
+----
+sudo -iu vygoj-frontend make -C vygoj/frontend grades
+----
+
 The first update that keeps the copies of the repositories of professors without their files (bare clones) needs a step more, once, before the restart: it converts the old copies and deletes the files of the versions of their sections, which took most of their disk:
 
 [source,sh]

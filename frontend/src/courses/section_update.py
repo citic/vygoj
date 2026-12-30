@@ -9,6 +9,7 @@ from flask_babel import gettext, ngettext
 
 from activity_log import log_event
 from courses.course_controller import CourseController
+from courses.course_grade import store_grades
 from courses.course_section import CourseSection, section_code, section_numbers
 from courses.material_dates import CourseDates, date_changes
 from courses.section_assistant import SectionAssistant
@@ -69,6 +70,8 @@ def show_last_version(sections: list, team: SectionTeam):
         section.commit = repo_course.commit
         SectionAssistant.refresh(section)
     db.session.commit()
+    for section in sections:
+        store_grades(section.id)
     for commit in set(old_commits.values()):
         release_version(repo_course, commit)
     team_data = { 'team_code': team.team.code() } if team.coordinates else {}

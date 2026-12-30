@@ -24,7 +24,7 @@ Users, their progress, runs, and answers to the questions of pages, single sign-
 include::database.mmd[]
 ....
 
-Tables with data of users declare their foreign key to `users` with `ON DELETE CASCADE`, so the database deletes that data with the user. The keys of the user who changed a row of another user declare `ON DELETE SET NULL` instead, so the row stays and forgets them: the professor who graded a task of a student (`grader_id` of `task_grades`, <<assessment_schemes>>). So does the head of an academic unit (`head_id` of `academic_units`, <<academic_units>>), whose unit stays without head, and the coordinator of a teaching team (`coordinator_id` of `teaching_teams`, <<teaching_teams>>), whose team keeps its assessment (<<team_assessment>>), and the account of a student of the degrees (`user_id` of `institution_students`, <<plan_students>>), whom the unit keeps in its list. The key of the section of an assistant (`section_id` of `section_assistants`, <<section_assistants>>) does too, because the user was its assistant though the section is deleted.
+Tables with data of users declare their foreign key to `users` with `ON DELETE CASCADE`, so the database deletes that data with the user. The keys of the user who changed a row of another user declare `ON DELETE SET NULL` instead, so the row stays and forgets them: the professor who graded a task of a student (`grader_id` of `task_grades`, <<assessment_schemes>>). So does the head of an academic unit (`head_id` of `academic_units`, <<academic_units>>), whose unit stays without head, and the coordinator of a teaching team (`coordinator_id` of `teaching_teams`, <<teaching_teams>>), whose team keeps its assessment (<<team_assessment>>), and the account of a student of the degrees (`user_id` of `institution_students`, <<plan_students>>), whom the unit keeps in its list. The key of the section of an assistant (`section_id` of `section_assistants`, <<section_assistants>>) does too, because the user was its assistant though the section is deleted, and so do the ones of the section and the institution of a final grade (`section_id` and `institution_id` of `course_grades`, <<final_grades>>), because the student took the course.
 
 [[migrations]]
 === Migrations
@@ -463,10 +463,34 @@ A chart without anything to show, e.g. before the first assessment, is not in th
 
 The other tables keep only the last grade of a student in each problem, page, and task (<<grades>>, <<assessment_schemes>>). The table `grade_history` (`GradeHistory` in `src/courses/grade_history.py`) has the grade that they had at the end of each day when it changed or was stored again, for the chart of their grade: a row for each student, course, code of section, problem or page (`evaluation`) or task (`component_id` and `task_number`), and day. The last grade of a day replaces the ones before it, so running the same problem many times adds no rows.
 
-* `store_grade()` stores the grade of a run or an answer in the history and in `Progress` in the same transaction, also in the other section where the work counts (<<work_in_both_sections>>), and `GradeHistory.record_task()` the score of a task, null when the professor clears it. The grades of the professors, who have no section, have no history.
+* `store_grade()` stores the grade of a run or an answer in the history and in `Progress` in the same transaction, also in the other section where the work counts (<<work_in_both_sections>>), and `GradeHistory.record_task()` the score of a task, null when the professor clears it. The grades of the professors, who have no section, have no history. `store_grade()` is in `src/courses/course_grade.py`, because it also stores the grade of the section (<<final_grades>>).
 * The days are the ones of `TIME_ZONE`, as in the activity.
 * Deleting a user, a section, or a component of a scheme deletes its history.
 * `make activity` makes the table again from the activity log, whose events have the grades: `grade` of `run_new`, `grade` and `shared_grade` of `answer`, `shared_grade` of `run_repeated`, and `score` of `task_grade` (<<activity_log>>). The runs logged before the log had their grade are left out, since it depends on the points that the problem had. What the log has is checked, because it may be edited by hand.
+
+[[final_grades]]
+=== Final grades
+
+The pages of a section calculate the grades of its students from all of their work, with the version of the course and the assessment scheme of the section (`student_grades()` of `src/courses/section_average.py`). That needs the repo of the course: 130 to 200 ms the first time that a worker loads a version, and 2 to 4 ms later. The unit of a degree (<<plan_students>>) and the student see the grades of many courses at once, so the table `course_grades` (`CourseGrade` in `src/courses/course_grade.py`, #256) has the result: a row for each student and section, with the grade from 0 to 100, without rounding. While the student takes the course it is their current grade, and when the section ends it is their final one, until the professors close the grades (#242).
+
+`store_grades()` calculates the ones of a section, or of some of its students, and stores them. A student who attempted nothing has no row, because the gray 0 of the pages is not a grade. The requests that change a grade call it after they commit the change:
+
+[cols="2,1",options="header"]
+|===
+| Change | Grades calculated
+| A run or an answer (`store_grade()`), also in the other section where it counts (<<work_in_both_sections>>) | The ones of the student
+| The professor assesses a concept or grades a task (<<concept_assessment>>, <<assessment_schemes>>) | The ones of the student
+| Another assessment scheme, or a change of a scheme, rubric, or scale | All the ones of the sections that use it
+| Another version of the course (<<sections>>), or another repo (<<section_repository>>) | All the ones of the section
+| `make grades` (`rebuild()`) | All the ones of all the sections
+|===
+
+* *Same grade.* The table never has a rule of its own: the function that calculates a grade is the one of the pages, and `tests/test_course_grades.py` compares both after each kind of change.
+* *Two changes at once.* `store_grades()` locks the rows of the enrollments of the students, in order, before it reads their work. Two requests that change the grade of a student calculate it one after the other, and the last one reads the work of both.
+* *Copies.* A section may be deleted with the repo of its professor (<<section_closing>>), and then its enrollments too. The row stays, without section, with a copy of its data: the name and title of the course, the code, institution, year, term, and start date of the section. While the section exists, its own data count, since the copy is only as recent as the grade. A section that is deleted because nobody has work of their own in it takes its rows, and so does a deleted user.
+* *Sections that lose their repo.* If the account of the owner of the repo is deleted, the section of an offer goes on without it, and its exercises would not count anymore. So its students keep the last grade that they had with it, and `make grades` skips the section. A professor who later changes the scheme or a grade there calculates it again with what the section has, which is what its pages show.
+* *Students who withdraw* keep their row, for when they enroll again. Who reads the table leaves them out by their enrollment.
+* *Errors.* If a request stops between its commit and the grade, e.g. the server stops, the stored one is old until the next change of that student. `make grades` corrects all of them, and tells the sections whose course cannot be loaded, which keep theirs. It is also needed once, to store the grades of the sections before the table existed. It may run while the servers do.
 
 [[academic_units]]
 == Academic units

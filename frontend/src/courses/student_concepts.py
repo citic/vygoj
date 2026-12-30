@@ -8,6 +8,7 @@ also give the grade of the student in the section (courses/section_grade.py), wh
 the card of the course in the home page, and the page of the student show. See "Assessment of
 concepts" in design/readme.adoc """
 import datetime
+import functools
 
 from flask_babel import get_locale
 
@@ -50,7 +51,12 @@ class StudentConcepts:
         self.records = records or {}
         if records is None and user_id is not None and self.concept_map.concepts:
             self.records = ConceptAssessment.of_student(user_id, course.name, section_code)
-        self.language = str(get_locale())
+
+    @functools.cached_property
+    def language(self) -> str:
+        """ The language of the user for the texts of the map, only asked by the pages: the grades
+        are also calculated without a request (make grades) """
+        return str(get_locale())
 
     def has_concepts(self) -> bool:
         """ Return whether the map of the course has concepts """
