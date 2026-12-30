@@ -75,6 +75,10 @@ def students(plan_id: int = 2) -> list:
             place.student.user and place.student.user.username) for place in db.session.scalars(
             db.select(PlanStudent).filter_by(plan_id=plan_id).order_by(PlanStudent.id))]
 
+def shown(page) -> list:
+    """ Return the students of the table of the page, as (code, whether they have an account) """
+    return [(row['username'], row['account']) for row in support.progress_data(page)['students']]
+
 def set_email(user: support.TestUser, email: str):
     """ Give the account of the user the email """
     with app.app_context():
@@ -99,8 +103,7 @@ def test_import(client, dean, make_user, log_events, data_folder):
         ('B80002', 'Luis Solís', 'luis.solis@ucr.ac.cr', None)]
     assert support.count(app, User) == 2
     # The page of the unit shows them
-    assert support.cells(page, 'student_code') == ['B80002', 'B80001']
-    assert support.cells(page, 'account') == ['Has not logged in yet', 'Yes']
+    assert shown(page) == [('B80002', False), ('B80001', True)]
     [event] = log_events('plan_student')
     assert event['user'] == dean.username and event['data'] == { 'action': 'import', 'plan_id': 2,
         'students': 2, 'moved_students': 0, 'changed_students': 0 }
@@ -200,9 +203,9 @@ def test_plans_of_the_tab(client, dean, units):
     page = client.get(url)
     table = page.text.partition('student_plans')[2].partition('</table>')[0]
     assert re.findall(r'students=(\d+)', table) == ['3', '2', '1']
-    assert support.cells(page, 'student_code') == ['B2']
+    assert shown(page) == [('B2', False)]
     for plan_id, code in ((1, 'B1'), (3, 'B3')):
-        assert support.cells(client.get(f'{url}?students={plan_id}'), 'student_code') == [code]
+        assert shown(client.get(f'{url}?students={plan_id}')) == [(code, False)]
     # Service courses, another unit, no plan, and not an id
     for plan_id in (4, 5, 99, 'x', 2**40):
         assert client.get(f'{url}?students={plan_id}').status_code == 404, plan_id
@@ -251,7 +254,7 @@ def test_edit_student(client, dean, make_user, log_events):
     for _ in range(2):
         response = client.post('/admin/plan-students/1', data=fields)
         assert response.status_code == 200 and '<html' not in response.text
-        assert support.cells(response, 'student_code') == ['B10']
+        assert shown(response) == [('B10', True)]
     assert students() == students(3) == [('B10', 'Ann Mora', 'bob@ucr.ac.cr', bob.username)]
     assert [event['data'] for event in log_events('plan_student')] == [{ 'action': 'update',
         'plan_student_id': 1, 'plan_id': 2, 'institution_student_id': 1,

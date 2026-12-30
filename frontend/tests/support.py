@@ -20,6 +20,7 @@ import urllib3
 import vyg
 from content.material_cache import MaterialCache
 from courses.concept_map import ConceptMap, load_concept_map
+from courses.course_grade import section_copy, store_rows
 from courses.course_section import CourseSection, Enrollment
 from courses.repo_course import RepoCourse, parse_courses, sync_courses
 from courses.section_schedule import parse_schedule
@@ -628,6 +629,21 @@ def enroll(app: flask.Flask, user: TestUser, section_id: int):
     with app.app_context():
         db.session.add(Enrollment(user_id=user.id, section_id=section_id))
         db.session.commit()
+
+def add_course_grade(app: flask.Flask, user: TestUser, section_id: int, grade: float | None):
+    """ Enroll the user in the section, if they are not in it, and store their grade in it
+    (CourseGrade), or none, without the work that earned it """
+    with app.app_context():
+        section = db.session.get(CourseSection, section_id)
+        if not Enrollment.exists(section, user.id):
+            db.session.add(Enrollment(user_id=user.id, section_id=section_id))
+        if grade is not None:
+            store_rows({ user.id: grade }, section_id, section_copy(section, ''))
+        db.session.commit()
+
+def progress_data(page) -> dict:
+    """ Return the data of the table of the students of a study plan in a page (plan_progress()) """
+    return json.loads(html.unescape(re.search(r"data-progress='([^']*)'", page.text)[1]))
 
 def count(app: flask.Flask, model) -> int:
     """ Return the number of rows of the table of the model """

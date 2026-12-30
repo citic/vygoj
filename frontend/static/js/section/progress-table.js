@@ -43,7 +43,8 @@ function conceptUrl(studentUrl, code) {
 // student does for the students, the type of its units, the key, weight, labels, and number of
 // best items that count of each item (read()), the URL of the link of the grade of a student in an
 // item that is not a unit (gradeUrl(), null for none), and the texts of the summary headers and of
-// the button that transposes the table
+// the button that transposes the table. The courses are the ones of a study plan in the page of an
+// academic unit (admin/plan-progress.js), in its terms, weighed by their credits
 const KINDS = {
   exercises: {
     field: 'exercise',
@@ -95,6 +96,21 @@ const KINDS = {
     averageTitle: _('Average of the students graded in each task'),
     itemsInRows: _('Show the tasks in the rows'),
   },
+  courses: {
+    field: 'course',
+    unitType: 'term',
+    read: ({
+      number, title, name, weight,
+    }) => ({
+      key: name, weight, short: String(number), long: `${number} ${title}`.trim(),
+    }),
+    gradeUrl: () => null,
+    assess: false,
+    total: _('Average'),
+    totalTitle: _('Average of each student in the courses that they finished, weighed by the credits of each one'),
+    averageTitle: _('Average of the students who finished each course'),
+    itemsInRows: _('Show the courses in the rows'),
+  },
 };
 // Smallest widths of the column of the headers of the rows and of the other columns, the largest
 // width of both, and the largest ones that they take by default, in em
@@ -109,15 +125,16 @@ const MIN_MATERIALS_WIDTH = 4;
 const DEFAULT_MATERIALS_WIDTH = 18;
 const TITLES_WIDTH = 12;
 // What the icon of the dates of a student in an exercise tells, by its state
-// (StudentDates.extension() of student_dates.py), which colors it (courses.css)
+// (StudentDates.extension() of student_dates.py), which colors it (progress-table.css)
 const EXTENSION_TEXTS = {
   early: _('Moved up to %(date)s'),
   current: _('Extended until %(date)s'),
   expired: _('Extension expired on %(date)s'),
 };
-// Width of the icon before the label of a concept without materials, in em (courses.css)
+// Width of the icon before the label of a concept without materials, in em (progress-table.css)
 const ICON_WIDTH = 1.5;
-// Width of the avatar of a student before their name in the header of a row, in em (courses.css)
+// Width of the avatar of a student before their name in the header of a row, in em
+// (progress-table.css)
 const AVATAR_WIDTH = 2.25;
 // Room beyond its short label, in em, from which a header shows its long label, cropped if it
 // does not fit: the title of a content after its number, or the full name of a student. The
@@ -205,11 +222,12 @@ function readContents(contents, kind, materials) {
 
 // The students of a section, with their username as short label and their full name as long one,
 // their id, which the links to their reviews take (null if it is not valid), the URL of their
-// avatar (null without one), and their later deadlines and earlier openings by the names of the
-// exercises, which only the table of the exercises has
+// avatar (null without one), their later deadlines and earlier openings by the names of the
+// exercises, which only the table of the exercises has, and, only in the table of a study plan,
+// their email, whether they have an account, and the positions of the sections of their grades
 function readStudents(students) {
   return students.map(({
-    id, username, fullname, grades, avatar, extensions,
+    id, username, fullname, grades, avatar, extensions, email = '', account = true, attempts = {},
   }, index) => ({
     index,
     id: Number.isSafeInteger(id) && id > 0 ? id : null,
@@ -219,7 +237,10 @@ function readStudents(students) {
     short: String(username),
     long: String(fullname || username),
     title: fullname ? `${fullname} (${username})` : String(username),
-    search: fold(`${username} ${fullname}`),
+    search: fold(`${username} ${fullname} ${email}`),
+    email: String(email),
+    hasAccount: account,
+    attempts,
     avatar: typeof avatar === 'string' ? avatar : null,
     extensions: extensions && typeof extensions === 'object' ? extensions : {},
     grades: grades && typeof grades === 'object' ? grades : {},
@@ -264,7 +285,7 @@ function headerResizer(axis, focusable) {
 // gray 0 for the ones who attempted nothing. The average of each item, in the other one, is the one
 // of the students who attempted it, as the average of the totals in the corner where both meet,
 // without the students who attempted nothing. The totals and averages have two decimals. The last
-// row has the color of the headers (courses.css). Every grade takes the color of its level
+// row has the color of the headers (progress-table.css). Every grade takes the color of its level
 // (progress.js), and the names of the students link to their pages in the section
 // (section_student.py), as the grades of the exercises to their reviews, and the achievements of
 // the concepts to their rows in those pages, where the empty cells of the concepts open a new
@@ -363,8 +384,17 @@ export default class ProgressTable {
   // Key of localStorage with the orientation and the widths of the table of this section, string
   key;
 
+  // The sections of the grades of the students of a study plan, whose table extends this one
+  // (admin/plan-progress.js), none in the page of a section, [{ title: string, current: boolean }]
+  sections = [];
+
   // The columns that the menu above the table hides, TableColumns, or null without a menu
   columns = null;
+
+  // What follows the width of the table, ResizeObserver, and of the window, AbortController
+  observer = null;
+
+  listeners = new AbortController();
 
   constructor(table) {
     this.table = table;
@@ -376,12 +406,20 @@ export default class ProgressTable {
     this.tab = kind;
     this.empty = document.getElementById(`${kind}_empty`);
     this.section = Number(table.dataset.section);
-    const { contents, students, materials } = JSON.parse(table.dataset.progress);
+    const {
+      contents, students, materials, sections,
+    } = JSON.parse(table.dataset.progress);
+    this.sections = sections ?? [];
     this.contents = readContents(contents, this.kind, materials ?? {});
     this.students = readStudents(students);
     this.hasAvatars = this.students.some((student) => student.avatar);
-    this.key = `section:${table.dataset.section}:${kind}`;
+    this.key = this.storageKey();
     this.computeGrades();
+  }
+
+  // The key of localStorage of the table, which the tables of other pages change
+  storageKey() {
+    return `section:${this.table.dataset.section}:${this.tab}`;
   }
 
   // Shows the table, in the orientation that the professor chose, or with the kind with more
@@ -392,7 +430,7 @@ export default class ProgressTable {
     this.load();
     const menu = this.form.querySelector('.column_menu');
     if (menu) {
-      // The columns that it hides, for the rules of courses.css
+      // The columns that it hides, for the rules of progress-table.css
       this.columns = new TableColumns(this.table, menu, `${this.key}/columns`);
       menu.addEventListener('change', () => this.refit());
     }
@@ -418,8 +456,15 @@ export default class ProgressTable {
     // when the window does. Only the table is observed: the frame changes its height when its
     // scroll bar shows, which would observe it again in the same frame of the page
     const fit = () => fitFrame(this.frame, this.table);
-    new ResizeObserver(fit).observe(this.table);
-    window.addEventListener('resize', fit);
+    this.observer = new ResizeObserver(fit);
+    this.observer.observe(this.table);
+    window.addEventListener('resize', fit, { signal: this.listeners.signal });
+  }
+
+  // Forgets the table, which the page is about to replace with another one
+  stop() {
+    this.observer?.disconnect();
+    this.listeners.abort();
   }
 
   // Computes the grades of every student in every content, the ones that do not count, their
@@ -434,12 +479,19 @@ export default class ProgressTable {
     this.contents.forEach((content) => this.students.forEach((student) => {
       this.gradeOf(content, student);
     }));
-    const materials = (student) => summed.map((item) => ({
-      grade: this.grades[item.index][student.index], weight: item.weight,
-    }));
+    const materials = (student) => summed.filter((item) => this.counts(item, student))
+      .map((item) => ({ grade: this.grades[item.index][student.index], weight: item.weight }));
     this.totals = this.students.map((student) => weightedProgress(materials(student)));
     this.attempted = this.students.map((student) => someAttempted(materials(student)));
-    this.averages = this.grades.map((row) => average(row));
+    this.averages = this.grades.map((row, index) => average(row
+      .filter((_grade, student) => this.counts(this.contents[index], this.students[student]))));
+  }
+
+  // Whether the grade of the student in the content counts in the total, in the ones of the units
+  // that have it, and in its average, also as a 0 if the student has none, which the tables of
+  // other pages change
+  counts() { // eslint-disable-line class-methods-use-this
+    return true;
   }
 
   // Returns the grade of the student in the content, computed once: their grade in an exercise,
@@ -462,7 +514,7 @@ export default class ProgressTable {
         .map((child) => ({ grade: this.gradeOf(child, student), weight: child.weight }));
       value = someAttempted(parts) ? weightedProgress(parts) : null;
     } else {
-      const materials = content.exercises
+      const materials = content.exercises.filter((exercise) => this.counts(exercise, student))
         .map((exercise) => ({ grade: grade(exercise), weight: exercise.weight }));
       if (someAttempted(materials)) {
         value = weightedProgress(this.kind.best ? this.keepBest(content, student, materials)
@@ -505,6 +557,13 @@ export default class ProgressTable {
     return this.rows === 'contents' ? [row, column] : [column, row];
   }
 
+  // Adds to the cell of the row and column what it has besides its grade, which the tables of other
+  // pages change
+  completeCell(cell, row, column) {
+    this.linkCell(cell, row, column);
+    this.markExtension(cell, row, column);
+  }
+
   // Makes the grade of a student in an item, in the cell of the row and column, a link: to the
   // review of an exercise for the student, where the professor sees their solution or answers, or
   // to the row of a concept in the page of the student. The empty cell of a concept gets the
@@ -530,7 +589,7 @@ export default class ProgressTable {
   // Adds an icon to the cell of the row and column if the deadline of its exercise was extended
   // for its student, or if it opens earlier for them, also by the dates of its unit: before the
   // grade, inside its link, or alone if the student has not attempted the exercise, in the color of
-  // its state (courses.css), with the date in its title. The units have no icon
+  // its state (progress-table.css), with the date in its title. The units have no icon
   markExtension(cell, row, column) {
     const [content, student] = this.pair(row, column);
     if (content.unit || !Object.hasOwn(student.extensions, content.name)) {
@@ -547,7 +606,8 @@ export default class ProgressTable {
   }
 
   // The button of the empty cell of a student in a concept, which shows under the pointer or the
-  // keyboard focus (courses.css), with the name of the concept and of the student in its title
+  // keyboard focus (progress-table.css), with the name of the concept and of the student in its
+  // title
   static assessButton(studentUrl, content, student) {
     const button = document.createElement('button');
     button.type = 'button';
@@ -674,8 +734,7 @@ export default class ProgressTable {
           cell.dataset.dropped = '';
           cell.title = _('It does not count: the best tasks of the component count');
         }
-        this.linkCell(cell, row, column);
-        this.markExtension(cell, row, column);
+        this.completeCell(cell, row, column);
         element.append(cell);
         this.columnCells[index].push(cell);
       });
@@ -811,12 +870,8 @@ export default class ProgressTable {
       // course page does
       header.style.setProperty('--depth', item.depth);
     }
-    const url = item.type === 'student' ? this.studentUrl(item) : null;
-    const label = document.createElement(url ? 'a' : 'span');
-    if (url) {
-      label.href = `${url}#${this.tab}`;
-    }
-    label.className = 'label';
+    const label = item.type === 'student' ? this.studentLabel(item) : document.createElement('span');
+    label.classList.add('label');
     if (item.type === 'student' && this.hasAvatars) {
       label.append(ProgressTable.avatarOf(item));
     }
@@ -832,6 +887,17 @@ export default class ProgressTable {
       span: label, text, item, axis,
     });
     return header;
+  }
+
+  // The element with the name of the student in their header, a link to their page, if they have
+  // one, which the tables of other pages change
+  studentLabel(student) {
+    const url = this.studentUrl(student);
+    const label = document.createElement(url ? 'a' : 'span');
+    if (url) {
+      label.href = `${url}#${this.tab}`;
+    }
+    return label;
   }
 
   // The avatar of the student, or the icon of a person if they have none, so the names line up. The
@@ -990,7 +1056,7 @@ export default class ProgressTable {
   // filters each kind where it is found (several students may match, e.g. two named Ana, and more
   // words narrow them). A unit that matches shows its contents, and a content shows the units that
   // contain it. The totals and averages stay the ones of the whole section, which may have no
-  // students yet
+  // students yet, as a study plan no courses
   filter() {
     const terms = searchTerms(this.form, ['student', this.kind.field]);
     this.form.querySelector('.clear').hidden = terms.length === 0;
@@ -1027,7 +1093,7 @@ export default class ProgressTable {
       .forEach((content) => content.units.forEach((unit) => { unit.shown = true; }));
     this.showItems((item) => item.shown);
     found &&= (this.students.length === 0 || this.students.some((student) => student.shown))
-      && this.contents.some((content) => content.shown);
+      && (this.contents.length === 0 || this.contents.some((content) => content.shown));
     this.frame.hidden = !found;
     this.empty.hidden = found;
   }

@@ -55,7 +55,7 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   table, for the rules of `courses.css`) and resizes, kept in `localStorage`, for the contents of a
   course, and only hides, for the concepts of a section. `js/column-resizer.js` has the separators
   of the headers that set the widths of the columns, dragged or moved with the arrow keys, shared
-  with `js/section/progress-table.js`.
+  with `js/section/progress-table.js` (`css/column-resizer.css`).
 - `js/form-rows.js`: `FormRows`, the rows of a list of a form (a `FieldList` of WTForms) that the
   user adds and removes, numbered as the server names their fields: the breaks of the calendar of
   an institution, and the lists of a résumé.
@@ -263,7 +263,11 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   which also tells their base unit to the form, and `ProfessorFilter` (`js/admin/professor-filter.js`)
   the search that filters both tables, which stays after a change. `PlanStudents`
   (`js/admin/plan-students.js`) is the tab of the students of the study plans
-  (`templates/student_macros.html`), whose names open the form that changes them.
+  (`templates/student_macros.html`), whose names open the form that changes them, and
+  `PlanProgress` (`js/admin/plan-progress.js`) its table, with their grades in the courses of the
+  plan: a `ProgressTable` (`js/section/progress-table.js`) that changes its `storageKey()`,
+  `counts()` (the grades that the averages take), `completeCell()`, and `studentLabel()`. The styles
+  of both tables are in `css/progress-table.css`, which `courses.css` and `admin.css` import.
 - `js/admin/curriculum.js`: `Curriculum`, the curriculum of a study plan in that page
   (`templates/curriculum_macros.html`, `css/curriculum.css`), which the server answers again after
   each change: the boxes of the courses, their forms (`FloatingForm`), and their moves, dragged with

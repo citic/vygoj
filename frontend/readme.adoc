@@ -648,9 +648,19 @@ To add students, choose the plan and open _Import students_. Save the list as CS
 
 If the file has errors, the page tells them by their lines, and nothing is imported: correct it and choose it again. An import never removes anybody, so the list may have only the new students.
 
-VygOJ does not create the accounts of the students. The ones who have an account with that email are linked to it, and the others when they log in for the first time with it. _Account_ tells who has one.
+VygOJ does not create the accounts of the students. The ones who have an account with that email are linked to it, and the others when they log in for the first time with it. Meanwhile their names are in italics.
 
-Press the name of a student to correct their code, name, or email, also for the other units of the institution where they study, or to remove them from the plan, e.g. if they left the degree. Their account, enrollments, and grades are kept. The filter finds the students by any of their data.
+The table of the students has the courses of the plan, in its terms, and the last grade of each student in each one, in the sections of VygOJ of your institution, also the ones that other units teach:
+
+* The grade is the one of the last section that started. The title of the cell tells which one. While the section goes on, the grade is dimmed, because it still changes.
+* The averages weigh the grades by the credits of the courses, and count only the ones that each student finished: neither the missing ones nor the ones in progress.
+* The sections that a student withdrew from do not count, nor the open courses.
+* An elective has a column once some student takes it.
+* The button in the corner switches the rows and the columns, and the edges of the headers change their widths. The filter finds students by their names, codes, or emails, and courses, e.g. `student:ana` or `course:ci-0112`.
+
+These grades are personal data: use them only to guide the students and to plan the courses. The professors of the unit do not see them.
+
+Press the name of a student to correct their code, name, or email, also for the other units of the institution where they study, or to remove them from the plan, e.g. if they left the degree. Their account, enrollments, and grades are kept.
 
 [[offers]]
 ==== Offers of courses

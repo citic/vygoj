@@ -251,6 +251,9 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | `test_plan_students.py`
 | The students of the study plans (#256): the import of the list of the admitted ones, with its review, the ones who are new, move from another plan, or change, the errors of the rows, which import nothing, the files that are not read, and the limits, the plans of the tab, who sees and changes them, the corrections and removals, the accounts that they get with an import or a login, and keep or lose, the plans that are not deleted because of them, and the events of the log, without their data.
 
+| `test_plan_progress.py`
+| The grades of the students of a study plan in its courses (#256): the courses of the table, with the ones of the emphases once and the electives that somebody took, the last grade of each student, the sections that count, also the deleted ones, and the ones that do not, when a course is passed, and who sees the grades.
+
 | `test_requisites.py`
 | The texts of the requisites of the courses of the study plans (#246): how they are read, in both languages, and written, and the codes that they cannot have.
 
@@ -506,6 +509,9 @@ The tests of the client are in `browser/` (<<browser>>):
 
 | `browser/test_plan_students.py`
 | The students of the study plans in the page of a unit (#256): the import of a file with its review, the plan that the user chooses, the form that the name of a student opens, with the errors of the server, the confirmation that removes them, the search, which stays after a change unless it hides who changed, and the tables and the form in a phone.
+
+| `browser/test_plan_progress.py`
+| The table of the grades of the students of a study plan (#256): the averages, weighed by the credits and without the courses in progress, the titles of the cells, the search by student or course, and the orientation, which a change of a student keeps.
 
 | `browser/test_degrees.py`
 | The degrees in the page of a unit (#246): its tabs, the forms that float over the table, with the values of their rows, the keyboard, the focus, the errors of the server and of the network, and a phone, the degrees that fold, which the browser remembers, the confirmations, the free courses, whose degree comes and goes with its plans, and the page of the head of the unit.

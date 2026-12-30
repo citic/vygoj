@@ -1,7 +1,7 @@
 // The separators at the edges of the headers of a table that set the widths of its columns: the
 // table of the progress of a section (section/progress-table.js), and the ones whose columns the
 // user hides and resizes (table-columns.js). They are dragged with the pointer or moved with the
-// arrow keys, Shift for bigger steps, Home, and End. Their styles are in courses.css (.resizer)
+// arrow keys, Shift for bigger steps, Home, and End. Their styles are in column-resizer.css
 import _ from './i18n.js';
 
 // Steps of the arrow keys, in em of the table, and with Shift

@@ -994,6 +994,14 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     (`?students=<plan id>`, `templates/student_macros.html`), which does not exist for who does not
     manage the unit, and `StudentController`, the corrections and removals, logged as
     `plan_student`, with `StudentForm` (`student_form.py`).
+  - `course_attempt.py`: `CourseAttempt`, each time that a student took a course: an enrollment
+    with its grade, or the grade of a deleted section. `attempts_of()` has the ones of some users in
+    an institution, without the withdrawn sections nor the free courses, `attempts_by_course()` the
+    ones of the courses of a plan, and `state()` whether the student passed it. Read the grades of
+    the courses with them, never from `CourseGrade` alone.
+  - `plan_progress.py`: `plan_progress()`, the table of that tab with the last grade of each student
+    in each course (`static/js/admin/plan-progress.js`), see "Grades of the students of the degrees"
+    in `design/readme.adoc`.
   - `student_import.py`: `StudentImport`, the students of a CSV or TSV file as the plan would have
     them, read as the class lists (`courses/class_list.py`) and checked with `StudentForm`;
     `student_import_controller.py`: `StudentImportController`, which shows them first

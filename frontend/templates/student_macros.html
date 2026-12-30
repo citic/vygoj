@@ -30,47 +30,27 @@
             </table>
 {%- endmacro %}
 
-{#- A student of the plan (PlanStudent), whose name opens the form that corrects their data or
-    removes them #}
-{%- macro student_row(row) %}
-{%- set student = row.student %}
-                <tr class="student" id="plan_student_{{ row.id }}">
-                  <td class="student_code">{{ student.student_code }}</td>
-                  <th scope="row" class="name"><button type="button" class="open_form" data-form="plan_student_form" data-url="{{ url_for('edit_plan_student', plan_student_id=row.id) }}" data-values='{{ student.values()|tojson }}' data-delete-url="{{ url_for('delete_plan_student', plan_student_id=row.id) }}" data-delete-question="{{ _('Remove %(name)s from the study plan? Their account, enrollments, and grades are kept.', name=student.fullname) }}" title="{{ _('Edit') }}">{{ student.fullname }}</button></th>
-                  <td class="email">{{ student.email }}</td>
-                  <td class="account">{{ _('Yes') if student.user_id else _('Has not logged in yet') }}</td>
-                </tr>
-{%- endmacro %}
-
-{#- The plans, and the students of the chosen one with the search that filters them, which the script
-    shows #}
+{#- The plans, and the students of the chosen one with their last grade in each of its courses, and
+    the search that filters both #}
 {%- macro student_list(tab) %}
           <div class="student_list">
 {%- if tab.plan %}
 {{- plan_table(tab) }}
-            <section class="plan_students" aria-labelledby="plan_students_title">
+            <section class="plan_students student_progress" aria-labelledby="plan_students_title">
               <h3 id="plan_students_title">{{ _('Students of plan %(plan)s of %(degree)s', plan=tab.plan.code, degree=tab.plan.degree.full_name()) }}</h3>
-{%-   if tab.students %}
+{%-   if tab.progress %}
               <div class="filtered_table">
-                <form class="list_search" role="search" aria-controls="plan_students_table" hidden>
-{{- macros.search_field('', _('Filter, e.g. ana or b8'), url_for('get_unit', unit_id=tab.unit.id, students=tab.plan.id, _anchor='students'), 'plan_students') }}
+                <form class="list_search" role="search" aria-controls="courses_table" hidden>
+{{- macros.search_field('', _('Filter, e.g. student:ana or course:ci-0112'), url_for('get_unit', unit_id=tab.unit.id, students=tab.plan.id, _anchor='students'), 'plan_students') }}
                 </form>
-                <table class="data_table" id="plan_students_table">
-                  <thead>
-                    <tr>
-                      <th scope="col">{{ _('Student code') }}</th>
-                      <th scope="col">{{ _('Name') }}</th>
-                      <th scope="col">{{ _('Email') }}</th>
-                      <th scope="col">{{ _('Account') }}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-{%-     for row in tab.students %}
-{{- student_row(row) }}
-{%-     endfor %}
-                  </tbody>
-                </table>
-                <p class="empty" id="plan_students_empty" hidden>{{ _('Nothing matches the filter.') }}</p>
+                {#- static/js/admin/plan-progress.js makes the table from data-progress
+                    (students/plan_progress.py) #}
+                <div class="table_frame" id="courses_frame">
+                  <table id="courses_table" class="progress_table" data-kind="courses" data-plan="{{ tab.plan.id }}" data-progress='{{ tab.progress|tojson }}'>
+                    <caption>{{ _('Grades of the students in the courses of the plan') }}</caption>
+                  </table>
+                </div>
+                <p class="empty" id="courses_empty" hidden>{{ _('Nothing matches the filter.') }}</p>
               </div>
 {%-   else %}
               <p class="empty">{{ _('The study plan has no students yet. Import their list below.') }}</p>

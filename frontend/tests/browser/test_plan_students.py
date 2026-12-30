@@ -42,7 +42,7 @@ def test_import(page: Page, professor, unit_id):
     expect(page.locator('.student .import_state')).to_have_text(['New', 'New'])
     page.click('.actions .confirm')
     expect(page.locator('.student_plans [aria-current]')).to_have_text('01')
-    expect(page.locator('#plan_students_table .name')).to_have_text(['<b>Luis</b> Solís',
+    expect(page.locator('#courses_table .student .label')).to_have_text(['<b>Luis</b> Solís',
         'Ana Mora'])
     expect(page.locator('.student_plans .plan[data-state="former"] .student_count')) \
         .to_have_text('2')
@@ -56,13 +56,13 @@ def test_change_students(page: Page, professor, unit_id):
     log_in(page, professor)
     page.goto(f'/unit/{unit_id}#students')
     search = page.locator('#plan_students_search')
-    rows = page.locator('#plan_students_table tbody tr:visible')
+    rows = page.locator('#courses_table tbody tr:visible')
     search.fill('solis b2')
     expect(rows).to_have_count(1)
     assert right_edge(page.locator('.plan_students .search')) \
-        == right_edge(page.locator('#plan_students_table'))
+        == right_edge(page.locator('#courses_frame'))
     search.fill('nobody')
-    expect(page.locator('#plan_students_empty')).to_be_visible()
+    expect(page.locator('#courses_empty')).to_be_visible()
     search.fill('mora')
     rows.locator('.open_form').click()
     form = page.locator('.floating_form')
@@ -78,14 +78,14 @@ def test_change_students(page: Page, professor, unit_id):
     # The search does not find the new name, so all of them show
     expect(form).to_have_count(0)
     expect(search).to_have_value('')
-    expect(rows.locator('.name')).to_have_text(['Ana <i>Rojas</i>', 'Eva Vega', 'Luis Solís'])
+    expect(rows.locator('.student .label')).to_have_text(['Ana <i>Rojas</i>', 'Eva Vega', 'Luis Solís'])
     expect(rows.locator('.open_form').first).to_be_focused()
     questions = answer_confirmations(page)
     rows.nth(1).locator('.open_form').click()
     form.locator('.delete').click()
     expect(rows).to_have_count(3)
     form.locator('.delete').click()
-    expect(rows.locator('.name')).to_have_text(['Ana <i>Rojas</i>', 'Luis Solís'])
+    expect(rows.locator('.student .label')).to_have_text(['Ana <i>Rojas</i>', 'Luis Solís'])
     assert len(questions) == 2 and 'Remove Eva Vega from the study plan?' in questions[0]
     expect(page.locator('.student_plans [data-state="current"] .student_count')).to_have_text('2')
 

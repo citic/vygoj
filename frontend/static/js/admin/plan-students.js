@@ -1,12 +1,10 @@
 import FloatingForm from '../floating-form.js';
-import {
-  fold, keepWidth, searchWords, setupPageFilter,
-} from '../filter.js';
+import PlanProgress from './plan-progress.js';
 
 // The students of the study plans of an academic unit (student_macros.html), only in the page of
-// who manages it. The name of a student opens the form that corrects their data, or removes them
-// from the plan, over the table, and the server answers the plans and the students again after a
-// change. The search above the table filters it by the words of any of its columns
+// who manages it, with their grades in the courses of the chosen plan (PlanProgress). The name of a
+// student opens the form that corrects their data, or removes them from the plan, over the table,
+// and the server answers the plans and the students again after a change
 export default class PlanStudents {
   // The section of the page with the students, HTMLElement
   section;
@@ -14,65 +12,67 @@ export default class PlanStudents {
   // The form that is open, FloatingForm
   form;
 
+  // The table of the students, PlanProgress, or null without students
+  progress = null;
+
   constructor(section) {
     this.section = section;
     this.form = new FloatingForm(
       section.dataset.csrfToken,
       (html, { dataset }) => this.replace(html, dataset.url),
+      (form) => this.float(form),
     );
   }
 
-  start() {
+  async start() {
     this.section.addEventListener('click', (event) => {
       const button = event.target.closest('.open_form');
       if (button) {
         this.form.open(button);
       }
     });
-    this.setupFilter();
+    await this.showProgress();
   }
 
-  // The search, HTMLFormElement, or null without students
+  // The field of the search, HTMLInputElement, or null without students
   get search() {
-    return this.section.querySelector('.list_search');
+    return this.section.querySelector('.plan_students input[type="search"]');
   }
 
-  // Shows the search, with the given text, or else with the one that the browser kept
-  setupFilter(text) {
-    const form = this.search;
-    if (!form) {
-      return;
-    }
-    const input = form.querySelector('input');
-    input.value = text ?? input.value;
-    const rows = [...this.section.querySelectorAll('#plan_students_table tbody tr')]
-      .map((row) => ({ row, text: fold(row.textContent) }));
-    const show = (words) => rows.forEach((student) => {
-      student.row.hidden = !words.every((word) => student.text.includes(word));
-    });
-    const filter = () => {
-      const words = searchWords(form);
-      keepWidth(form.parentElement, words.length > 0, () => show([]));
-      show(words);
-      this.section.querySelector('#plan_students_empty').hidden = rows
-        .some(({ row }) => !row.hidden);
-      form.querySelector('.clear').hidden = input.value === '';
-    };
-    setupPageFilter(form, filter);
-    filter();
+  // Shows the table of the students, if there are any, filtered by the text of the search
+  async showProgress() {
+    const table = this.section.querySelector('.progress_table');
+    this.progress = table && new PlanProgress(table);
+    await this.progress?.start();
+  }
+
+  // Moves the form out of the frame of the table, which would crop it, below the button that opened
+  // it
+  float(form) {
+    const container = this.progress.frame.parentElement;
+    const { left, bottom } = form.parentElement.getBoundingClientRect();
+    const origin = container.getBoundingClientRect();
+    form.style.setProperty('--form-left', `${left - origin.left}px`);
+    form.style.setProperty('--form-top', `${bottom - origin.top}px`);
+    container.append(form);
   }
 
   // Puts the students that the server answered to the form of the URL in the place of the current
   // ones, with the same search, unless it hides the student who changed, whose name gets the focus
-  replace(html, url) {
-    const text = this.search?.querySelector('input').value;
+  async replace(html, url) {
+    const text = this.search?.value ?? '';
+    this.progress?.stop();
     // The parser runs no scripts, and the server wrote the fragment with a template
     const list = new DOMParser().parseFromString(html, 'text/html').querySelector('.student_list');
     this.section.querySelector('.student_list').replaceWith(document.adoptNode(list));
-    this.setupFilter(text);
+    if (this.search) {
+      this.search.value = text;
+    }
+    await this.showProgress();
     const button = this.section.querySelector(`.open_form[data-url="${CSS.escape(url)}"]`);
-    if (button?.closest('tr').hidden) {
-      this.setupFilter('');
+    if (button?.closest('[hidden]')) {
+      this.search.value = '';
+      this.progress.filter();
     }
     button?.focus();
   }

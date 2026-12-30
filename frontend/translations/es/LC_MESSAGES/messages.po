@@ -1482,6 +1482,13 @@ msgstr[0] "Promedio de %(num)d estudiante"
 msgstr[1] "Promedio de %(num)d estudiantes"
 
 msgid ""
+"Average of each student in the courses that they finished, weighed by the"
+" credits of each one"
+msgstr ""
+"Promedio de cada estudiante en los cursos que ha terminado, ponderado por"
+" los créditos de cada uno"
+
+msgid ""
 "Average of the grades of the students of the section, without the ones "
 "who have attempted nothing"
 msgstr ""
@@ -1496,6 +1503,9 @@ msgstr "Promedio de los estudiantes calificados en cada actividad"
 
 msgid "Average of the students who attempted each exercise"
 msgstr "Promedio de los estudiantes que intentaron cada ejercicio"
+
+msgid "Average of the students who finished each course"
+msgstr "Promedio de los estudiantes que han terminado cada curso"
 
 msgid "Average time"
 msgstr "Tiempo promedio"
@@ -2579,9 +2589,6 @@ msgstr ""
 msgid "Filter"
 msgstr "Filtrar"
 
-msgid "Filter, e.g. ana or b8"
-msgstr "Filtrar, p. ej. ana o b8"
-
 msgid "Filter, e.g. ana or pending"
 msgstr "Filtrar, p. ej. ana o pendiente"
 
@@ -2599,6 +2606,9 @@ msgstr "Filtrar, p. ej. ciclo"
 
 msgid "Filter, e.g. student:ana or concept:loop"
 msgstr "Filtrar, p. ej. student:ana o concept:loop"
+
+msgid "Filter, e.g. student:ana or course:ci-0112"
+msgstr "Filtrar, p. ej. student:ana o course:ci-0112"
 
 msgid "Filter, e.g. student:ana or exercise:2.3"
 msgstr "Filtrar, p. ej. student:ana o exercise:2.3"
@@ -2717,14 +2727,14 @@ msgstr "Calificación del estudiante en este problema"
 msgid "Grade: %(grade)s"
 msgstr "Calificación: %(grade)s"
 
+msgid "Grades of the students in the courses of the plan"
+msgstr "Calificaciones de los estudiantes en los cursos del plan"
+
 msgid "Grading scales"
 msgstr "Escalas de calificación"
 
 msgid "Hard"
 msgstr "Difícil"
-
-msgid "Has not logged in yet"
-msgstr "No ha ingresado todavía"
 
 msgid "Has not taught any course in VygOJ yet."
 msgstr "Aún no ha impartido cursos en VygOJ."
@@ -4817,6 +4827,14 @@ msgid "Section"
 msgstr "Grupo"
 
 #, python-format
+msgid "Section %(code)s"
+msgstr "Grupo %(code)s"
+
+#, python-format
+msgid "Section %(code)s, in progress"
+msgstr "Grupo %(code)s, en curso"
+
+#, python-format
 msgid "Section %(number)s"
 msgstr "Grupo %(number)s"
 
@@ -5119,6 +5137,9 @@ msgstr "Mostrar los conceptos en las filas"
 #, python-format
 msgid "Show the contents of the course about %(concept)s"
 msgstr "Mostrar los contenidos del curso sobre %(concept)s"
+
+msgid "Show the courses in the rows"
+msgstr "Mostrar los cursos en las filas"
 
 #, python-format
 msgid "Show the dates of section %(number)s"
@@ -11084,4 +11105,10 @@ msgstr ""
 #~ "Este curso también está en planes "
 #~ "de estudio que usted no administra, "
 #~ "con el nombre: %(name)s"
+
+#~ msgid "Filter, e.g. ana or b8"
+#~ msgstr "Filtrar, p. ej. ana o b8"
+
+#~ msgid "Has not logged in yet"
+#~ msgstr "No ha ingresado todavía"
 

@@ -3,6 +3,8 @@
 @import url('tree-table.css');
 @import url('curriculum.css');
 @import url('offered-courses.css');
+@import url('progress-table.css');
+@import url('column-resizer.css');
 
 /* Confirmation of the calendar of an institution (calendar_update.html), with the dates that change
    in its sections, and the buttons to save it or to keep editing it */
@@ -313,7 +315,7 @@
 
   /* The form of a row opens below its buttons, and the one of a new degree or professor below
      its button */
-  & :is(.actions, .add, .student .name):has(> .floating_form) {
+  & :is(.actions, .add):has(> .floating_form) {
     position: relative;
   }
 
@@ -368,7 +370,7 @@
     }
   }
 
-  & :is(.add, .student .name) > .floating_form {
+  & .add > .floating_form {
     inset-inline: 0 auto;
   }
 }
@@ -596,8 +598,13 @@
 /* The students of the study plans of a unit: the plans, whose chosen one stands out, and the students
    of that plan, whose names open the form that corrects them */
 .students {
+  /* It scrolls sideways in narrow pages, and the table of the students in its frame */
   & .student_plans {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
     margin-block: 0.5rem 1rem;
+    overflow-x: auto;
 
     & [aria-current] {
       text-decoration: underline;
@@ -618,29 +625,39 @@
     }
   }
 
-  /* The tables scroll sideways in narrow pages, but a table clips the form of a row */
-  & .student_list {
-    overflow-x: auto;
-
-    &:has(.floating_form),
-    & .data_table:has(.floating_form) {
-      overflow: visible;
-    }
+  /* The form of a student floats over the table, out of its frame, which would crop it, where the
+     script puts it (plan-students.js) */
+  & .filtered_table:has(> .floating_form) {
+    position: relative;
   }
 
-  & .student .name > .open_form {
+  & .filtered_table > .floating_form {
+    inset: var(--form-top) auto auto var(--form-left);
+    z-index: 4;
+  }
+
+  & .student > .open_form {
     min-width: 0;
     padding: 0;
     background: none;
     box-shadow: none;
     color: inherit;
     font: inherit;
-    text-align: start;
     cursor: pointer;
 
     &:is(:hover, :focus-visible) {
       text-decoration: underline;
     }
+
+    &[data-no-account] {
+      font-style: italic;
+    }
+  }
+
+  /* The grade of a course that the student has not finished yet */
+  & td[data-current] {
+    font-style: italic;
+    opacity: 0.8;
   }
 
   & .floating_form {

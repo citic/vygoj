@@ -10,6 +10,7 @@ from activity_log import log_event
 from db import commit_unique, db
 from degrees.degree import PLAN_STATES, StudyPlan, degrees_of
 from students.institution_student import link_accounts
+from students.plan_progress import plan_progress
 from students.plan_student import (PlanStudent, delete_unused_students, student_counts,
     students_of)
 from students.student_form import StudentForm
@@ -34,9 +35,12 @@ def student_tab(viewer: UnitViewer) -> dict | None:
     return tab_view(viewer.unit, plans, plan)
 
 def tab_view(unit: AcademicUnit, plans: list, plan: StudyPlan | None) -> dict:
-    """ Return the plans of the tab (plans_with_students()), and the students of the chosen one """
+    """ Return the plans of the tab (plans_with_students()), and the students of the chosen one with
+    their grades in its courses (plan_progress()), or None if it has no students """
+    students = students_of(plan) if plan else []
     return { 'unit': unit, 'plans': plans, 'plan': plan, 'plan_states': PLAN_STATES,
-        'students': students_of(plan) if plan else [], 'form': StudentForm(formdata=None) }
+        'progress': plan_progress(plan, students) if students else None,
+        'form': StudentForm(formdata=None) }
 
 def plans_with_students(unit: AcademicUnit) -> list:
     """ Return the study plans of the degrees of the unit that students complete, neither the ones
