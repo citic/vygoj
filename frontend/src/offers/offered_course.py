@@ -1,8 +1,9 @@
 """ The courses of an offer (offers/plan_offer.py) with their sections: the ones that the unit
 teaches in the study plan, and the ones that left it but have sections. A course that several plans
 share has its sections once, so the offers of those plans in the term show the same ones, but the
-sections of free courses (#253) and the other ones are never in the same offer. See
-"Sections of an offer" in design/readme.adoc """
+sections of free courses (#253) and the other ones are never in the same offer. The offer also shows
+the courses of the plan that other units teach, with the sections that these published (#252), which
+it never changes. See "Sections of an offer" in design/readme.adoc """
 import collections
 import dataclasses
 
@@ -68,19 +69,25 @@ class OfferedSection:
         log_event('offered_section', { 'action': action, 'section_id': section.id,
             'course_code': section.offered_course.code, **data })
 
-def taught_courses(plan: StudyPlan) -> dict:
-    """ Return the courses of the plan, in every emphasis, that its unit, or one inside it, teaches,
-    as {course id: OfferedCourse}, in the order of the curriculum, with the electives at the end.
-    The other units offer their own courses, and the slots (e.g. OPT-) are not courses """
+def plan_courses(plan: StudyPlan) -> dict:
+    """ Return the courses of the plan, in every emphasis, as {course id: OfferedCourse}, in the
+    order of the curriculum, with the electives at the end. The slots (e.g. OPT-) are not courses
+    """
     courses = {}
     for item in Curriculum(plan).plan_items:
-        if item.course is None or plan.unit not in item.teaching_unit.path():
+        if item.course is None:
             continue
         offered = courses.setdefault(item.course_id, OfferedCourse(item.course))
         term = item.term or ELECTIVES
         if term not in offered.terms:
             offered.terms.append(term)
     return courses
+
+def taught_courses(plan: StudyPlan) -> dict:
+    """ Return the courses of the plan (plan_courses()) that its unit, or one inside it, teaches.
+    The other units offer their own courses """
+    return { course_id: offered for course_id, offered in plan_courses(plan).items()
+        if plan.unit in offered.course.unit.path() }
 
 def new_section(offer: PlanOffer, course_id: int) -> CourseSection:
     """ Return a new section of the course of the institution of the given id for the offer, with
@@ -131,14 +138,17 @@ def offer_sections(offer: PlanOffer, course_ids) -> list:
     offers of its kind, of free courses or not, have in its term, by their numbers """
     shared = db.and_(CourseSection.offered_course_id.in_(course_ids),
         in_term_of(CourseSection, offer))
-    return db.session.scalars(db.select(CourseSection)
-        .options(joinedload(CourseSection.offer), joinedload(CourseSection.offered_course),
-            joinedload(CourseSection.course),
-            selectinload(CourseSection.lessons), selectinload(CourseSection.professor_links)
-                .joinedload(SectionProfessor.user))
+    return db.session.scalars(section_query()
         .where(CourseSection.offer_id.is_not(None),
-            db.or_(CourseSection.offer_id == offer.id, shared))
-        .order_by(CourseSection.number, CourseSection.campus_code, CourseSection.id)).all()
+            db.or_(CourseSection.offer_id == offer.id, shared))).all()
+
+def section_query() -> db.Select:
+    """ Return the query of the sections with what the offers show of them, by their numbers """
+    return db.select(CourseSection).options(joinedload(CourseSection.offer),
+        joinedload(CourseSection.offered_course), joinedload(CourseSection.course),
+        selectinload(CourseSection.lessons), selectinload(CourseSection.professor_links)
+            .joinedload(SectionProfessor.user)) \
+        .order_by(CourseSection.number, CourseSection.campus_code, CourseSection.id)
 
 def offered_courses(offer: PlanOffer) -> list:
     """ Return the courses of the offer with their sections and teams, as OfferedCourse. The ones
@@ -147,6 +157,28 @@ def offered_courses(offer: PlanOffer) -> list:
     for section in offer_sections(offer, list(courses)):
         courses.setdefault(section.offered_course_id, OfferedCourse(section.offered_course)) \
             .sections.append(section)
+    return with_teams(courses, offer)
+
+def other_courses(offer: PlanOffer, own_courses: list) -> list:
+    """ Return the courses of the plan of the offer that are not its own ones (offered_courses()),
+    because other units teach them, with their teams and the sections that those units published in
+    the term of the offer and in the campus of its unit, where its students may take them, as
+    OfferedCourse. The ones without such sections are left out """
+    own_ids = { offered.course.id for offered in own_courses }
+    courses = { course_id: offered for course_id, offered in plan_courses(offer.plan).items()
+        if course_id not in own_ids }
+    sections = db.session.scalars(section_query().join(CourseSection.offer)
+        .where(CourseSection.offered_course_id.in_(courses), in_term_of(CourseSection, offer),
+            PlanOffer.published_at.is_not(None),
+            CourseSection.campus_code == offer.unit.own_campus()[1])).all() if courses else []
+    for section in sections:
+        courses[section.offered_course_id].sections.append(section)
+    return with_teams({ course_id: offered for course_id, offered in courses.items()
+        if offered.sections }, offer)
+
+def with_teams(courses: dict, offer: PlanOffer) -> list:
+    """ Return the courses, {course id: OfferedCourse}, with their teams in the term of the offer
+    """
     for team in find_teams(list(courses), offer):
         courses[team.course_id].team = team
     return list(courses.values())

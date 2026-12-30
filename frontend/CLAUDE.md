@@ -987,7 +987,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     professors" in `design/readme.adoc`.
   - `offered_course.py`: `OfferedCourse`, a course of an offer with its sections
     (`offered_courses()`): the ones that the unit itself teaches (`taught_courses()`), and the ones
-    that left the plan with sections. `OfferedSection.find()` finds a section of an offer,
+    that left the plan with sections. `other_courses()` gives the ones that other units teach and
+    published, which the page only shows: never change them from the offer, nor give them to
+    `offered_courses()`, which tells what the offer may change. `OfferedSection.find()` finds a section of an offer,
     `new_section()` makes one with what it takes from the unit and the offer, and `next_numbers()`
     suggests its number, from 999 down in the offers of free courses.
   - `section_adoption.py`: `adoptable_sections()`, the sections that professors offer by themselves

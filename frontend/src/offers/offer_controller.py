@@ -20,8 +20,8 @@ from degrees.plan_course import delete_unused_courses
 from offers.coordinator_form import CoordinatorForm, coordinator_values
 from offers.offer_copy import OfferCopy
 from offers.offer_form import FreeOfferForm, OfferForm, form_of
-from offers.offered_course import (move_teams, next_numbers, offered_courses, own_teams,
-    taught_courses)
+from offers.offered_course import (move_teams, next_numbers, offered_courses, other_courses,
+    own_teams, taught_courses)
 from offers.offered_section_form import OfferedSectionForm, form_values
 from offers.plan_offer import (MAX_OFFER_SECTIONS, MAX_OFFERS, OFFER_STATES, PlanOffer,
     first_values, offers_of)
@@ -68,10 +68,11 @@ def offer_view(offer: PlanOffer, viewer: UnitViewer) -> dict:
     curriculum of the plan, in the emphasis that the URL chooses, and in the schedule of the week,
     and the forms, and the sections and coordinators that they change. A section of a course that
     another plan shares may be of another offer: its unit changes it, and the public sees it once
-    that offer is published """
+    that offer is published. The courses of other units (others) are read only for everybody """
     courses = offered_courses(offer)
     curriculum = Curriculum.chosen(offer.plan)
-    view = { 'offer': offer, 'courses': courses, 'virtualities': VIRTUALITIES,
+    view = { 'offer': offer, 'courses': courses, 'others': other_courses(offer, courses),
+        'virtualities': VIRTUALITIES,
         'can_edit': viewer.can_edit, 'curriculum': curriculum.view(can_edit=False),
         'emphasis_id': curriculum.emphasis and curriculum.emphasis.id }
     if viewer.can_edit:
@@ -96,15 +97,18 @@ def offer_view(offer: PlanOffer, viewer: UnitViewer) -> dict:
             offered.sections = [section for section in offered.sections
                 if section.offer.is_published()]
         view['courses'] = [offered for offered in courses if offered.terms or offered.sections]
-    view['offered'] = { offered.course.id: offered for offered in view['courses'] }
-    # Only who manages the unit sees the professors whose names are not public
-    view['coordinators'] = { offered.course.id: offered.coordinator for offered in view['courses']
-        if offered.coordinator and (viewer.can_edit or offered.coordinator.has_public_name()) }
-    view['professors'] = { section.id: [link for link in section.professor_links
-        if viewer.can_edit or link.user.has_public_name()]
-        for offered in view['courses'] for section in offered.sections }
-    view.update(days=day_names(),
-        schedule=week_schedule(offer, curriculum, view['courses'], view['professors']))
+    view['offered'] = { offered.course.id: offered for offered in view['courses'] + view['others'] }
+    view['coordinators'], view['professors'] = {}, {}
+    # Only who manages the unit sees the professors whose names are not public, but not the ones of
+    # other units
+    for offered_list, sees_all in ((view['courses'], viewer.can_edit), (view['others'], False)):
+        for offered in offered_list:
+            if offered.coordinator and (sees_all or offered.coordinator.has_public_name()):
+                view['coordinators'][offered.course.id] = offered.coordinator
+            view['professors'].update({ section.id: [link for link in section.professor_links
+                if sees_all or link.user.has_public_name()] for section in offered.sections })
+    view.update(days=day_names(), schedule=week_schedule(curriculum,
+        list(view['offered'].values()), view['professors']))
     return view
 
 def section_names(sections: list) -> str:

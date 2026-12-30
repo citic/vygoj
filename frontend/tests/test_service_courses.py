@@ -244,3 +244,93 @@ def test_course_that_no_career_has(manager, school, plan_id):
     assert support.count(app, InstitutionCourse) == len(SERVICE_COURSES) and school
     assert manager.post(f'/admin/plan-courses/{item_id}/delete').status_code == 200
     assert support.institution_course_id(app, 'CI-0101') is None
+
+# Offers of the other units ------------------------------------------------------------------------
+
+@pytest.fixture(name='elective')
+def fixture_elective(units, plan_id) -> dict:
+    """ The career 3 of EF, whose plan has CI-0112 as an elective and FS-0100, and its offer, and
+    the ones of the service courses of the school in the same term and in the next one, the first
+    two published. Return the ids of the unit and of its offer, and of the ones of the school """
+    support.add_degree(app, units['EF'], code='9', plans=[{ 'code': '9', 'start_year': 2020 }])
+    support.add_plan_courses(app, 3, [('FS-0100', 'Física', 3, 1),
+        ('CI-0112', 'Programación I', 4, None, units['ECCI'])])
+    return { 'unit': units['EF'], 'own': support.add_offer(app, 3),
+        'service': support.add_offer(app, plan_id),
+        'next': support.add_offer(app, plan_id, term='II', is_published=False) }
+
+def table_rows(page: str) -> list:
+    """ Return the texts of the rows of the table of the offer, without the ones of its header """
+    table = re.search(r'<div class="?table_view\b.*?</table>', page, re.DOTALL)[0]
+    return [plain_text(row).replace(' edit', '').replace(' delete', '')
+        for row in re.findall(r'<tr class="?offered_.*?</tr>', table, re.DOTALL)]
+
+def test_sections_of_other_units(client, elective, school, make_user, admin):
+    """ The offer of a career has the courses that other units teach, with the sections that they
+    published in its term and campus, and a link to their offer, but nobody changes them there """
+    ann = make_user('ann', fullname='Ann Mora', roles=('professor',))
+    sam = make_user('sam', fullname='Sam Mora', roles=('professor',), status='suspended')
+    support.add_team(app, 'CI-0112', ann, year=2027)
+    support.add_offered_section(app, elective['service'], 'CI-0112', [ann, sam], 'L 7-9')
+    support.add_offered_section(app, elective['service'], 'CI-0112', number=2, campus_code=21)
+    support.add_offered_section(app, elective['next'], 'CI-0112', number=3)
+    url = f'/unit/{elective["unit"]}?offer={elective["own"]}'
+    texts = ['FS-0100 Física Term I · No sections', 'CI-0112 Programación I Coordinator: Ann Mora'
+        ' Electives · 1 section · Escuela de Computación', '001 Ann Mora Mon 7:00-9:00 In person']
+    for user in (None, ann, admin):
+        if user:
+            client.login(user)
+        page = client.get(url).text
+        rows = table_rows(page)
+        assert [row.replace('Coordinator: not assigned ', '').replace(' add_circle', '')
+            for row in rows] == texts, user
+        assert f'/unit/{school}?offer={elective["service"]}#offered_courses' in html.unescape(page)
+        # Not even who may change them in the offer of the other unit
+        assert '/sections/1' not in page and add_url(elective['own'], 'CI-0112') not in page
+        assert (add_url(elective['own'], 'FS-0100') in page) == (user is admin)
+        box = re.split(r'<li class="?course"? ', page)[2]
+        assert re.findall(r'role="?tab"?\s[^>]*>([^<]*)<', box) == ['C', '01']
+        assert 'Sam Mora' not in page
+        if user:
+            client.logout()
+    # The offer of the unit that teaches them does not have the courses of the career
+    assert 'FS-0100' not in client.get(f'/unit/{school}?offer={elective["service"]}').text
+
+def test_changes_of_the_sections_of_other_units(manager, elective, log_events):
+    """ The offer of a career does not add, change, delete, nor coordinate the sections of the
+    courses that other units teach """
+    support.add_offered_section(app, elective['service'], 'CI-0112')
+    course_id = support.institution_course_id(app, 'CI-0112')
+    url = f'/admin/offers/{elective["own"]}'
+    data = { 'number': '2', 'virtuality': 'in_person', 'coordinator': '', 'coordinator_id': '' }
+    for path in ('/sections/1', '/sections/1/delete', f'/courses/{course_id}/sections/new',
+            f'/courses/{course_id}/coordinator'):
+        assert manager.post(url + path, data=data).status_code == 404, path
+    assert not log_events('offered_section', 'teaching_team')
+    # A copy of the offer has only its own sections
+    assert manager.post(f'{url}/copy', data={ 'year': '2031', 'term': 'I',
+        'duration': 'semester' }).status_code == 200
+    assert support.section_values(app, 'number') == [1]
+
+def test_sections_that_other_units_did_not_publish(manager, elective):
+    """ The courses of other units without published sections are only in the curriculum """
+    url = f'/unit/{elective["unit"]}?offer={elective["own"]}'
+    assert [row[:7] for row in table_rows(manager.get(url).text)] == ['FS-0100']
+    support.add_offered_section(app, elective['service'], 'CI-0112')
+    assert len(table_rows(manager.get(url).text)) == 3
+    manager.post(f'/admin/offers/{elective["service"]}/publish', data={ 'published': '0' })
+    page = manager.get(url).text
+    assert [row[:7] for row in table_rows(page)] == ['FS-0100'] and 'Programación I' in page
+
+def test_offer_with_only_courses_of_other_units(manager, units, elective):
+    """ A plan without courses of its unit shows the ones of the others, in both views """
+    support.add_degree(app, units['EIE'], code='8', plans=[{ 'code': '8', 'start_year': 2020 }])
+    support.add_plan_courses(app, 4, [('CI-0112', 'Programación I', 4, 1)])
+    url = f'/unit/{units["EIE"]}?offer={support.add_offer(app, 4)}'
+    page = manager.get(url).text
+    assert 'The plan has no courses taught by the unit.' in page and 'table_view' not in page
+    support.add_offered_section(app, elective['service'], 'CI-0112')
+    page = manager.get(url).text
+    assert len(table_rows(page)) == 2 and 'curriculum_view' in page
+    # There is nothing to import without courses of the unit
+    assert '/import' not in page[page.index('offered_courses_title'):]

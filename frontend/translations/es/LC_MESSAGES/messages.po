@@ -4909,6 +4909,10 @@ msgid "See the curriculum of the plan"
 msgstr "Ver la malla curricular del plan"
 
 #, python-format
+msgid "See the offer of %(unit)s"
+msgstr "Ver la oferta de %(unit)s"
+
+#, python-format
 msgid "See the sections of %(unit)s"
 msgstr "Ver los grupos de %(unit)s"
 

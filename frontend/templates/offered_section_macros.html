@@ -3,7 +3,7 @@
     views, between which the user chooses: a table, and the curriculum of the study plan, where each
     course has a tab per section. Below them, the schedule of the week has the lessons of the course
     or section that the user chose there. Only who manages the unit gets the buttons that change
-    them (can_edit). A change answers the three again (offered_sections.html), which
+    them (can_edit), but nobody the ones of the courses that other units teach (it.others). A change answers the three again (offered_sections.html), which
     static/js/admin/offered-sections.js puts in the place of the previous ones #}
 {% import 'curriculum_macros.html' as curriculum_macros with context %}
 {% import 'degree_macros.html' as degree_macros with context %}
@@ -20,9 +20,9 @@
 {%- set names = {'number': section.padded_number(), 'name': course.code} %} data-delete-url="{{ url_for('delete_offered_section', offer_id=it.offer.id, section_id=section.id, emphasis=it.emphasis_id) }}" data-delete-question="{{ _('Delete section %(number)s of %(name)s? It is already configured, and its settings will be lost.', **names) if section.configured else _('Delete section %(number)s of %(name)s?', **names) }}"
 {%- endmacro %}
 
-{#- The repo that the professors of the section chose for it, for who manages the unit #}
+{#- The repo that the professors of the section chose for it, for who changes the section #}
 {%- macro section_repo(section, it) %}
-{%- if it.can_edit and section.course %} <small class="section_repo" title="{{ _('Repository of the section') }}">{{ section.course.repo_path() }}</small>{% endif %}
+{%- if it.can_edit and section.id in it.changeable and section.course %} <small class="section_repo" title="{{ _('Repository of the section') }}">{{ section.course.repo_path() }}</small>{% endif %}
 {%- endmacro %}
 
 {#- The name of a professor. Visitors get no link to their page, which they cannot open #}
@@ -46,17 +46,24 @@
 {%- if user or can_name %}{{ _('Coordinator:') }} {% if can_name %}<button type="button" class="open_form" data-form="coordinator_form" data-url="{{ url_for('name_coordinator', offer_id=it.offer.id, course_id=course.id, emphasis=it.emphasis_id) }}" data-values='{{ it.coordinated[course.id]|tojson }}' title="{{ _('Choose who coordinates %(name)s', name=course.code) }}">{{ professor_name(user, links=false) if user else _('not assigned') }}</button>{% else %}{{ professor_name(user) }}{% endif %}{% endif %}
 {%- endmacro %}
 
+{#- The unit that teaches a course of the plan (OfferedCourse), which is not the one of the offer, as
+    a link to its offer with the first section of the course #}
+{%- macro other_unit(offered) %}
+{%- set offer = offered.sections[0].offer %}<a class="other_unit" href="{{ url_for('get_unit', unit_id=offer.unit.id, offer=offer.id, _anchor='offered_courses') }}" title="{{ _('See the offer of %(unit)s', unit=offer.unit.full_name()) }}">{{ offered.course.unit.name }}</a>
+{%- endmacro %}
+
 {#- The row of a course of the offer (OfferedCourse), with who coordinates it, its terms in the plan
-    and how many sections it has, which its title folds, and the button that adds one #}
-{%- macro offered_course_row(offered, it) %}
+    and how many sections it has, which its title folds, and the button that adds one, or the unit
+    that teaches it, if it is another one #}
+{%- macro offered_course_row(offered, it, is_other=false) %}
 {%- set course, count = offered.course, offered.sections|length %}
                 <tr class="offered_course" id="offered_course_{{ course.id }}" data-level="1" data-course="{{ course.id }}">
                   <th scope="row" class="name"><button type="button" aria-expanded="true"><span class="code">{{ course.code }}</span> {{ course.name }}</button></th>
                   <td class="coordinator">{{ course_coordinator(offered, it) }}</td>
-                  <td class="term" colspan="3">{{ offered.term_names(it.offer.plan) }} · {{ ngettext('%(num)d section', '%(num)d sections', count) if count else _('No sections') }}</td>
+                  <td class="term" colspan="3">{{ offered.term_names(it.offer.plan) }} · {{ ngettext('%(num)d section', '%(num)d sections', count) if count else _('No sections') }}{% if is_other %} · {{ other_unit(offered) }}{% endif %}</td>
 {%- if it.can_edit %}
                   <td class="actions">
-{%-   if offered.terms and it.next_numbers[course.id] %}
+{%-   if offered.terms and it.next_numbers.get(course.id) %}
 {{- degree_macros.form_button('add_circle', _('Add a section'), _('Add a section of %(name)s', name=course.code), 'offered_section_form', url_for('add_offered_section', offer_id=it.offer.id, course_id=course.id, emphasis=it.emphasis_id), {'number': '%03d'|format(it.next_numbers[course.id])}) }}
 {%-   endif %}
                   </td>
@@ -86,7 +93,8 @@
                 </tr>
 {%- endmacro %}
 
-{#- The courses of the offer, in a table whose courses fold their sections #}
+{#- The courses of the offer, in a table whose courses fold their sections, with the ones of other
+    units at the end #}
 {%- macro section_table(it) %}
               <div class="table_view">
                 <table class="tree_table">
@@ -103,10 +111,12 @@
                     </tr>
                   </thead>
                   <tbody>
-{%- for offered in it.courses %}
-{{- offered_course_row(offered, it) }}
-{%-   for section in offered.sections %}
+{%- for courses, is_other in [(it.courses, false), (it.others, true)] %}
+{%-   for offered in courses %}
+{{- offered_course_row(offered, it, is_other) }}
+{%-     for section in offered.sections %}
 {{- offered_section_row(section, offered.course, it) }}
+{%-     endfor %}
 {%-   endfor %}
 {%- endfor %}
                   </tbody>
@@ -144,7 +154,8 @@
 
 {#- The box of a course of the plan (PlanCourse), as in its curriculum. The ones that the unit offers
     have tabs above them: C, the course, one per section, with its number, and, after them, the next
-    number, which adds a section. The others, and the slots, have none #}
+    number, which adds a section. The ones that other units offer have the same tabs, without the
+    next number, and the other courses, and the slots, none #}
 {%- macro offered_box(item, it) %}
 {%- set offered, panel = it.offered.get(item.course_id), 'offered_box_%d'|format(item.id) %}
 {%- set coordinator = course_coordinator(offered, it) if offered %}
@@ -284,7 +295,7 @@
     shows, and the schedule of the week #}
 {%- macro section_list(it) %}
             <div class="section_list" data-key="offer/{{ it.offer.id }}/sections">
-{%- if it.courses %}
+{%- if it.courses or it.others %}
               <div class="views" role="group" aria-label="{{ _('View') }}" hidden>
                 <button type="button" class="button small outline neutral" data-view="table" aria-pressed="true"><span class="symbol material-symbols-outlined" aria-hidden="true">table_rows</span> {{ _('Table') }}</button>
                 <button type="button" class="button small outline neutral" data-view="curriculum" aria-pressed="false"><span class="symbol material-symbols-outlined" aria-hidden="true">grid_view</span> {{ _('Curriculum') }}</button>
@@ -360,7 +371,7 @@
 {%- endmacro %}
 
 {#- The courses and sections of the chosen offer (chosen_offer()), the ones that the unit teaches in
-    the study plan. offers.js gives the title the term that the row of the offer has after a
+    the study plan, and the ones that other units published. offers.js gives the title the term that the row of the offer has after a
     change #}
 {%- macro offered_courses(it) %}
           <section class="offered_courses" id="offered_courses" data-offer="{{ it.offer.id }}" aria-labelledby="offered_courses_title">
