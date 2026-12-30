@@ -202,15 +202,18 @@ def test_permissions(client, units, people, make_user):
 
 def test_marks_of_open_courses(client, admin, units, people):
     """ The card of a course tells that it is an open one, or its rows if only some of its sections
-    are """
-    def marks(user) -> set:
-        # The professor also finds the sections in the available courses
+    are, as the ones that a professor teaches. The open courses are apart from the others where the
+    user is enrolled or may enroll, so their cards have only open sections """
+    def marks(user) -> dict:
         client.login(user)
-        return set(re.findall(r'<(li|small) class="?open_course', client.get('/').text))
+        return { name: found for name, text in support.course_lists(client.get('/')).items()
+            if (found := set(re.findall(r'<(li|small) class="?open_course', text))) }
     support.add_section(app, number=3)
     support.add_section(app, unit_ids=[units['ECCI']], **SECTION)
     support.enroll(app, people['student'], 2)
-    assert marks(people['prof']) == marks(people['student']) == set()
+    assert marks(people['prof']) == marks(people['student']) == {}
     client.login(admin)
     assert adopt(client, 2).status_code == 200
-    assert marks(people['prof']) == { 'small' } and marks(people['student']) == { 'li' }
+    # The professor may also enroll in the section
+    assert marks(people['prof']) == { 'taught_courses': { 'small' }, 'free_courses': { 'li' } }
+    assert marks(people['student']) == { 'free_courses': { 'li' } }

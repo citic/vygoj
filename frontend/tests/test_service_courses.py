@@ -449,4 +449,4 @@ def test_offer_with_only_courses_of_other_units(manager, units, elective):
     page = manager.get(url).text
     assert len(table_rows(page)) == 2 and 'curriculum_view' in page
     # There is nothing to import without courses of the unit
-    assert '/import' not in page[page.index('offered_courses_title'):]
+    assert not re.search(r'/admin/offers/\d+/import', page)
