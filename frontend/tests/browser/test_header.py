@@ -69,7 +69,7 @@ def test_menus_of_a_phone(page: Page, admin):
     for button, menu in ((COURSES_BUTTON, '#courses_menu'), (SETTINGS_BUTTON, '#settings_menu')):
         page.click(MORE_BUTTON)
         expect(menus.locator('.shortcut .caption')).to_have_text(['Courses', 'Units',
-            'Site settings'])
+            'Site settings', 'Search'])
         row = page.locator(button).bounding_box()
         assert row['width'] > 300 and row['y'] >= HEADER_HEIGHT
         page.click(button)
@@ -91,7 +91,7 @@ def test_menus_of_a_phone(page: Page, admin):
     assert page.locator(COURSES_BUTTON).bounding_box()['y'] < HEADER_HEIGHT
 
 def test_menus_of_a_visitor_in_a_phone(page: Page):
-    """ The only menu of visitors is in the bar of a phone too """
+    """ The menu of units is in the bar of a phone for the visitors too """
     page.set_viewport_size({ 'width': 360, 'height': 500 })
     page.goto('/help')
     page.click(UNITS_BUTTON)

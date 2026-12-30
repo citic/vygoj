@@ -159,6 +159,10 @@ Monospace:
      its separator (side-panel.js), from 10rem to 70% of the window */
   --side-panel-inline: clamp(10rem, var(--side-panel-width, 26rem), 70vw);
   --side-panel-block: clamp(10rem, var(--side-panel-height, 40vh), 70vh);
+
+  /* The icon of the problems, a building block of two studs, drawn as the triangles of the site
+     with the lines of the icons of Material Symbols, which have none */
+  --building-block: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 9h18v11H3zM5.5 9V5h5v4M13.5 9V5h5v4' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
 /* Grades and progress of students in the color of their level (GRADE_LEVELS of

@@ -23,7 +23,7 @@
 {#- The menus are in two groups: the ones of the education, and the ones that are common to the site.
     Narrow windows have room only for the menu of the user, so the others go in a popover that the
     last button opens, and wide ones show it as a part of the bar, never as a popover (header.css).
-    A visitor has a single one, which always fits #}
+    A visitor has only the units and the search, which always fit #}
 {%- set is_admin = logged and 'admin' in logged.roles %}
 {%- set user = header_user() %}
 {%- if is_admin %}
@@ -67,8 +67,8 @@
           </li>
 {%- endif %}
         </ul>
-{%- if is_admin %}
         <ul class="shortcuts common">
+{%- if is_admin %}
           {#- What the administrators of the judge do. The badge tells how many reports there are
               (reports.py: the check of the backends and the disk), in the color of the worst one, as
               the icon of their link #}
@@ -97,8 +97,12 @@
               </ul>
             </nav>
           </li>
-        </ul>
 {%- endif %}
+          {#- Ctrl+K opens it too, or ⌘K in a Mac, where site-search.js corrects the title #}
+          <li>
+            <button type="button" class="shortcut" popovertarget="site_search" title="{{ _('Search (%(keys)s)', keys='Ctrl+K') }}" aria-label="{{ _('Search') }}" aria-keyshortcuts="Control+K Meta+K"><span class="icon material-symbols-outlined" aria-hidden="true">search</span><span class="caption">{{ _('Search') }}</span></button>
+          </li>
+        </ul>
       </nav>
       <ul class="shortcuts session">
 {%- if logged %}
@@ -164,4 +168,17 @@
         <li><a class="shortcut login" href="{{ url_for('user') }}"><span class="icon material-symbols-outlined" aria-hidden="true">login</span><span class="caption">{{ _('Login') }}</span></a></li>
 {%- endif %}
       </ul>
+      {#- The search of the site, below the bar and not inside the menus, which a narrow window hides.
+          site-search.js asks for what it finds while the user writes. A visitor finds only the
+          units #}
+{%- set search_hint = _('Search courses, problems, pages, and units') if logged else _('Search academic units') %}
+      <section id="site_search" class="header_menu site_search" popover aria-label="{{ _('Search') }}">
+        <form role="search" action="{{ url_for('search_site') }}">
+          <span class="icon material-symbols-outlined" aria-hidden="true">search</span>
+          <input type="text" id="site_search_text" name="q" maxlength="200" autocomplete="off" autofocus spellcheck="false" enterkeyhint="go" role="combobox" aria-autocomplete="list" aria-controls="site_search_results" aria-expanded="false" placeholder="{{ search_hint }}" aria-label="{{ search_hint }}">
+          <button type="button" class="close" popovertarget="site_search" popovertargetaction="hide" title="{{ _('Close') }}" aria-label="{{ _('Close') }}"><kbd>Esc</kbd><span class="icon material-symbols-outlined" aria-hidden="true">close</span></button>
+        </form>
+        <div id="site_search_results" class="results" role="listbox" aria-label="{{ _('Results') }}"></div>
+        <p class="status" role="status"></p>
+      </section>
     </header>

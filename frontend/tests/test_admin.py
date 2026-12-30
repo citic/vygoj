@@ -308,11 +308,11 @@ def test_reports_of_the_disk(measured, backend):
     assert header_reports(measured) == ('warning', 1)
 
 def test_reports_are_for_administrators(client, make_user):
-    """ Other users get neither the Reports page nor its tile """
+    """ Other users get neither the Reports page nor its link in the menus of the header """
     for role in ('student', 'professor', 'staff'):
         client.login(make_user(f'user_{role}', roles=(role,)))
         assert client.get('/admin/reports').status_code == 403
-        assert 'data-severity' not in client.get('/').text
+        assert '/admin/reports' not in client.get('/').text
 
 # Form of a user -----------------------------------------------------------------------------------
 

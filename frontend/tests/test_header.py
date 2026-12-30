@@ -71,11 +71,13 @@ def test_menu_of_a_user_without_name(client, make_user):
     assert element_text(page, 'username') is None
 
 def test_menus_of_visitors(client):
-    """ Visitors have the link to log in and the menu of units, which needs no button of a narrow
-    window """
+    """ Visitors have the link to log in, the menu of units, and the search, only of units, whose
+    panel has a button that closes it. They need no button of a narrow window """
     page = header(client)
     assert re.search(r'<a class="?shortcut login"? href="?/user\b', page) and 'Login' in page
-    assert re.findall(r'popovertarget="?(\w+)', page) == ['units_menu']
+    assert re.findall(r'popovertarget="?(\w+)', page) == ['units_menu', 'site_search',
+        'site_search']
+    assert 'placeholder="Search academic units"' in page
     assert '/logout' not in page and 'csrf' not in page
 
 def test_menus_of_the_education(client, student, professor, admin):
@@ -88,7 +90,8 @@ def test_menus_of_the_education(client, student, professor, admin):
         assert menu_links(page, 'units_menu')[:1] == ['/institutions']
         settings = ['settings_menu'] if user is admin else []
         assert re.findall(r'popovertarget="?(\w+)', page) == ['courses_menu', 'units_menu',
-            *settings, 'user_menu', 'site_menus']
+            *settings, 'site_search', 'user_menu', 'site_menus', 'site_search']
+        assert 'placeholder="Search courses, problems, pages, and units"' in page
 
 @pytest.mark.parametrize('url', ['/help', '/missing', '/user'])
 def test_every_page_knows_the_user(client, student, url):

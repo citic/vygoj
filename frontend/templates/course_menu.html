@@ -9,7 +9,7 @@
 {%-     set icon, role = roles[row.role] %}
   <li class="course" data-role="{{ row.role }}">
 {{- menu_macros.star_button(url_for('star_course', name=row.name), row.name, row.starred) }}
-    <a href="{{ url_for('get_course', name=row.name) }}"><span class="caption"><strong class="code">{{ row.name }}</strong> <span class="title"{{ macros.content_lang(row.course) }}>{{ row.course.title }}</span> <small>{{ row.places|join(' · ') if row.places else (_('Prepared course') if row.role == 'prepares' else _('Course of another professor')) }}</small></span><span class="icon role material-symbols-outlined" role="img" title="{{ role }}" aria-label="{{ role }}">{{ icon }}</span></a>
+    <a href="{{ url_for('get_course', name=row.name) }}"><span class="caption"><strong class="code">{{ row.name }}</strong> <span class="title"{{ macros.content_lang(row.course) }}>{{ row.course.title }}</span> <small>{{ menu_macros.course_place(row.role, row.places) }}</small></span><span class="icon role material-symbols-outlined" role="img" title="{{ role }}" aria-label="{{ role }}">{{ icon }}</span></a>
   </li>
 {%-   endfor %}
 </ul>

@@ -1,0 +1,44 @@
+{#- What the search of the header finds (menus/site_search.py), a fragment that site-search.js puts in
+    its list: a group of options for each kind of result, which are links, with the words of the
+    search marked, and a message below them. The focus stays in the field, so the links are not in
+    the order of the tab key #}
+{% import 'macros.html' as macros %}
+{% import 'menu_macros.html' as menu_macros %}
+{%- set search = it.search %}
+{%- macro marked(text) %}
+{%-   for piece, found in search.pieces(text) %}{% if found %}<mark>{{ piece }}</mark>{% else %}{{ piece }}{% endif %}{% endfor %}
+{%- endmacro %}
+{#- A result: the caller writes its name, and place tells where it is. The icon of the problems is
+    not one of the font, but a building block that header.css draws #}
+{%- macro result(id, url, icon, place) %}
+  <a class="result" id="{{ id }}" role="option" aria-selected="false" tabindex="-1" href="{{ url }}"><span class="icon {{ 'material-symbols-outlined' if icon else 'building_block' }}" aria-hidden="true">{{ icon }}</span><span class="caption">{{ caller() }} <small class="place">{{ place }}</small></span></a>
+{%- endmacro %}
+{%- set groups = search.groups() %}
+{%- set titles = {'courses': _('Courses'), 'problems': _('Problems'), 'pages': _('Pages'), 'units': _('Units')} %}
+{%- for kind, results in groups.items() if results %}
+{%-   set name = 'found_' ~ kind %}
+<section class="{{ name }}" role="group" aria-labelledby="{{ name }}_title">
+  <h2 id="{{ name }}_title" role="presentation">{{ titles[kind] }}</h2>
+{%-   for found in results %}
+{%-     set id = name ~ '_' ~ loop.index %}
+{%-     if kind == 'courses' %}
+{%-       call result(id, url_for('get_course', name=found.course.name), 'school', menu_macros.course_place(found.item.role, found.item.places())) -%}
+<strong class="code">{{ marked(found.course.name) }}</strong> <span class="title"{{ macros.content_lang(found.course) }}>{{ marked(found.course.title) }}</span>
+{%-       endcall %}
+{%-     elif kind == 'units' %}
+{%-       call result(id, url_for('get_unit' if found.parent_id else 'get_institution', unit_id=found.id), 'account_balance', found.short_place() or _('Institution')) -%}
+<span class="title">{{ marked(found.full_name()) }}</span>
+{%-       endcall %}
+{%-     else %}
+{%-       call result(id, found.material.build_url(), 'description' if kind == 'pages' else '', menu_macros.material_place(found.course, found.material, found.number)) -%}
+<span class="title"{{ macros.content_lang(found.course) }}>{{ marked(found.title()) }}</span>
+{%-       endcall %}
+{%-     endif %}
+{%-   endfor %}
+</section>
+{%- endfor %}
+{%- if search.has_more() %}
+<p class="message">{{ _('There are more results. Write more to find them.') }}</p>
+{%- elif search.words and not groups.values()|select|list %}
+<p class="message">{{ _('Nothing was found.') }}</p>
+{%- endif %}

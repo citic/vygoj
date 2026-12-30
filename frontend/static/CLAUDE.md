@@ -37,6 +37,10 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
 - `js/deadline-count.js`: `DeadlineCount`, the badge of the menu of deadlines, whose count the tab
   keeps some minutes (`sessionStorage`). A page whose exercise gets another grade sends
   `GRADED_EVENT` to the window (see "Menu of deadlines" in `design/readme.adoc`).
+- `js/site-search.js`: imported by `site.js`, the search of the header, which its button, Ctrl+K, or
+  ⌘K opens, but not inside the code editors, whose commands start with those keys, nor under a
+  modal dialog. A new shortcut of the site follows the same rules (see "Search of the site" in
+  `design/readme.adoc`).
 - `js/color-scheme.js`: whether the page is dark (`isDark()`) and when that changes
   (`onSchemeChange()`), by the user or by the system. Scripts that color something that CSS cannot,
   as the code editors and the diagrams, use it: never `matchMedia('(prefers-color-scheme: dark)')`,
@@ -217,6 +221,9 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
 - `js/picture-file.js`: `PictureFile`, the picture that the user chooses in a file field, read and
   checked, and `canvasFile()`, the one that a canvas shows as a file, for the photo of an avatar and
   the logo of a unit.
+- `js/server-search.js`: `ServerSearch`, the requests of a text field that asks the server for what
+  the user writes, and the option that the arrow keys mark. `SearchField` and the search of the
+  header extend it.
 - `js/search-field.js`: `SearchField`, the combobox of a text field that lists what the server finds
   while the user writes, with the `search_field` class of `form.css` in its container. `HeadSearch`,
   `ProfessorSearch`, `CourseSearch`, and `TeachingUnit` (below) extend it: extend it too for another

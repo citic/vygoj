@@ -359,6 +359,9 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | `test_deadline_menu.py`
 | The menu of deadlines of the header (#250): the exercises that a student has not passed and that close in the next days, the near ones apart, without the ones that have no points, the ones that have not opened, the extensions, the archived sections, the courses that the user also teaches, the ones that it leaves out, the count of the badge, and who has the menu.
 
+| `test_site_search.py`
+| The search of the header (#250): the courses, problems, pages, and academic units that each user finds, without regard to case nor accents, in the version that they see, without the drafts nor what has not opened, the courses that only an administrator finds, the units that visitors find, the words that help to find a material, the ones that are marked, also in a title with HTML, the order, the limits, and the texts that find nothing.
+
 | `test_deadline_shift.py`
 | The shift of the deadlines that follow the one that the professor of a section changes (#235): the ones that shift by their dates, and the ones that stay, their starts, the time of their days, an exam that moves to an earlier date, the shifts taken back, the dates by hand of before, where the new ones are set, the changes that are refused, and the ones that arrive twice, the cells that the server answers, and the log. Also the opening of a material that changes by hand, alone or with its deadline, to a later or an earlier date, and the warning of the ones that did not move. It uses the helpers of `test_material_dates.py` and `test_section_deadlines.py`.
 
@@ -521,6 +524,9 @@ The tests of the client are in `browser/` (<<browser>>):
 
 | `browser/test_deadline_menu.py`
 | The menu of deadlines of the header (#250): its dates with the time left, its badge, which a tab keeps some minutes, does not take from another user, asks for again when the student passes a problem, and corrects when the menu opens, a count that fails, a deadline of the menu that passes without closing the problem of the page, and its place in a phone. It uses the helpers of `test_deadline_menu.py`.
+
+| `browser/test_site_search.py`
+| The search of the header (#250): it opens with its button and with its shortcut, which the code editors keep for their commands, the arrow keys and the pointer mark a result, Enter waits for the ones of the text, the last text stays, a search that fails, and its place in a phone, also for a visitor.
 
 | `browser/test_header.py`
 | The header of the site stays at the top of the window, but not in the page of a problem, its menus fit in the window and close each other, a phone gathers them in a button, and the headers of the tables stick below it, also in a table wider than the page. The color scheme of the menu applies at once, stays in the next pages, and reaches the preferences, the code editors, and the Mermaid diagrams, and the menu says when it is not saved. The menus of courses and units ask for their lists when they open, keep the stars, also with the keyboard, and tell their errors. The logout asks before it deletes an unsaved solution.

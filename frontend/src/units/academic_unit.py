@@ -121,6 +121,11 @@ class AcademicUnit(db.Model):
         others with its name, e.g. 'Facultad de Ingeniería', or an empty text without them """
         return ' › '.join(unit.name for unit in self.path()[1:-1])
 
+    def short_place(self) -> str:
+        """ Return the short names of the units that contain this one, from the institution, e.g.
+        'UCR › FI', or an empty text for an institution """
+        return ' › '.join(unit.short_name() for unit in self.path()[:-1])
+
     def own_campus(self) -> tuple:
         """ Return the name and code of the campus of the unit, the ones of the nearest unit that
         contains it if it has none, or an empty name and 0 without any """

@@ -497,8 +497,10 @@ def test_share_with_roles(client, student, viewers, roles, readers):
         if role not in (*readers, 'admin'):
             assert student.fullname not in page.text + resume.text
         elif role != 'admin':
-            # Sharing the résumé tells nothing else of the user
-            assert 'class=username' not in page.text and 'Courses taken' not in page.text
+            # Sharing the résumé tells nothing else of the user. The header has the username of
+            # who opens the page
+            assert 'class=username' not in page.text.partition('<main')[2]
+            assert 'Courses taken' not in page.text
 
 def test_contents_of_the_shared_resume(client, student, professor, course_repo, log_events):
     """ The users of VygOJ see the résumé never with its phones nor address, though the public page
@@ -517,8 +519,10 @@ def test_contents_of_the_shared_resume(client, student, professor, course_repo, 
     assert response.headers['Cache-Control'] == 'no-store'
     for text in (student.fullname, 'ann@example.com', 'Li, A. (2023). Processes.'):
         assert text in response.text
-    for text in ('2511-0000', 'San José', 'Academic record', '/large.avif', link, '/user#resume'):
+    for text in ('2511-0000', 'San José', 'Academic record', '/large.avif', link):
         assert text not in response.text
+    # Only the menu of the header links the résumé of who opens the page
+    assert '/user#resume' not in response.text.partition('<main')[2]
     client.login(student)
     share(client, 'contact', 'avatar', 'record', content=CONTENT, roles=('professor',))
     # The user reads it as the others do

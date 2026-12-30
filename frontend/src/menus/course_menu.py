@@ -15,6 +15,7 @@ from courses.course_section import CourseSection, current_section, section_label
 from courses.repo_course import RepoCourse
 from courses.student_sections import StudentSections
 from daily_activity import DailyActivity
+from data_table import text_match
 from db import db
 from menus.star import Star
 from users import has_role
@@ -68,7 +69,10 @@ class CourseMenu:
         course shows to the user (CourseController.course_view()): who teaches it and took it before
         sees it as its professor, and who takes it, as its student """
         is_professor = has_role('professor')
-        items = self.administered() if has_role('admin') else {}
+        # An administrator may enter every course, and the menu has only the ones that they visited
+        # lately or gave a star to
+        items = (administered(RepoCourse.name.in_(self.stars | self.weights.keys()))
+            if has_role('admin') else {})
         if is_professor:
             items.update(self.prepared())
         for student in StudentSections.of_user(self.user_id):
@@ -78,15 +82,14 @@ class CourseMenu:
             items.update(self.taught(items))
         return items
 
-    def administered(self) -> dict:
-        """ Return the items of the courses of any repo that an administrator visited lately or
-        gave a star to """
-        names = self.stars | self.weights.keys()
-        # The last one that a pull found is the one that the page shows (CourseViewer)
-        return { repo_course.name: CourseItem(repo_course.name, 'administers', [], repo_course)
-            for repo_course in db.session.scalars(db.select(RepoCourse)
-                .where(RepoCourse.name.in_(names), RepoCourse.hidden.is_(False))
-                .order_by(RepoCourse.id)) }
+    def others_named(self, words: list) -> list:
+        """ Return the items of the courses that are not in items and that an administrator may
+        enter too, whose names have some of the given words (fold()), by name, at most MAX_COURSES.
+        None for other users """
+        if not has_role('admin'):
+            return []
+        others = administered(db.or_(*(text_match(RepoCourse.name)(word) for word in words)))
+        return [others[name] for name in sorted(others.keys() - self.items.keys())][:MAX_COURSES]
 
     def prepared(self) -> dict:
         """ Return the items of the courses of the repos of the user """
@@ -115,17 +118,30 @@ class CourseMenu:
         """ Return the names of the courses with a star that the user may enter """
         return self.stars & self.items.keys()
 
-    def rows(self) -> list:
-        """ Return what the menu shows of its first courses: the ones with a star, and then the
-        most visited ones, where a course with a current section counts as one more visit, so a new
-        one goes before the ones of other years. The courses that cannot be loaded are left out """
+    def ordered(self) -> list:
+        """ Return the items in the order of the menu: the ones with a star, and then the most
+        visited ones, where a course with a current section counts as one more visit, so a new one
+        goes before the ones of other years """
         def order(item: CourseItem) -> tuple:
             return (item.name not in self.stars,
                 -self.weights.get(item.name, 0) - int(item.is_current()), item.name)
+        return sorted(self.items.values(), key=order)
+
+    def rows(self) -> list:
+        """ Return what the menu shows of its first courses. The ones that cannot be loaded are
+        left out """
         rows = []
-        for item in sorted(self.items.values(), key=order)[:MAX_COURSES]:
+        for item in self.ordered()[:MAX_COURSES]:
             course = item.load()
             if course:
                 rows.append({ 'course': course, 'name': item.name, 'role': item.role,
                     'places': item.places(), 'starred': item.name in self.stars })
         return rows
+
+def administered(condition) -> dict:
+    """ Return the items of the courses of any repo that satisfy the SQL condition, for an
+    administrator, as {name: CourseItem} """
+    # The last one that a pull found is the one that the page shows (CourseViewer)
+    return { repo_course.name: CourseItem(repo_course.name, 'administers', [], repo_course)
+        for repo_course in db.session.scalars(db.select(RepoCourse)
+            .where(condition, RepoCourse.hidden.is_(False)).order_by(RepoCourse.id)) }

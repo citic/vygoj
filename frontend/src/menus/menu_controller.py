@@ -1,13 +1,15 @@
 """ The requests of the menus of courses, units, and deadlines of the header of every page (#250),
 which static/js/header-menus.js sends: the list of each one, an HTML fragment, when it opens, so the
 pages make no queries for them, the stars that the user gives in them, and how many deadlines are
-near, which static/js/deadline-count.js asks for from time to time. See "Menus of courses and units"
-and "Menu of deadlines" in design/readme.adoc """
+near, which static/js/deadline-count.js asks for from time to time. Also what the search of the
+header finds, for static/js/site-search.js. See "Menus of courses and units", "Menu of deadlines",
+and "Search of the site" in design/readme.adoc """
 import flask
 from flask_babel import gettext
 
 from menus.course_menu import CourseMenu
 from menus.deadline_menu import DeadlineMenu
+from menus.site_search import SiteSearch
 from menus.star import MAX_STARS, Star
 from menus.unit_menu import UnitMenu
 from units.academic_unit import AcademicUnit
@@ -50,6 +52,13 @@ class MenuController:
         if user_id is None:
             return session_ended()
         return flask.jsonify({ 'count': DeadlineMenu(user_id).count() }), 200, LIST_HEADERS
+
+    @staticmethod
+    def search():
+        """ Return what the text of the URL (?q=...) finds, also for visitors """
+        return flask.render_template('site_search.html', it={
+            'search': SiteSearch(flask.request.args.get('q', ''), User.logged_id()) }), \
+            200, LIST_HEADERS
 
     @staticmethod
     def star_course(name: str):

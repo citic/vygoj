@@ -91,7 +91,9 @@ def test_data_of_a_professor(client, people):
     response = client.get(f'/user/{prof.id}')
     assert support.cells(response, 'number') == ['002', '001']
     assert support.cells(response, 'role', 'li') == ['Professor']
-    assert 'prof@example.com' not in response.text and 'class=username' not in response.text
+    assert 'prof@example.com' not in response.text
+    # The header has the username of who opens the page
+    assert 'class=username' not in response.text.partition('<main')[2]
     assert '/admin/users' not in response.text and 'Courses taken' not in response.text
     # Somebody who teaches nothing yet
     response = client.get(f'/user/{people["new"].id}')

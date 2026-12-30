@@ -3621,6 +3621,9 @@ msgstr "Nada del contenido coincide con la búsqueda."
 msgid "Nothing matches the filter."
 msgstr "Nada coincide con el filtro."
 
+msgid "Nothing was found."
+msgstr "No se encontró nada."
+
 msgid ""
 "Nothing was imported, because the file has errors. Correct them and "
 "import it again."
@@ -4137,6 +4140,9 @@ msgstr "Información del problema"
 msgid "Problem statement"
 msgstr "Enunciado del problema"
 
+msgid "Problems"
+msgstr "Problemas"
+
 msgid "Problems and pages of the course that cover each concept"
 msgstr "Problemas y páginas del curso que cubren cada concepto"
 
@@ -4495,6 +4501,9 @@ msgstr "Restaurar la fecha de inicio del grupo"
 msgid "Result"
 msgstr "Resultado"
 
+msgid "Results"
+msgstr "Resultados"
+
 msgid "Results of the anonymous survey"
 msgstr "Resultados de la encuesta anónima"
 
@@ -4672,8 +4681,21 @@ msgstr "Calificación de la actividad %(number)d de %(component)s"
 msgid "Scores of the students in the assessment tasks of the section"
 msgstr "Calificaciones de los estudiantes en las actividades evaluativas del grupo"
 
+msgid "Search"
+msgstr "Buscar"
+
+#, python-format
+msgid "Search (%(keys)s)"
+msgstr "Buscar (%(keys)s)"
+
+msgid "Search academic units"
+msgstr "Buscar unidades académicas"
+
 msgid "Search courses, e.g. CI0112"
 msgstr "Buscar cursos, p. ej. CI0112"
+
+msgid "Search courses, problems, pages, and units"
+msgstr "Buscar cursos, problemas, páginas y unidades"
 
 msgid "Search sections, e.g. 2026-II"
 msgstr "Buscar grupos, p. ej. 2026-II"
@@ -7122,6 +7144,9 @@ msgstr ""
 #, python-format
 msgid "Their base unit will be %(unit)s."
 msgstr "Su unidad base será %(unit)s."
+
+msgid "There are more results. Write more to find them."
+msgstr "Hay más resultados. Escriba más para encontrarlos."
 
 msgid "There are no SSO providers. Users log in with their password."
 msgstr "No hay proveedores de SSO. Los usuarios ingresan con su contraseña."

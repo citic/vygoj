@@ -1,5 +1,19 @@
+{#- What the menus of the header and its search share #}
+
 {#- The star of a course or unit in a menu of the header, which header-menus.js gives and takes, in
     its row. name is the one that the user reads in the row #}
 {%- macro star_button(url, name, starred) %}
     <button type="button" class="star" data-url="{{ url }}" aria-pressed="{{ 'true' if starred else 'false' }}" title="{{ _('Keep it at the start of the menu') }}" aria-label="{{ _('Keep %(name)s at the start of the menu', name=name) }}"><span class="icon material-symbols-outlined" aria-hidden="true">star</span></button>
+{%- endmacro %}
+
+{#- Where a course is for the user, below its title in the menu of courses and in the search: the
+    sections of their role in it (CourseItem.places()), or what the role is without them #}
+{%- macro course_place(role, places) %}
+{{- places|join(' · ') if places else (_('Prepared course') if role == 'prepares' else _('Course of another professor')) }}
+{%- endmacro %}
+
+{#- Where a problem or page is, below its title in the menu of deadlines and in the search: its
+    course, and its number in it #}
+{%- macro material_place(course, material, number) %}
+{{- course.name }} · {{ _('Page %(number)s', number=number) if material.type == 'page' else _('Problem %(number)s', number=number) }}
 {%- endmacro %}

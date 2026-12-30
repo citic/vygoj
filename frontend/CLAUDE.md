@@ -847,7 +847,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `unit_search.py`: `UnitSearchController`, the units of an institution that the form of a section
     finds while its professor writes (`static/js/section/section-units.js`), only for professors
     (see "Search of the units of a section" in `design/readme.adoc`). The form of a course of a
-    study plan shares `search_units()`.
+    study plan shares `search_units()`. `find_units()` finds the ones of every institution, for the
+    search of the header.
   - `unit_controller.py`: `UnitController`, the public list of institutions (`/institutions`,
     `templates/institutions.html`) and the tree of the units of one (`/institutions/<id>`,
     `templates/institution.html`), with the heads, sections, and actions only for who manages some
@@ -890,9 +891,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `calendar_controller.py`: `CalendarController.save()` (`POST /admin/institutions/<id>/calendar`),
     which asks first (`templates/calendar_update.html`) when the calendar changes dates of the
     sections (`calendar_changes()` of `src/courses/calendar_changes.py`).
-- `src/menus/`: package with the menus of courses, units, and deadlines of the header (#250,
-  imported as `menus.star`...), see "Menus of courses and units" and "Menu of deadlines" in
-  `design/readme.adoc`.
+- `src/menus/`: package with the menus of courses, units, and deadlines of the header, and its
+  search (#250, imported as `menus.star`...), see "Menus of courses and units", "Menu of
+  deadlines", and "Search of the site" in `design/readme.adoc`.
   - `menu_controller.py`: `MenuController`, the lists that the menus ask for when they open, HTML
     fragments, and the changes of the stars. Never make a query for a menu in every page.
   - `course_menu.py`: `CourseMenu`, the courses that the user may enter now, by what they do in each
@@ -902,6 +903,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     soon, with their dates of `dates_for()`, and how many are near, for the badge. `header_user()`,
     a global of the templates, is the only query that the header makes for the menus in every page:
     the id of the user and whether they are a student.
+  - `site_search.py`: `SiteSearch`, the courses, problems, pages, and units that the text of the
+    search finds, only what the user may open now: a new kind of result must ask the same rules as
+    its page. Visitors find only what is public.
   - `star.py`: `Star` (`stars` table), the courses and units that a user keeps at the start.
   - `unit_visit.py`: `UnitVisit` (`unit_visits` table), how much each user visits each unit lately,
     counted by the routes of their pages (`count()`). The visits to courses are in
@@ -1176,7 +1180,7 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   else from `it.title` (see "Header of the site" in `design/readme.adoc`). The name of the site is
   only in `SITE_NAME` of `main.py`.
   Fragments that a script puts in the page (`question.html`, `problem_info.html`,
-  `course_menu.html`, `unit_menu.html`, `deadline_menu.html`,
+  `course_menu.html`, `unit_menu.html`, `deadline_menu.html`, `site_search.html`,
   `page_info.html`, `assessment_scale.html`, `deadline_cells.html`, `concept_suggestions.html`,
   `concept_requisites.html`) do not extend it.
   `macros.html`, `concept_macros.html` (the table of the concepts of a student, editable for the

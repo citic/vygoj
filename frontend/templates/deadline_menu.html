@@ -4,10 +4,11 @@
     writes their dates and the time left, and colors them by it, as in the contents of a course.
     What has not opened, e.g. an exam, tells when it does, and has no link until then #}
 {% import 'macros.html' as macros %}
+{% import 'menu_macros.html' as menu_macros %}
 {#- What the row of a deadline tells: its exercise, where it is, when it opens until then, and when
     it closes #}
 {%- macro deadline_texts(deadline, dates) %}
-        <span class="caption"><span class="title"{{ macros.content_lang(deadline.course) }}>{{ deadline.material.title or deadline.material.folder or deadline.material.name }}</span> <small class="place">{{ deadline.course.name }} · {{ _('Page %(number)s', number=deadline.number) if deadline.material.type == 'page' else _('Problem %(number)s', number=deadline.number) }}</small>
+        <span class="caption"><span class="title"{{ macros.content_lang(deadline.course) }}>{{ deadline.material.title or deadline.material.folder or deadline.material.name }}</span> <small class="place">{{ menu_macros.material_place(deadline.course, deadline.material, deadline.number) }}</small>
 {%-   if dates.state == 'waiting' %} <small class="start">{{ _('Opens') }}: {{ macros.shown_time(dates.start, compact=true) }}</small>{% endif %}</span>
         <span class="finish">{{ macros.shown_time(dates.finish, compact=true) }}</span>
 {%- endmacro %}

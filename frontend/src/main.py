@@ -685,6 +685,11 @@ def get_deadline_count():
     """ A page asks how many deadlines of its user are near, for the badge of the header """
     return MenuController.count_deadlines()
 
+@app.route('/menu/search')
+def search_site():
+    """ User writes in the search of the header, and asks for what it finds """
+    return MenuController.search()
+
 @app.route('/user/session/<int:session_id>/end', methods=['POST'])
 def end_user_session(session_id):
     """ User ends another session of theirs, e.g. one forgotten open in a computer lab """

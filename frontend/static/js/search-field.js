@@ -1,38 +1,23 @@
-// Milliseconds without typing before asking the server, and the longest wait for its answer
-const SEARCH_DELAY = 250;
-const SEARCH_TIMEOUT = 10000;
+import ServerSearch from './server-search.js';
 
 // A text field that asks the server for the items that have what the user writes, and lists them
 // below it, to choose one: the head of an academic unit (admin/head-search.js), and the units that
 // offer a section (section/section-units.js), which extend it. It is a combobox with a list, as the
 // ARIA Authoring Practices describe: the focus stays in the field, and the arrow keys walk the
 // list. The rules of its list are the ones of .search_field in form.css
-export default class SearchField {
-  // The field, HTMLInputElement, and the list, HTMLUListElement
-  input;
-
+export default class SearchField extends ServerSearch {
+  // The list, HTMLUListElement
   list;
 
-  // Fewest characters that find items, and the field of the answer of the server that has them
-  minLength;
-
+  // The field of the answer of the server that has the items
   key;
 
-  // The items of the last answer that the list shows, and the position of the one that the user
-  // marked, -1 for none
+  // The items of the last answer that the list shows
   items = [];
-
-  active = -1;
-
-  // The timer before a request, and the controller that aborts it
-  timer = null;
-
-  controller = null;
 
   // label is the name of the list for the screen readers
   constructor(input, label, { minLength, key }) {
-    this.input = input;
-    this.minLength = minLength;
+    super(input, minLength);
     this.key = key;
     this.list = document.createElement('ul');
     this.list.id = `${input.id}_list`;
@@ -43,18 +28,10 @@ export default class SearchField {
 
   // What each kind of field does ------------------------------------------------------------------
 
-  // Prepares the field for the text that the user wrote, before asking for it. Returns whether to
-  // ask
-  // begin(text)
-
-  // Returns the URL that finds the text
-  // searchUrl(text)
+  // Besides begin(text), searchUrl(text), and fail(text) of ServerSearch
 
   // Shows the items that the server found with the text. more tells whether there are others
   // showItems(text, items, more)
-
-  // The server did not answer the text
-  // fail(text)
 
   // Takes the item that the user chose in the list
   // choose(item)
@@ -89,46 +66,29 @@ export default class SearchField {
     });
   }
 
-  // Asks the server for the text of the field, once the user stops typing
-  search() {
-    this.cancel();
-    const text = this.input.value.trim();
-    if (this.begin(text) && text.length >= this.minLength) {
-      this.timer = setTimeout(() => this.ask(text), SEARCH_DELAY);
-    }
-  }
-
   // Forgets the search in progress, and hides the list of the last one
   cancel() {
-    clearTimeout(this.timer);
-    this.controller?.abort();
-    this.controller = null;
+    super.cancel();
     this.showList(false);
   }
 
-  async ask(text) {
-    const controller = new AbortController();
-    this.controller = controller;
-    const timeout = setTimeout(() => controller.abort(), SEARCH_TIMEOUT);
-    try {
-      const response = await fetch(this.searchUrl(text), { signal: controller.signal });
-      const answer = response.ok ? await response.json() : null;
-      const items = answer?.[this.key];
-      if (!Array.isArray(items)) {
-        throw new TypeError('not an answer with items');
-      }
-      this.showItems(text, items, Boolean(answer.more));
-    } catch {
-      // Unless another search, or none, took the place of this one
-      if (this.controller === controller) {
-        this.fail(text);
-      }
-    } finally {
-      clearTimeout(timeout);
+  static read(response) {
+    return response.json();
+  }
+
+  showAnswer(text, answer) {
+    const items = answer?.[this.key];
+    if (!Array.isArray(items)) {
+      throw new TypeError('not an answer with items');
     }
+    this.showItems(text, items, Boolean(answer.more));
   }
 
   // List ------------------------------------------------------------------------------------------
+
+  options() {
+    return [...this.list.children];
+  }
 
   // Lists the items if the user is still in the field. shown tells whether the user has something
   // to choose
@@ -163,37 +123,17 @@ export default class SearchField {
     }
   }
 
-  // Marks the option of the position, which the screen readers read, or none (-1)
-  activate(index) {
-    this.active = index;
-    [...this.list.children].forEach((option, position) => {
-      option.setAttribute('aria-selected', String(position === index));
-    });
-    const option = this.list.children[index];
-    if (option) {
-      this.input.setAttribute('aria-activedescendant', option.id);
-      option.scrollIntoView({ block: 'nearest' });
-    } else {
-      this.input.removeAttribute('aria-activedescendant');
-    }
-  }
-
   // The keys of the list: the arrows walk it, Enter chooses the marked item instead of sending the
   // form, and Escape hides it
   pressKey(event) {
     if (this.list.hidden) {
       return;
     }
-    const count = this.items.length;
-    if (event.key === 'ArrowDown') {
-      this.activate((this.active + 1) % count);
-    } else if (event.key === 'ArrowUp') {
-      this.activate(this.active > 0 ? this.active - 1 : count - 1);
-    } else if (event.key === 'Enter' && this.active >= 0) {
+    if (event.key === 'Enter' && this.active >= 0) {
       this.choose(this.items[this.active]);
     } else if (event.key === 'Escape') {
       this.showList(false);
-    } else {
+    } else if (!this.walk(event.key)) {
       return;
     }
     event.preventDefault();
