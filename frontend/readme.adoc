@@ -491,7 +491,7 @@ You do not have to keep all the units of a large institution. Choose the heads o
 
 The units that you head are in the _Units_ menu of the header, in _My units_. _All the institutions_, in the same menu, lists the institutions. The page of yours shows the whole tree, with the buttons of the units that you manage:
 
-* In the unit that they head, _Add_ (+) and _Degrees_ (<<degrees>>), whose page also has its professors (<<unit_professors>>). They change neither its data nor who heads it: an administrator does it, or the head of a unit that contains it.
+* In the unit that they head, _Add_ (+) and _Degrees_ (<<degrees>>), whose page also has its professors (<<unit_professors>>) and the students of its degrees (<<plan_students>>). They change neither its data nor who heads it: an administrator does it, or the head of a unit that contains it.
 * In the units inside it, at any level, all the actions: add, edit, move inside their own unit, choose the head, delete, and manage their degrees and professors.
 
 Heads also close the sections of professors who left. The number of sections of a unit that they head, or of one inside it, is a link to the list of those sections, with their professors, dates, and number of students. The trash can of each one deletes it if nobody has worked in it, or else archives it (<<section_closing>>). Heads see how many students worked in a section, but neither who they are nor their grades.
@@ -510,7 +510,7 @@ Each unit has a public page, whose address, e.g. `https://vygoj.example.com/unit
 * The courses that it offers each term, once it publishes them (<<offers>>).
 * Its professors, current and former, with their name, base unit, and appointment (<<unit_professors>>). Users who log in also get a link to the page of each professor. The hours per week and the status of a professor are only seen by who manages the unit, and by the professor themself. Suspended accounts, and the ones without a full name, are not listed.
 
-Administrators, the head of the unit, and the heads of the units that contain it see the buttons that change all of it in the same page. The _Settings_ tab, with the data of the unit, is for administrators and for the heads of the units that contain it.
+Administrators, the head of the unit, and the heads of the units that contain it see the buttons that change all of it in the same page, and the _Students_ tab, which nobody else sees (<<plan_students>>). The _Settings_ tab, with the data of the unit, is for administrators and for the heads of the units that contain it.
 
 [[unit_professors]]
 ==== Professors of a unit
@@ -544,7 +544,7 @@ The mortarboard of a unit opens the degrees (careers) that it offers, e.g. the o
 
 * _+ Add_ adds a degree, with its code (e.g. `4207`), its level (bachelor, licentiate, master, or doctorate), and its title, without the level (e.g. _Computación e Informática_). Two degrees of an institution cannot have the same code.
 * The (+) button of a degree adds a study plan, with its code (e.g. `420705`), the year and term since when it is in force, and an optional title (e.g. _Computación con varios énfasis_).
-* The pencil changes a degree or a plan, and the trash can deletes it after a confirmation. A degree is deleted with its plans. A plan that has offers of courses (<<offers>>) cannot be deleted, nor its degree: delete its offers first.
+* The pencil changes a degree or a plan, and the trash can deletes it after a confirmation. A degree is deleted with its plans. A plan that has offers of courses (<<offers>>) or students (<<plan_students>>) cannot be deleted, nor its degree: delete its offers, or remove its students, first.
 * The button with two sheets duplicates a plan, with its courses, requisites, and emphases, e.g. to prepare the next plan of the degree from the one in force. Write the code of the new one. Afterwards, each plan changes apart.
 
 A small form opens beside the button: _Save_ or the Enter key saves it, and _Cancel_ or the Escape key drops it. The title of a degree folds its plans, and the browser remembers it.
@@ -625,6 +625,25 @@ If you have the curriculum in a spreadsheet, save it as CSV or TSV, and choose t
 * `emphases`, optional: the names of the emphases that have the course, with commas between them, or nothing if it is common to all of them. VygOJ adds the emphases that the plan does not have. A plan of service or open courses has none.
 
 _Review_ shows the courses as the plan would have them, or the errors of the file by their lines, and nothing is stored until you press _Import_. A file with errors imports nothing: correct it and choose it again. The courses that other plans of the institution already have keep their name and academic unit, although the file has others. The courses of other units must be service courses of them, as in the form of a course.
+
+[[plan_students]]
+==== Students of the degrees
+
+Each academic unit keeps the list of the students admitted to its degrees in the _Students_ tab of its page. Only administrators, the head of the unit, and the heads of the units that contain it see the tab. The admission itself is out of VygOJ: the registry office of your institution gives you the list.
+
+The table at the top has the study plans of the degrees, with the number of their students. Choose a plan to see its students below. At first it is the last one that came into force. The service and open courses have no students here, because nobody studies them as a degree.
+
+To add students, choose the plan and open _Import students_. Save the list as CSV or TSV, and choose the file or drop it there. The list does not need any preparation: VygOJ finds the columns with the student code, the name, and the institutional email by their names, in English or Spanish, and ignores the others. The form has examples to download. _Review_ shows what the file changes, and nothing is stored until you press _Import_:
+
+* _New_: the student gets into the plan.
+* _Moves from plan..._: the student was in another plan of the same degree, and moves to this one. A student is in one plan of each degree, and may be in several degrees.
+* _Changes_: the name or the email of the student is another one now. The previous one is below it.
+
+If the file has errors, the page tells them by their lines, and nothing is imported: correct it and choose it again. An import never removes anybody, so the list may have only the new students.
+
+VygOJ does not create the accounts of the students. The ones who have an account with that email are linked to it, and the others when they log in for the first time with it. _Account_ tells who has one.
+
+Press the name of a student to correct their code, name, or email, also for the other units of the institution where they study, or to remove them from the plan, e.g. if they left the degree. Their account, enrollments, and grades are kept. The filter finds the students by any of their data.
 
 [[offers]]
 ==== Offers of courses

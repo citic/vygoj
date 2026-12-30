@@ -58,8 +58,6 @@ class PlanImportController:
             'plan': plan,
             'courses': courses,
             'text': text,
-            'breadcrumbs': [UnitController.institutions_link(),
-                UnitController.institution_link(plan.unit.institution()),
-                { 'href': page_url, 'text': plan.unit.short_name() }],
+            'breadcrumbs': UnitController.unit_links(plan.unit, page_url),
             'back_url': page_url,
         })

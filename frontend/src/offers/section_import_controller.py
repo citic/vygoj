@@ -58,8 +58,6 @@ class SectionImportController:
             'virtualities': VIRTUALITIES,
             'write_schedule': write_schedule,
             'text': text,
-            'breadcrumbs': [UnitController.institutions_link(),
-                UnitController.institution_link(offer.unit.institution()),
-                { 'href': page_url, 'text': offer.unit.short_name() }],
+            'breadcrumbs': UnitController.unit_links(offer.unit, page_url),
             'back_url': page_url,
         })

@@ -234,7 +234,8 @@ def test_degrees_of_the_head(page: Page, make_user, unit_id):
     page.goto('/institutions/1')
     page.click(f'#unit_{unit_id} a[href$="#degrees"]')
     expect(page.locator(ROWS)).to_have_count(3)
-    expect(page.locator('[role="tab"]')).to_have_text(['Degrees', 'Course offer', 'Professors'])
+    expect(page.locator('[role="tab"]')).to_have_text(['Degrees', 'Course offer', 'Professors',
+        'Students'])
     expect(page.locator('#name')).to_have_count(0)
     page.locator('.degrees .plan .danger').first.wait_for()
     page.locator('.degrees .plan .open_form').first.click()

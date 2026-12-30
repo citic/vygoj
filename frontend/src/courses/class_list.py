@@ -4,8 +4,9 @@ the students. The columns are found by their names, and the others are ignored, 
 have to prepare the file. In the lists of the University of Costa Rica, the type of enrollment of a
 student is in a row of its own before theirs, and there are empty rows. A student has a single
 code in an institution, so a list with two of them for a student has a mistake, e.g. a row of only
-a code that a spreadsheet moved, which is kept to reject that student. See "Students of a section"
-in design/readme.adoc """
+a code that a spreadsheet moved, which is kept to reject that student. The lists of the students
+that an academic unit admits to a degree are read as them (students/student_import.py). See
+"Students of a section" in design/readme.adoc """
 import csv
 import dataclasses
 import io
@@ -62,25 +63,40 @@ class ClassListError(ValueError):
 def read_class_list(text: str) -> list:
     """ Return the students (ListedStudent) of the text of a list. Raise ClassListError if it cannot
     be read """
+    students = read_student_table(text, ('email',), MAX_STUDENTS)
+    if students is None:
+        students = bounded(text_students(plain_text(text)), MAX_STUDENTS)
+    return students
+
+def plain_text(text: str) -> str:
+    """ Return the text with the ends of line of the server, or raise ClassListError if it is not
+    one """
     # The lines may end as in Windows or in the old Mac OS, and null characters are not text
     text = '\n'.join(text.splitlines())
     if '\0' in text:
         raise ClassListError
+    return text
+
+def read_student_table(text: str, required: tuple, max_students: int) -> list | None:
+    """ Return the students (ListedStudent) of a table, or None if none of its first rows has the
+    names of the required columns, keys of COLUMNS. Raise ClassListError if it cannot be read, or if
+    it has more students than max_students """
+    text = plain_text(text)
     try:
         for delimiter in DELIMITERS:
             rows = csv.reader(io.StringIO(text), delimiter=delimiter)
             for header in itertools.islice(rows, MAX_HEADER_ROW):
                 columns = find_columns(header)
-                if 'email' in columns:
-                    return bounded(table_students(rows, columns))
+                if columns.keys() >= set(required):
+                    return bounded(table_students(rows, columns), max_students)
     except csv.Error as error:
         raise ClassListError from error
-    return bounded(text_students(text))
+    return None
 
-def bounded(students) -> list:
+def bounded(students, max_students: int) -> list:
     """ Return the list of the given students, or raise ClassListError if they are too many """
-    listed = list(itertools.islice(students, MAX_STUDENTS + 1))
-    if len(listed) > MAX_STUDENTS:
+    listed = list(itertools.islice(students, max_students + 1))
+    if len(listed) > max_students:
         raise ClassListError
     return listed
 

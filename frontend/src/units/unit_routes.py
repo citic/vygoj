@@ -1,7 +1,8 @@
 """ The routes of the public pages of the academic units and institutions, and of the ones where
 administrators, and the heads of the units, manage the units (units/unit_controller.py), their
-professors, their degrees, the study plans of these ones (degrees/), and their offers of courses
-(offers/), apart from main.py, which adds them to the application (add_unit_routes()) """
+professors, their degrees, the study plans of these ones (degrees/), with their students
+(students/), and their offers of courses (offers/), apart from main.py, which adds them to the
+application (add_unit_routes()) """
 import flask
 
 from activity_log import log_visit
@@ -15,6 +16,8 @@ from offers.offer_controller import OfferController
 from offers.offered_section_controller import OfferedSectionController
 from offers.professor_search import find_professors as find_offer_professors
 from offers.section_import_controller import SectionImportController
+from students.student_controller import StudentController
+from students.student_import_controller import StudentImportController
 from units.calendar_controller import CalendarController
 from units.head_search import HeadController
 from units.import_controller import ImportController
@@ -243,6 +246,26 @@ def delete_plan_emphasis(emphasis_id):
     """ Administrator, or the head of its unit or of one that contains it, deletes an emphasis of a
     study plan, with the courses that are only in it """
     return EmphasisController.delete_emphasis(emphasis_id)
+
+# Students of the degrees --------------------------------------------------------------------------
+
+@route('/admin/plans/<int:plan_id>/students/import', methods=['POST'])
+def import_plan_students(plan_id):
+    """ Administrator, or the head of its unit or of one that contains it, sent a file with the
+    students admitted to a study plan, or confirmed it """
+    return StudentImportController.import_students(plan_id)
+
+@route('/admin/plan-students/<int:plan_student_id>', methods=['POST'])
+def edit_plan_student(plan_student_id):
+    """ Administrator, or the head of the unit of their degree or of one that contains it, corrects
+    the data of a student of a study plan """
+    return StudentController.edit_student(plan_student_id)
+
+@route('/admin/plan-students/<int:plan_student_id>/delete', methods=['POST'])
+def delete_plan_student(plan_student_id):
+    """ Administrator, or the head of the unit of their degree or of one that contains it, removes a
+    student from a study plan """
+    return StudentController.delete_student(plan_student_id)
 
 # Offers of courses --------------------------------------------------------------------------------
 

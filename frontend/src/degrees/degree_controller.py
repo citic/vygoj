@@ -13,6 +13,7 @@ from degrees.degree_form import DegreeForm, PlanForm, UnitDegreeForm, is_code_ta
 from degrees.plan_course import copy_courses, course_counts, delete_unused_courses
 from degrees.unit_degree import next_plan, unit_degree, with_unit_degrees
 from offers.plan_offer import offers_of
+from students.plan_student import student_counts
 from units.academic_unit import AcademicUnit
 from units.unit_change import changed_values, find_for_change, refuse, refuse_form
 from units.unit_viewer import UnitViewer
@@ -37,6 +38,7 @@ def degree_tab(viewer: UnitViewer) -> dict:
         tab.update(next_plans={ degree.level: next_plan(degree) for degree in degrees
                 if not degree.is_career },
             course_counts=course_counts(unit), offered_plans=set(offers_of(unit)),
+            student_counts=student_counts(unit),
             degree_form=DegreeForm(formdata=None),
             unit_degree_form=UnitDegreeForm(formdata=None), plan_form=PlanForm(formdata=None))
     return tab
@@ -161,13 +163,16 @@ class DegreeController:
     @staticmethod
     def delete(items: list, unit: AcademicUnit, message: str):
         """ Delete the given degree or plans, and go back to the degrees of the unit. A plan with
-        offers of courses stays, and so does its degree """
+        offers of courses, or with students, stays, and so does its degree """
         page = flask.url_for('get_unit', unit_id=unit.id, _anchor='degrees')
-        offers = offers_of(unit)
-        if any(isinstance(item, StudyPlan) and item.id in offers for item in items):
-            flask.flash(gettext('A study plan with offers of courses is not deleted. Delete its'
-                ' offers first.'), 'error')
-            return flask.redirect(page)
+        for used_plans, message_of_use in (
+                (offers_of(unit), gettext('A study plan with offers of courses is not deleted.'
+                    ' Delete its offers first.')),
+                (student_counts(unit), gettext('A study plan with students is not deleted. Remove'
+                    ' its students first.'))):
+            if any(isinstance(item, StudyPlan) and item.id in used_plans for item in items):
+                flask.flash(message_of_use, 'error')
+                return flask.redirect(page)
         events = [(EVENTS[type(item)], item.id, { **DegreeController.place(item),
             **item.values(), **DegreeController.lost_courses(item) }) for item in items]
         for item in items:

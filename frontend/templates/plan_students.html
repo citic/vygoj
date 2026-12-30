@@ -1,0 +1,4 @@
+{#- The students of a study plan after a change, which static/js/admin/plan-students.js puts in the
+    page of the unit in the place of the previous ones (StudentController) #}
+{% import 'student_macros.html' as student_macros with context %}
+{{ student_macros.student_list(it) }}

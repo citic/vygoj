@@ -4,6 +4,7 @@
 {% import 'offer_macros.html' as offer_macros with context %}
 {% import 'offered_section_macros.html' as offered_section_macros with context %}
 {% import 'professor_macros.html' as professor_macros with context %}
+{% import 'student_macros.html' as student_macros with context %}
 {% import 'unit_macros.html' as unit_macros with context %}
 {% extends 'base.html' %}
 {%- block styles %}
@@ -88,8 +89,9 @@
 {%- block main %}
       {#- A new unit only has its form. The others have a tab for their degrees, another one for the
           courses that they offer each term, and another one for their professors, which are public,
-          and which only who heads the unit, or manages it, changes (UnitViewer), and another one for
-          their form, only for who changes the unit. The tab is the one of the fragment of the URL
+          and which only who heads the unit, or manages it, changes (UnitViewer), another one for the
+          students of their degrees, only for them, and another one for their form, only for who
+          changes the unit. The tab is the one of the fragment of the URL
           (unit-page.js), or the form with errors #}
       <main class="academic_unit">
         <h2>{% if it.degrees %}{{ unit_macros.unit_logo(logo_unit(it.unit)) }} {% endif %}{{ it.title }}{% if it.degrees %}{{ unit_macros.website_icon(it.unit) }}{% endif %}</h2>
@@ -99,6 +101,9 @@
 {{- tab_button('degrees', _('Degrees'), not it.shows_settings) }}
 {{- tab_button('offer', _('Course offer')) }}
 {{- tab_button('professors', _('Professors')) }}
+{%-   if it.students %}
+{{- tab_button('students', _('Students')) }}
+{%-   endif %}
 {%-   if it.form %}
 {{- tab_button('settings', _('Settings'), it.shows_settings) }}
 {%-   endif %}
@@ -122,6 +127,15 @@
 {{- professor_macros.professor_form(it.professors) }}
 {%-   endif %}
           </section>
+{%-   if it.students %}
+          <section class="students" id="students" role="tabpanel" aria-labelledby="students_tab"{{ token }} hidden>
+{{- student_macros.student_list(it.students) }}
+{{- student_macros.student_form(it.students) }}
+{%-     if it.students.plan %}
+{{- student_macros.import_form(it.students) }}
+{%-     endif %}
+          </section>
+{%-   endif %}
 {%-   if it.form %}
           <section id="settings" role="tabpanel" aria-labelledby="settings_tab"{% if not it.shows_settings %} hidden{% endif %}>
 {{- unit_form() }}

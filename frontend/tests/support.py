@@ -33,6 +33,8 @@ from repos.git_repo import GitError, user_folder
 from repos.git_tree import GitTree
 from repos.professor_repo import ProfessorRepo
 from reports import BACKEND_LIMITS
+from students.institution_student import InstitutionStudent
+from students.plan_student import PlanStudent
 from units.academic_unit import AcademicUnit, update_staff
 from units.unit_professor import UnitProfessor, units_of
 from user_sessions import UserSession, now
@@ -581,6 +583,25 @@ def add_service_courses(app: flask.Flask, unit_id: int, courses: list, **plan) -
     add_plan_courses(app, plan_id, courses)
     return plan_id
 
+def add_plan_student(app: flask.Flask, plan_id: int, # pylint: disable=too-many-arguments
+        student_code: str, fullname: str, *, user: TestUser = None, email: str = None) -> int:
+    """ Add a student to the study plan of the given id, with the account of the user, if any, and
+    the given email, or else the one of their account, or one made from their code. Who is in the
+    institution already, by their code, keeps their data. Return the id of their place in the
+    plan """
+    with app.app_context():
+        plan = StudyPlan.find(plan_id)
+        institution_id = plan.degree.institution_id
+        student = db.session.scalar(db.select(InstitutionStudent).filter_by(
+            institution_id=institution_id, student_code=student_code)) or InstitutionStudent(
+            institution_id=institution_id, student_code=student_code, fullname=fullname,
+            email=email or (user.username if user else f'{student_code.lower()}@example.com'),
+            user_id=user and user.id)
+        place = PlanStudent(student=student, plan_id=plan.id, degree_id=plan.degree_id)
+        db.session.add(place)
+        db.session.commit()
+        return place.id
+
 def add_emphasis(app: flask.Flask, plan_id: int, name: str, courses: tuple = ()) -> int:
     """ Add an emphasis to the study plan, with the courses of the plan that have the given codes,
     which are only in it and in the others that have them, and return its id """
@@ -652,13 +673,14 @@ PAGES = {
         # The professor heads the unit 2, inside the institution 1, and manages the unit 3
         '/institutions', '/institutions/1', '/admin/units/2/new', '/unit/3',
         '/admin/units/2/sections', '/unit/2?plan=1', '/unit/2?plan=1&emphasis=1',
-        '/unit/2?offer=1', '/unit/2?offer=2'],
+        '/unit/2?offer=1', '/unit/2?offer=2', '/unit/2?students=1'],
     'admin': ['/', '/user', '/user/{professor_id}', '/user/{student_id}',
         '/user/{student_id}/resume', '/admin/users',
         '/admin/users/1', '/admin/users?q=role:student',
         '/admin/sso/new', '/admin/sso/ucr', '/institutions', '/admin/institutions/new',
         '/institutions/1', '/unit/1', '/unit/2', '/admin/units/2/new',
-        '/unit/2?plan=1', '/unit/2?plan=2', '/unit/2?offer=2', '/admin/units/1/sections',
+        '/unit/2?plan=1', '/unit/2?plan=2', '/unit/2?offer=2', '/unit/2?students=1',
+        '/admin/units/1/sections',
         '/section/{section_id}/delete?unit=2',
         '/admin/reports', '/course/CI0112',
         '/problem/CI0112/sum'],

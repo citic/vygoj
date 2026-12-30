@@ -1,0 +1,104 @@
+{#- The students of the degrees of an academic unit (student_tab() of
+    students/student_controller.py), in the page of the unit (academic_unit.html), only for who
+    manages it: the study plans with the number of their students, and the students of the chosen one.
+    A change answers both again (plan_students.html), which static/js/admin/plan-students.js puts in
+    the place of the previous ones #}
+{% import 'degree_macros.html' as degree_macros with context %}
+{% import 'macros.html' as macros %}
+
+{#- The study plans of the careers, whose names choose the one whose students are below #}
+{%- macro plan_table(tab) %}
+            <table class="data_table student_plans">
+              <thead>
+                <tr>
+                  <th scope="col">{{ _('Study plan') }}</th>
+                  <th scope="col">{{ _('Degree') }}</th>
+                  <th scope="col">{{ _('State') }}</th>
+                  <th scope="col" class="student_count">{{ _('Students') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+{%- for plan, state, count in tab.plans %}
+                <tr class="plan" data-state="{{ state }}">
+                  <th scope="row" class="name"><a href="{{ url_for('get_unit', unit_id=tab.unit.id, students=plan.id, _anchor='students') }}"{% if plan == tab.plan %} aria-current="true"{% endif %} title="{{ _('See the students of the plan') }}"><span class="code">{{ plan.code }}</span>{% if plan.title %} {{ plan.title }}{% endif %}</a></th>
+                  <td class="degree">{{ plan.degree.full_name() }}</td>
+                  <td class="start"><span class="state">{{ tab.plan_states[state] }}</span>{% if plan.start_year %} <span class="since">{{ plan.start_name() }}</span>{% endif %}</td>
+                  <td class="student_count">{{ count }}</td>
+                </tr>
+{%- endfor %}
+              </tbody>
+            </table>
+{%- endmacro %}
+
+{#- A student of the plan (PlanStudent), whose name opens the form that corrects their data or
+    removes them #}
+{%- macro student_row(row) %}
+{%- set student = row.student %}
+                <tr class="student" id="plan_student_{{ row.id }}">
+                  <td class="student_code">{{ student.student_code }}</td>
+                  <th scope="row" class="name"><button type="button" class="open_form" data-form="plan_student_form" data-url="{{ url_for('edit_plan_student', plan_student_id=row.id) }}" data-values='{{ student.values()|tojson }}' data-delete-url="{{ url_for('delete_plan_student', plan_student_id=row.id) }}" data-delete-question="{{ _('Remove %(name)s from the study plan? Their account, enrollments, and grades are kept.', name=student.fullname) }}" title="{{ _('Edit') }}">{{ student.fullname }}</button></th>
+                  <td class="email">{{ student.email }}</td>
+                  <td class="account">{{ _('Yes') if student.user_id else _('Has not logged in yet') }}</td>
+                </tr>
+{%- endmacro %}
+
+{#- The plans, and the students of the chosen one with the search that filters them, which the script
+    shows #}
+{%- macro student_list(tab) %}
+          <div class="student_list">
+{%- if tab.plan %}
+{{- plan_table(tab) }}
+            <section class="plan_students" aria-labelledby="plan_students_title">
+              <h3 id="plan_students_title">{{ _('Students of plan %(plan)s of %(degree)s', plan=tab.plan.code, degree=tab.plan.degree.full_name()) }}</h3>
+{%-   if tab.students %}
+              <div class="filtered_table">
+                <form class="list_search" role="search" aria-controls="plan_students_table" hidden>
+{{- macros.search_field('', _('Filter, e.g. ana or b8'), url_for('get_unit', unit_id=tab.unit.id, students=tab.plan.id, _anchor='students'), 'plan_students') }}
+                </form>
+                <table class="data_table" id="plan_students_table">
+                  <thead>
+                    <tr>
+                      <th scope="col">{{ _('Student code') }}</th>
+                      <th scope="col">{{ _('Name') }}</th>
+                      <th scope="col">{{ _('Email') }}</th>
+                      <th scope="col">{{ _('Account') }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+{%-     for row in tab.students %}
+{{- student_row(row) }}
+{%-     endfor %}
+                  </tbody>
+                </table>
+                <p class="empty" id="plan_students_empty" hidden>{{ _('Nothing matches the filter.') }}</p>
+              </div>
+{%-   else %}
+              <p class="empty">{{ _('The study plan has no students yet. Import their list below.') }}</p>
+{%-   endif %}
+            </section>
+{%- else %}
+            <p class="empty">{{ _('The unit has no study plans in force. Add them in the tab of its degrees.') }}</p>
+{%- endif %}
+          </div>
+{%- endmacro %}
+
+{#- The form of a student, which their name opens #}
+{%- macro student_form(tab) %}
+          <template id="plan_student_form">
+            <form class="floating_form" aria-label="{{ _('Student') }}">
+{{- degree_macros.floating_field(tab.form.student_code) }}
+{{- degree_macros.floating_field(tab.form.fullname) }}
+{{- degree_macros.floating_field(tab.form.email, title=_('The one of their account. If it changes, the student is of the account that has the new one')) }}
+{{- degree_macros.form_actions(can_delete=true) }}
+            </form>
+          </template>
+{%- endmacro %}
+
+{#- The form that imports the students of the chosen plan from a file (StudentImportController) #}
+{%- macro import_form(tab) %}
+{%-   call macros.review_form(url_for('import_plan_students', plan_id=tab.plan.id), _('Import students'), _('File of students'), 'students') %}
+{%-     call macros.table_file('plan_students_file', 'students', _('The list of admitted students that your institution gives you, saved as CSV or TSV: only the columns with the student code, the name, and the institutional email are read. The students of the list are added to the chosen plan, or corrected if they are in it, and nobody is removed. The ones without an account get into the plan when they log in with that email.'), 'students', required=true) %}
+{{- macros.review_button() }}
+{%-     endcall %}
+{%-   endcall %}
+{%- endmacro %}

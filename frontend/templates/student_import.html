@@ -1,0 +1,60 @@
+{% extends 'base.html' %}
+{% import 'macros.html' as macros %}
+{%- block styles %}
+    <link rel="stylesheet" href="/css/admin.css">
+{%- endblock %}
+
+{#- A cell with what the file tells of a student, and what the institution has now if the file
+    corrects it #}
+{%- macro student_cell(imported, name) %}
+{%- set previous = imported.replaced(name) %}
+                <td class="{{ name }}{{ ' changed' if previous is not none }}">{{ imported.values[name] }}
+{%- if previous is not none %} <small class="hint">{{ _('Before: %(value)s', value=previous) }}</small>{% endif %}</td>
+{%- endmacro %}
+
+{%- block main %}
+      {#- Asks the user to confirm the students of a file (StudentImportController): who would be new in
+          the study plan, who would move from another one of the degree, and whose data would change.
+          The ones who would stay the same are only counted. A file with errors imports nothing, so the
+          page has only them. The form is below the table, since the user reviews it before deciding #}
+      <main class="academic_unit student_import">
+        <h2>{{ it.title }}</h2>
+{%- set counts, changes = it.counts, it.students.count_changes() %}
+{%- if it.students.errors %}
+        <p class="import_summary">{{ _('Nothing was imported, because the file has errors. Correct them and import it again.') }}</p>
+{{- macros.table_report(it.students.errors, _('Errors of the file'), _('Student code'), { 'rejected': _('Rejected') }) }}
+{%- else %}
+        <p class="import_summary">
+{%-   if counts.new %}{{ ngettext('The plan will have %(num)d new student.', 'The plan will have %(num)d new students.', counts.new) }} {% endif %}
+{%-   if counts.moved %}{{ ngettext('%(num)d student will move to it from another plan of the degree.', '%(num)d students will move to it from another plan of the degree.', counts.moved) }} {% endif %}
+{%-   if counts.changed %}{{ ngettext('The data of %(num)d student will change.', 'The data of %(num)d students will change.', counts.changed) }} {% endif %}
+{%-   if counts.exists %}{{ ngettext('%(num)d student of the file is in the plan already, without changes.', '%(num)d students of the file are in the plan already, without changes.', counts.exists) }} {% endif %}
+{{-   _('Review the table before importing it.') if changes else _('The file changes nothing in the plan.') }}</p>
+{%-   if changes %}
+        <div class="student_list">
+          <table class="data_table" id="imported_students">
+            <thead>
+              <tr>
+                <th scope="col">{{ _('Student code') }}</th>
+                <th scope="col">{{ _('Name') }}</th>
+                <th scope="col">{{ _('Email') }}</th>
+                <th scope="col">{{ _('State') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+{%-     for code, imported in it.students.students.items() if imported.state != 'exists' %}
+              <tr class="student" data-state="{{ imported.state }}">
+                <th scope="row" class="code">{{ code }}</th>
+{{- student_cell(imported, 'fullname') }}
+{{- student_cell(imported, 'email') }}
+                <td class="import_state">{% if imported.state == 'moved' %}{{ _('Moves from plan %(plan)s', plan=imported.place.plan.code) }}{% else %}{{ {'new': _('New'), 'changed': _('Changes')}[imported.state] }}{% endif %}</td>
+              </tr>
+{%-     endfor %}
+            </tbody>
+          </table>
+        </div>
+{%-   endif %}
+{%- endif %}
+{{- macros.confirm_form(url_for('import_plan_students', plan_id=it.plan.id), it.text, it.back_url, changes and not it.students.errors) }}
+      </main>
+{%- endblock %}

@@ -308,3 +308,11 @@ class UnitController:
         """ Return the breadcrumb of the page of the institution """
         return { 'href': flask.url_for('get_institution', unit_id=institution.id),
             'text': institution.short_name() }
+
+    @staticmethod
+    def unit_links(unit: AcademicUnit, page_url: str) -> list:
+        """ Return the breadcrumbs of a page inside the one of the unit, whose address, with its
+        tab, is the given one """
+        return [UnitController.institutions_link(),
+            UnitController.institution_link(unit.institution()),
+            { 'href': page_url, 'text': unit.short_name() }]

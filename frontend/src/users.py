@@ -577,13 +577,12 @@ class UserForm(flask_wtf.FlaskForm):
         name='action')
 
     @staticmethod
-    def show_form(providers: list, resume_tab, accept_invitations):
+    def show_form(providers: list, resume_tab, after_login):
         """ Show the login or preferences form to the user. The login form offers the given
         single sign-on providers too, and the page of the preferences has a tab with the résumé of
-        the user, whose data the given function returns (ResumeController.tab()). A login enrolls
-        the user in the sections where they are invited with the other function
-        (accept_invitations() of courses/section_invitation.py). The modules of both import this
-        one """
+        the user, whose data the given function returns (ResumeController.tab()). After a login,
+        the other function gives the user what others prepared for them (after_login() of
+        login_tasks.py). The modules of both import this one """
         user = flask.session.get('user')
         # Page to go after logging in, e.g. the problem where the student wanted to run code. The
         # login form has no action, so it posts to this URL and keeps the next parameter
@@ -607,7 +606,7 @@ class UserForm(flask_wtf.FlaskForm):
                 return log_out()
             # If user was logged in, update preferences, otherwise try to log in
             if not user:
-                return UserForm.log_in(form, next_url, accept_invitations)
+                return UserForm.log_in(form, next_url, after_login)
             # Invalid preferences show the form again with their errors
             if UserForm.update_preferences(form, user):
                 return flask.redirect(flask.url_for('user'))
@@ -761,9 +760,9 @@ class UserForm(flask_wtf.FlaskForm):
             form.new_password.errors.append(gettext('The new password is too short'))
 
     @staticmethod
-    def log_in(form: 'UserForm', next_url: str, accept_invitations):
-        """ Log in the user typed in the form if the password matches, accept the invitations of
-        their professors with the given function, and go to next_url """
+    def log_in(form: 'UserForm', next_url: str, after_login):
+        """ Log in the user typed in the form if the password matches, give them what others
+        prepared for them with the given function, and go to next_url """
         name = form.email.data
         address = (flask.request.remote_addr or '')[:64]
         # Do not even check the password while blocked, so guessing gives no information
@@ -789,7 +788,7 @@ class UserForm(flask_wtf.FlaskForm):
             flask.flash(suspended_message(), 'error')
             return flask.redirect(flask.url_for('user', next=next_url))
         response = start_session(db_user, next_url)
-        accept_invitations(db_user)
+        after_login(db_user)
         return response
 
 def start_session(db_user: User, next_url: str | None, provider: str = None):

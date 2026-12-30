@@ -241,10 +241,10 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   logo: the chosen picture, reduced to the pixels that the server keeps, or the image of the address
   that the user writes, shown before the form is sent.
 - `js/admin/unit-page.js`: the public page of an academic unit, with its degrees, its offers,
-  its professors, and its form in tabs, by the fragment of the URL (`#degrees`, `#offer`,
-  `#professors`, `#settings`). Its scripts also run for visitors and for who changes nothing, whose
-  page has no forms, buttons (`.open_form`), CSRF token, nor private cells, so they must work
-  without them. `Degrees`
+  its professors, the students of its degrees, only for who manages it, and its form in tabs, by the
+  fragment of the URL (`#degrees`, `#offer`, `#professors`, `#students`, `#settings`). Its scripts
+  also run for visitors and for who changes nothing, whose page has no forms, buttons
+  (`.open_form`), CSRF token, nor private cells, so they must work without them. `Degrees`
   (`js/admin/degrees.js`) is the table of the degrees and their study plans
   (`templates/degree_macros.html`), and `Offers` (`js/admin/offers.js`) the one of these plans and
   their offers of courses (`templates/offer_macros.html`), and `OfferedSections`
@@ -261,7 +261,9 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   days in its rows or columns (`data-days`), which `transposeButton()` (`js/transpose-button.js`)
   changes, as in the tables of the progress of a section. `ProfessorSearch` (`js/admin/professor-search.js`) is the `HeadSearch` of a new professor,
   which also tells their base unit to the form, and `ProfessorFilter` (`js/admin/professor-filter.js`)
-  the search that filters both tables, which stays after a change.
+  the search that filters both tables, which stays after a change. `PlanStudents`
+  (`js/admin/plan-students.js`) is the tab of the students of the study plans
+  (`templates/student_macros.html`), whose names open the form that changes them.
 - `js/admin/curriculum.js`: `Curriculum`, the curriculum of a study plan in that page
   (`templates/curriculum_macros.html`, `css/curriculum.css`), which the server answers again after
   each change: the boxes of the courses, their forms (`FloatingForm`), and their moves, dragged with
@@ -554,8 +556,9 @@ behavior of a page, doing what the user does.
   element into the page, `side-panel.js` the fragments of URLs of this site, such as
   `problem_info.html`, `deadline-editor.js` the cells of `deadline_cells.html`,
   `student-concepts.js` the notes of `concept_suggestions.html`, `editable-tree.js` the
-  ones of `degrees.html`, `offers.html`, and `offered_sections.html`, and `curriculum.js` the one
-  of `curriculum.html`. Never build such HTML in the client, and never parse other answers this way.
+  ones of `degrees.html`, `offers.html`, and `offered_sections.html`, `curriculum.js` the one
+  of `curriculum.html`, and `plan-students.js` the one of `plan_students.html`. Never build
+  such HTML in the client, and never parse other answers this way.
 - Never use `eval`, `new Function`, or string arguments to `setTimeout`/`setInterval`.
 - Do not store secrets or personal data in `localStorage`; it only holds UI preferences and drafts.
   Keep the work of a user (code, input, answers) only through `Drafts`, which encrypts it, and

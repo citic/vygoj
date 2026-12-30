@@ -29,6 +29,10 @@ erDiagram
     study_plans ||--o{ plan_courses : "has"
     study_plans ||--o{ plan_emphases : "has"
     study_plans ||--o{ plan_offers : "is offered in"
+    study_plans ||--o{ plan_students : "has"
+    institution_students ||--o{ plan_students : "is in"
+    users |o--o{ institution_students : "is"
+    academic_units ||--o{ institution_students : "is the institution of"
     plan_offers |o--o{ course_sections : "has"
     institution_courses |o--o{ course_sections : "is offered in"
     course_sections ||--o{ section_lessons : "has"
@@ -233,6 +237,20 @@ erDiagram
         string title "empty if none"
         int start_year "empty in preparation"
         string start_term "I, II, III, or empty"
+    }
+    institution_students {
+        int id PK
+        int institution_id FK "an academic unit without parent"
+        string student_code "unique in the institution"
+        string fullname
+        string email "unique in the institution"
+        int user_id FK "empty without an account"
+    }
+    plan_students {
+        int id PK
+        int student_id FK
+        int plan_id FK
+        int degree_id FK "the one of the plan, once for each student"
     }
     plan_offers {
         int id PK

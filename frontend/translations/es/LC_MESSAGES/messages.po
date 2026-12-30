@@ -500,6 +500,36 @@ msgstr[1] ""
 "eliminar. Si de verdad necesita eliminarlo, hable con el administrador."
 
 #, python-format
+msgid "%(num)d student imported."
+msgid_plural "%(num)d students imported."
+msgstr[0] "%(num)d estudiante importado."
+msgstr[1] "%(num)d estudiantes importados."
+
+#, python-format
+msgid "%(num)d student moved to this plan."
+msgid_plural "%(num)d students moved to this plan."
+msgstr[0] "%(num)d estudiante se trasladó a este plan."
+msgstr[1] "%(num)d estudiantes se trasladaron a este plan."
+
+#, python-format
+msgid "%(num)d student of the file is in the plan already, without changes."
+msgid_plural "%(num)d students of the file are in the plan already, without changes."
+msgstr[0] "%(num)d estudiante del archivo ya está en el plan, sin cambios."
+msgstr[1] "%(num)d estudiantes del archivo ya están en el plan, sin cambios."
+
+#, python-format
+msgid "%(num)d student updated."
+msgid_plural "%(num)d students updated."
+msgstr[0] "%(num)d estudiante actualizado."
+msgstr[1] "%(num)d estudiantes actualizados."
+
+#, python-format
+msgid "%(num)d student will move to it from another plan of the degree."
+msgid_plural "%(num)d students will move to it from another plan of the degree."
+msgstr[0] "%(num)d estudiante se trasladará a él desde otro plan de la carrera."
+msgstr[1] "%(num)d estudiantes se trasladarán a él desde otro plan de la carrera."
+
+#, python-format
 msgid "%(num)d unit imported."
 msgid_plural "%(num)d units imported."
 msgstr[0] "%(num)d unidad importada."
@@ -860,8 +890,15 @@ msgstr "Un plan de estudios tiene a lo sumo %(count)d énfasis."
 msgid "A study plan has at most %(count)d offers."
 msgstr "Un plan de estudios tiene a lo sumo %(count)d ofertas."
 
+#, python-format
+msgid "A study plan has at most %(count)d students."
+msgstr "Un plan de estudios tiene a lo sumo %(count)d estudiantes."
+
 msgid "A study plan of it has offers of courses"
 msgstr "Uno de sus planes de estudio tiene ofertas de cursos"
+
+msgid "A study plan of it has students"
+msgstr "Un plan de estudios de ella tiene estudiantes"
 
 msgid ""
 "A study plan with offers of courses is not deleted. Delete its offers "
@@ -869,6 +906,11 @@ msgid ""
 msgstr ""
 "Un plan de estudios con ofertas de cursos no se elimina. Elimine primero "
 "sus ofertas."
+
+msgid "A study plan with students is not deleted. Remove its students first."
+msgstr ""
+"Un plan de estudios con estudiantes no se elimina. Quite sus estudiantes "
+"primero."
 
 msgid ""
 "A text with a unit per line, whose indentation tells the unit that "
@@ -1287,6 +1329,12 @@ msgstr "Otra rúbrica tiene este nombre."
 
 msgid "Another scale has this name."
 msgstr "Otra escala tiene este nombre."
+
+msgid "Another student of the institution has this code."
+msgstr "Otro estudiante de la institución tiene este carné."
+
+msgid "Another student of the institution has this email."
+msgstr "Otro estudiante de la institución tiene este correo."
 
 msgid "Another unit has this name in the same place."
 msgstr "Otra unidad tiene este nombre en el mismo lugar."
@@ -2507,6 +2555,9 @@ msgstr "Archivo de cursos"
 msgid "File of sections"
 msgstr "Archivo de grupos"
 
+msgid "File of students"
+msgstr "Archivo de estudiantes"
+
 msgid "File of units"
 msgstr "Archivo de unidades"
 
@@ -2527,6 +2578,9 @@ msgstr ""
 
 msgid "Filter"
 msgstr "Filtrar"
+
+msgid "Filter, e.g. ana or b8"
+msgstr "Filtrar, p. ej. ana o b8"
 
 msgid "Filter, e.g. ana or pending"
 msgstr "Filtrar, p. ej. ana o pendiente"
@@ -2669,6 +2723,9 @@ msgstr "Escalas de calificación"
 msgid "Hard"
 msgstr "Difícil"
 
+msgid "Has not logged in yet"
+msgstr "No ha ingresado todavía"
+
 msgid "Has not taught any course in VygOJ yet."
 msgstr "Aún no ha impartido cursos en VygOJ."
 
@@ -2780,9 +2837,16 @@ msgstr "Importar grupos"
 msgid "Import sections in offer %(offer)s of plan %(plan)s"
 msgstr "Importar grupos en la oferta %(offer)s del plan %(plan)s"
 
+msgid "Import students"
+msgstr "Importar estudiantes"
+
 #, python-format
 msgid "Import the courses of plan %(plan)s of %(degree)s"
 msgstr "Importar los cursos del plan %(plan)s de %(degree)s"
+
+#, python-format
+msgid "Import the students of plan %(plan)s of %(degree)s"
+msgstr "Importar los estudiantes del plan %(plan)s de %(degree)s"
 
 msgid "Import units"
 msgstr "Importar unidades"
@@ -3014,6 +3078,9 @@ msgstr "Tiene ofertas de cursos"
 
 msgid "It has professors"
 msgstr "Tiene docentes"
+
+msgid "It has students"
+msgstr "Tiene estudiantes"
 
 msgid "It is their base unit"
 msgstr "Es su unidad base"
@@ -3281,6 +3348,10 @@ msgstr "Más visitadas"
 #, python-format
 msgid "Moved up to %(date)s"
 msgstr "Adelantado al %(date)s"
+
+#, python-format
+msgid "Moves from plan %(plan)s"
+msgstr "Se traslada del plan %(plan)s"
 
 msgid "My academic record"
 msgstr "Mi registro académico"
@@ -3747,6 +3818,9 @@ msgstr "Se muestran solo las %(count)s más antiguas."
 
 msgid "Only the best tasks of each student count; empty: all of them"
 msgstr "Solo cuentan las mejores actividades de cada estudiante; vacío: todas"
+
+msgid "Only the study plans of the degrees that students complete have students."
+msgstr "Solo tienen estudiantes los planes de estudio de las carreras."
 
 msgid ""
 "Only who coordinates the course changes the settings of its sections and "
@@ -4399,6 +4473,14 @@ msgid "Remove %(name)s from the professors of %(unit)s?"
 msgstr "¿Quitar a %(name)s de los docentes de %(unit)s?"
 
 #, python-format
+msgid ""
+"Remove %(name)s from the study plan? Their account, enrollments, and "
+"grades are kept."
+msgstr ""
+"¿Quitar a %(name)s del plan de estudios? Se conservan su cuenta, sus "
+"matrículas y sus calificaciones."
+
+#, python-format
 msgid "Remove %(unit)s"
 msgstr "Quitar %(unit)s"
 
@@ -4943,6 +5025,9 @@ msgstr "Ver la configuración"
 msgid "See the settings of section %(number)s"
 msgstr "Ver la configuración del grupo %(number)s"
 
+msgid "See the students of the plan"
+msgstr "Ver los estudiantes del plan"
+
 msgid "Self-enrollment"
 msgstr "Autoinscripción"
 
@@ -5234,6 +5319,10 @@ msgstr ""
 " -, y sin carpetas"
 
 #, python-format
+msgid "Students of plan %(plan)s of %(degree)s"
+msgstr "Estudiantes del plan %(plan)s de %(degree)s"
+
+#, python-format
 msgid ""
 "Students of the section already have progress in it, and these settings "
 "change these dates of the contents of %(name)s, also for the contents "
@@ -5511,6 +5600,13 @@ msgstr "El navegador no puede leer este archivo como imagen"
 
 msgid "The catalog of the course gives the exercises and what each one weighs."
 msgstr "El catálogo del curso define los ejercicios y cuánto pesa cada uno."
+
+msgid ""
+"The change could not be saved, because something changed meanwhile. "
+"Reload the page and try again."
+msgstr ""
+"El cambio no se pudo guardar, porque algo cambió mientras tanto. Recargue"
+" la página e inténtelo de nuevo."
 
 msgid "The change could not be saved. Reload the page and try again."
 msgstr "No se pudo guardar el cambio. Recargue la página e inténtelo de nuevo."
@@ -5955,6 +6051,12 @@ msgid "The current scheme"
 msgstr "El esquema actual"
 
 #, python-format
+msgid "The data of %(num)d student will change."
+msgid_plural "The data of %(num)d students will change."
+msgstr[0] "Cambiarán los datos de %(num)d estudiante."
+msgstr[1] "Cambiarán los datos de %(num)d estudiantes."
+
+#, python-format
 msgid ""
 "The dates of one more section may change, and its closed contents may "
 "open again."
@@ -6087,6 +6189,9 @@ msgstr "El archivo %(name)s es muy largo: a lo sumo %(size)s"
 msgid "The file changes nothing in the offer."
 msgstr "El archivo no cambia nada en la oferta."
 
+msgid "The file changes nothing in the plan."
+msgstr "El archivo no cambia nada en el plan."
+
 #, python-format
 msgid "The file has more than %(count)d units."
 msgstr "El archivo tiene más de %(count)d unidades."
@@ -6097,8 +6202,15 @@ msgstr "El archivo no tiene cursos."
 msgid "The file has no sections."
 msgstr "El archivo no tiene grupos."
 
+msgid "The file has no students."
+msgstr "El archivo no tiene estudiantes."
+
 msgid "The file has no units."
 msgstr "El archivo no tiene unidades."
+
+#, python-format
+msgid "The file is not a table, or has more than %(count)d students."
+msgstr "El archivo no es una tabla, o tiene más de %(count)d estudiantes."
 
 msgid "The file is not a valid JPEG, PNG, WebP, or AVIF picture"
 msgstr "El archivo no es una imagen JPEG, PNG, WebP o AVIF válida"
@@ -6337,6 +6449,20 @@ msgstr ""
 "de cálculo."
 
 msgid ""
+"The list of admitted students that your institution gives you, saved as "
+"CSV or TSV: only the columns with the student code, the name, and the "
+"institutional email are read. The students of the list are added to the "
+"chosen plan, or corrected if they are in it, and nobody is removed. The "
+"ones without an account get into the plan when they log in with that "
+"email."
+msgstr ""
+"La lista de estudiantes empadronados que le da su institución, guardada "
+"como CSV o TSV: solo se leen las columnas con el carné, el nombre y el "
+"correo institucional. Los estudiantes de la lista se agregan al plan "
+"escogido, o se corrigen si ya están en él, y no se quita a nadie. Quienes"
+" no tienen cuenta entran al plan cuando ingresan con ese correo."
+
+msgid ""
 "The load of a backend is the larger of two percentages: its runs in "
 "progress, of the ones that it judges at the same time, and the use of its"
 " processors."
@@ -6400,6 +6526,13 @@ msgstr[1] "La oferta tendrá %(num)d grupos nuevos."
 
 msgid "The one of the system"
 msgstr "El del sistema"
+
+msgid ""
+"The one of their account. If it changes, the student is of the account "
+"that has the new one"
+msgstr ""
+"El de su cuenta. Si cambia, el estudiante queda con la cuenta que tenga "
+"el nuevo"
 
 msgid ""
 "The one with the contents and exercises that the students see, of your "
@@ -6515,6 +6648,12 @@ msgid "The plan will have %(num)d course. Review it before importing it."
 msgid_plural "The plan will have %(num)d courses. Review them before importing them."
 msgstr[0] "El plan tendrá %(num)d curso. Revíselo antes de importarlo."
 msgstr[1] "El plan tendrá %(num)d cursos. Revíselos antes de importarlos."
+
+#, python-format
+msgid "The plan will have %(num)d new student."
+msgid_plural "The plan will have %(num)d new students."
+msgstr[0] "El plan tendrá %(num)d estudiante nuevo."
+msgstr[1] "El plan tendrá %(num)d estudiantes nuevos."
 
 #, python-format
 msgid "The prefix %(prefix)s is the one of %(unit)s."
@@ -6960,6 +7099,13 @@ msgstr "No se pudo guardar la estrella. Intente de nuevo más tarde."
 msgid "The student has no assessments of this concept in other courses."
 msgstr "El estudiante no tiene evaluaciones de este concepto en otros cursos."
 
+msgid ""
+"The students could not be imported, because something changed meanwhile. "
+"Import the file again."
+msgstr ""
+"Los estudiantes no se pudieron importar, porque algo cambió mientras "
+"tanto. Importe el archivo de nuevo."
+
 msgid "The students have work in the section: talk to the administrator"
 msgstr "Los estudiantes tienen trabajo en el grupo: hable con el administrador"
 
@@ -6988,10 +7134,20 @@ msgstr ""
 "conservan, pero nadie los atiende hasta que usted elija a otro docente. "
 "¿Continuar?"
 
+msgid "The study plan has no students yet. Import their list below."
+msgstr "El plan de estudios no tiene estudiantes todavía. Importe la lista abajo."
+
 msgid "The table cannot be read, e.g. because its quotes are not closed."
 msgstr ""
 "La tabla no se puede leer, por ejemplo porque sus comillas no están "
 "cerradas."
+
+msgid ""
+"The table must have the names of its columns before the students, and "
+"among them the student code, the name, and the email."
+msgstr ""
+"La tabla debe tener los nombres de sus columnas antes de los estudiantes,"
+" y entre ellas el carné, el nombre y el correo."
 
 #, python-format
 msgid ""
@@ -8045,6 +8201,9 @@ msgstr "Escriba un correo electrónico válido"
 msgid "Write a valid email, or leave it empty"
 msgstr "Escriba un correo válido, o déjelo vacío"
 
+msgid "Write a valid email."
+msgstr "Escriba un correo válido."
+
 #, python-format
 msgid "Write a year from %(first)s to %(last)s."
 msgstr "Escriba un año de %(first)s a %(last)s."
@@ -8497,6 +8656,9 @@ msgstr "una fecha que exista, escrita AAAA-MM-DD, p. ej. \"2026-12-05\""
 msgid "a line before it has the same section"
 msgstr "una línea anterior tiene el mismo grupo"
 
+msgid "a line before it has the same student code or email"
+msgstr "una línea anterior tiene el mismo carné o correo"
+
 msgid "a line before it has this course with another name or unit"
 msgstr "una línea anterior tiene este curso con otro nombre o unidad"
 
@@ -8646,6 +8808,12 @@ msgstr ""
 
 msgid "and"
 msgstr "y"
+
+#, python-format
+msgid "another student of the institution, with the code %(code)s, has this email"
+msgstr ""
+"otro estudiante de la institución, con el carné %(code)s, tiene este "
+"correo"
 
 #, python-format
 msgid "another unit of the institution has the code %(code)s"

@@ -1,8 +1,9 @@
 """ The files with tables that users send, saved by a spreadsheet as CSV or TSV: the users that an
 administrator imports (admin.py), the list of students of a section (courses/class_list.py), the
 academic units of an institution (units/unit_file.py), which may be a text too, the courses of a
-study plan (degrees/plan_import.py), and the sections of an offer (offers/section_import.py). The
-last three are reviewed: the user sees what the file changes before it does """
+study plan (degrees/plan_import.py), its students (students/student_import.py), and the sections of
+an offer (offers/section_import.py). The last four are reviewed: the user sees what the file changes
+before it does """
 import csv
 import dataclasses
 import io

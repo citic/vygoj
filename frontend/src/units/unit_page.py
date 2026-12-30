@@ -1,8 +1,9 @@
 """ The public page of an academic unit (#248), with the degrees that it offers
 (degrees/degree_controller.py changes them) and the curriculum of their study plans, the courses
 that it offers each term (offers/offer_controller.py), its professors
-(units/professor_controller.py), and, for who changes the unit, its form. UnitViewer tells what each
-user or visitor sees. See "Public page of a unit" in design/readme.adoc """
+(units/professor_controller.py), and, for who manages the unit, the students of its degrees
+(students/student_controller.py) and its form. UnitViewer tells what each user or visitor sees. See
+"Public page of a unit" in design/readme.adoc """
 import flask
 
 from activity_log import log_event
@@ -10,6 +11,7 @@ from degrees.curriculum import Curriculum
 from degrees.degree import StudyPlan
 from degrees.degree_controller import degree_tab
 from offers.offer_controller import chosen_offer, offer_tab
+from students.student_controller import student_tab
 from units.academic_unit import prefix_units
 from units.professor_controller import professor_tab
 from units.unit_access import UnitAccess
@@ -67,7 +69,7 @@ class UnitPageController:
         return UnitController.render(unit.full_name(), unit, breadcrumbs,
             can_edit=viewer.can_edit, degrees=degree_tab(viewer), professors=professor_tab(viewer),
             curriculum=UnitPageController.chosen_curriculum(viewer), offers=offer_tab(viewer),
-            chosen_offer=chosen_offer(viewer),
+            chosen_offer=chosen_offer(viewer), students=student_tab(viewer),
             shows_settings=refused_form is not None, **form_view)
 
     @staticmethod

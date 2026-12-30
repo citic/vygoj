@@ -20,7 +20,7 @@ PLANS = [{ 'code': '01', 'start_year': 2017 }, { 'code': '05', 'title': 'Draft p
 PRIVATE_PARTS = ('open_form', 'delete_form', 'publish_form', 'data-csrf-token', 'data-values',
     'data-url', 'data-move-url', 'data-delete-url', 'add_section', 'delete_section', 'clashes',
     'data-prefixes', 'data-status', '<template', 'settings_tab', 'weekly_hours',
-    'adoptable_section',
+    'adoptable_section', 'students_tab', 'student_list', 'import_students',
     'class=status', 'class="status"', 'Actions', '/admin/')
 
 @pytest.fixture(name='school')
@@ -151,8 +151,8 @@ def test_settings(client, units, admin):
             for tab in re.findall(r'<button[^>]*role="?tab\b[^>]*>', page) }
     url = f'/unit/{units["ECCI"]}'
     assert tabs(client.get(url).text) == { 'degrees': True, 'offer': False, 'professors': False,
-        'settings': False }
+        'students': False, 'settings': False }
     response = client.post(url, data={ 'name': '', 'parent_id': units['FI'] })
     assert response.status_code == 200
     assert tabs(response.text) == { 'degrees': False, 'offer': False, 'professors': False,
-        'settings': True }
+        'students': False, 'settings': True }

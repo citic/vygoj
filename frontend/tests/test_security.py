@@ -264,8 +264,8 @@ def test_academic_units_out_of_range(client, admin, number):
 
 @pytest.mark.parametrize('number', TOO_LARGE_IDS)
 def test_degrees_out_of_range(client, admin, number):
-    """ Degrees, study plans, and their courses with identifiers larger than the column are not
-    found """
+    """ Degrees, study plans, and their courses and students with identifiers larger than the column
+    are not found """
     client.login(admin)
     for url in (f'/admin/units/{number}/degrees/new', f'/admin/degrees/{number}',
             f'/admin/degrees/{number}/delete', f'/admin/degrees/{number}/plans/new',
@@ -274,7 +274,8 @@ def test_degrees_out_of_range(client, admin, number):
             f'/admin/plans/{number}/courses/new', f'/admin/plan-courses/{number}',
             f'/admin/plan-courses/{number}/move', f'/admin/plan-courses/{number}/delete',
             f'/admin/plans/{number}/emphases/new', f'/admin/plan-emphases/{number}',
-            f'/admin/plan-emphases/{number}/delete'):
+            f'/admin/plan-emphases/{number}/delete', f'/admin/plans/{number}/students/import',
+            f'/admin/plan-students/{number}', f'/admin/plan-students/{number}/delete'):
         assert client.post(url).status_code == 404, url
 
 # Files of course repos ----------------------------------------------------------------------------

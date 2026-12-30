@@ -323,7 +323,8 @@ def fixture_site(client, professor, student, admin, course_repo):
     enrolled, offered by a unit of an institution, which has a professor and a former one, a study
     plan of that unit with courses, and another one without them, an offer of the first plan, and
     another one in preparation, with sections that no professor opened, two of them assigned to
-    the professor, a single sign-on provider, and the public résumé of the student. Return the
+    the professor, the student in the first plan, a single sign-on provider, and the public
+    résumé of the student. Return the
     client, the ids of the section and of the assigned one of the published offer, and the user of
     each kind (None for visitors) """
     assert course_repo
@@ -346,6 +347,7 @@ def fixture_site(client, professor, student, admin, course_repo):
         'K-V 17-18:50', room='Aula 102') for offer_id in (1, 2))
     support.add_offered_section(app, 1, 'CI-0112', number=2)
     support.enroll(app, student, section_id)
+    support.add_plan_student(app, 1, 'B00001', 'Ann Mora', user=student)
     support.add_professor(app, unit_id, professor)
     support.add_professor(app, unit_id, admin, status='retired')
     with app.app_context():

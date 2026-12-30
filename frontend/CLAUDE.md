@@ -384,8 +384,7 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     sheets" in `design/readme.adoc`.
   - `section_invitation.py`: `SectionInvitation` (`section_invitations` table), the emails that
     will be enrolled in a section when their owners log in: `accept_invitations()`, which
-    `UserForm.log_in()` (given by `main.py`, since `users.py` cannot import it) and
-    `SsoController.callback()` call. Professors never create accounts: keep it so.
+    `after_login()` calls (`src/login_tasks.py`). Professors never create accounts: keep it so.
   - `section_calendar.py`: `SectionCalendar`, the calendar of a section, which turns the `start`
     and `finish` of the materials of its course (weeks, e.g. `4` or `4 wed`, or days, `time_unit`
     and `duration` of the course, #214) into dates (`material_dates()`, the half-open interval
@@ -975,6 +974,28 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `curriculum_controller.py`: `CurriculumController`, the changes of the courses of a plan,
     logged as `plan_course`, which answer its curriculum, and the searches of the courses of the
     institution and of the units that teach them.
+- `src/students/`: package with the students of the degrees (#256, imported as
+  `students.plan_student`...), see "Students of the degrees" in `design/readme.adoc`. Their student
+  codes, names, and emails are personal data: only who manages the unit sees them, and never log
+  them, only ids and counts.
+  - `institution_student.py`: `InstitutionStudent` (`institution_students` table: student code,
+    name, email, and account, if any), once in each institution, and `link_students()`, which gives
+    them the account of who logs in with their email. Never create accounts for them.
+  - `plan_student.py`: `PlanStudent` (`plan_students` table), the plan of a degree where a student
+    is, one in each degree. A plan with students is never deleted. After a change that takes a
+    student from a plan call `delete_unused_students()`.
+  - `student_controller.py`: `student_tab()`, the _Students_ tab of the page of a unit
+    (`?students=<plan id>`, `templates/student_macros.html`), which does not exist for who does not
+    manage the unit, and `StudentController`, the corrections and removals, logged as
+    `plan_student`, with `StudentForm` (`student_form.py`).
+  - `student_import.py`: `StudentImport`, the students of a CSV or TSV file as the plan would have
+    them, read as the class lists (`courses/class_list.py`) and checked with `StudentForm`;
+    `student_import_controller.py`: `StudentImportController`, which shows them first
+    (`templates/student_import.html`) and stores them when the user confirms it.
+- `src/login_tasks.py`: `after_login()`, what a user who has just logged in gets, with a password or
+  with single sign-on: the invitations to sections and the students of the degrees with their email.
+  `UserForm.log_in()` (given by `main.py`, since `users.py` cannot import it) and
+  `SsoController.callback()` call it. Put there what else depends on a login.
 - `src/offers/`: package with the offers of courses of the study plans (#249, imported as
   `offers.plan_offer`...), see "Offers of courses" in `design/readme.adoc`.
   - `plan_offer.py`: `PlanOffer` (`plan_offers` table: the plan, year, term, and what its sections

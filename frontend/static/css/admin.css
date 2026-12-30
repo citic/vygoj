@@ -178,10 +178,10 @@
   }
 }
 
-/* The units, the courses of a study plan, or the sections of an offer, of a file before they are
-   imported (unit_import.html, plan_import.html, section_import.html): the new ones stand out from
-   the ones that exist */
-:is(.unit_import .unit, .plan_import .course, .section_import .section) {
+/* The units, the courses of a study plan, its students, or the sections of an offer, of a file
+   before they are imported (unit_import.html, plan_import.html, student_import.html,
+   section_import.html): the new ones stand out from the ones that exist */
+:is(.unit_import .unit, .plan_import .course, .student_import .student, .section_import .section) {
   & .import_state {
     color: var(--muted-text);
   }
@@ -190,7 +190,7 @@
     color: var(--success);
   }
 
-  &[data-state="changed"] .import_state {
+  &:is([data-state="changed"], [data-state="moved"]) .import_state {
     color: var(--warning);
   }
 
@@ -200,9 +200,9 @@
   }
 }
 
-/* The table of the courses or sections scrolls sideways in narrow pages */
-:is(.plan_import, .section_import) {
-  & :is(.course_list, .section_list) {
+/* The table of the courses, students, or sections scrolls sideways in narrow pages */
+:is(.plan_import, .student_import, .section_import) {
+  & :is(.course_list, .student_list, .section_list) {
     overflow-x: auto;
   }
 
@@ -226,7 +226,7 @@
     }
   }
 
-  /* What the file changes in a section that exists, with its previous value */
+  /* What the file changes in a section or student that exists, with its previous value */
   & .changed {
     font-weight: bold;
 
@@ -290,8 +290,8 @@
   }
 }
 
-/* The page of a unit: its form, its degrees, and its professors in tabs, on a line, as the ones of
-   the preferences */
+/* The page of a unit: its form, its degrees, its professors, and its students in tabs, on a line, as
+   the ones of the preferences */
 .unit_tabs > [role="tabpanel"] {
   padding-top: 0.5rem;
   border: none;
@@ -299,9 +299,9 @@
   border-radius: 0;
 }
 
-/* The actions of the rows of the degrees, offers, and professors of a unit, and the forms that they
-   open (floating-form.js) */
-:is(.degrees, .offers, .professors) {
+/* The actions of the rows of the degrees, offers, and professors of a unit, and the forms that they,
+   and the names of the students, open (floating-form.js) */
+:is(.degrees, .offers, .professors, .students) {
   & td.actions {
     text-align: end;
 
@@ -313,7 +313,7 @@
 
   /* The form of a row opens below its buttons, and the one of a new degree or professor below
      its button */
-  & :is(.actions, .add):has(> .floating_form) {
+  & :is(.actions, .add, .student .name):has(> .floating_form) {
     position: relative;
   }
 
@@ -368,7 +368,7 @@
     }
   }
 
-  & .add > .floating_form {
+  & :is(.add, .student .name) > .floating_form {
     inset-inline: 0 auto;
   }
 }
@@ -589,6 +589,67 @@
       & .status {
         grid-column: 1 / -1;
       }
+    }
+  }
+}
+
+/* The students of the study plans of a unit: the plans, whose chosen one stands out, and the students
+   of that plan, whose names open the form that corrects them */
+.students {
+  & .student_plans {
+    margin-block: 0.5rem 1rem;
+
+    & [aria-current] {
+      text-decoration: underline;
+    }
+
+    & .student_count {
+      text-align: end;
+    }
+
+    & .plan[data-state="current"] .state {
+      color: var(--success);
+      font-weight: 600;
+    }
+
+    & .since {
+      color: var(--muted-text);
+      white-space: nowrap;
+    }
+  }
+
+  /* The tables scroll sideways in narrow pages, but a table clips the form of a row */
+  & .student_list {
+    overflow-x: auto;
+
+    &:has(.floating_form),
+    & .data_table:has(.floating_form) {
+      overflow: visible;
+    }
+  }
+
+  & .student .name > .open_form {
+    min-width: 0;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+
+    &:is(:hover, :focus-visible) {
+      text-decoration: underline;
+    }
+  }
+
+  & .floating_form {
+    & .fullname {
+      grid-column: span 2;
+    }
+
+    & .email {
+      grid-column: 1 / -1;
     }
   }
 }

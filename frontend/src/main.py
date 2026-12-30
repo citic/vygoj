@@ -30,12 +30,12 @@ from courses.section_calendar import check_config as check_calendar_config
 from courses.roster_controller import RosterController
 from courses.section_controller import SectionController
 from courses.section_removal import SectionRemovalController
-from courses.section_invitation import accept_invitations
 from courses.section_student import SectionStudentController
 from courses.section_update import SectionUpdateController
 from courses.student_review import ReviewController
 from courses.student_sections import SectionChoiceController
 from limits import Limits
+from login_tasks import after_login
 from menus.deadline_menu import header_user
 from menus.menu_controller import MenuController
 from pages.page_controller import PageController
@@ -602,7 +602,7 @@ def user():
     logged as what it does (a login, a failed login, the preferences) """
     if flask.request.method == 'GET':
         log_event('visit')
-    return UserForm.show_form(SsoProvider.listed(), ResumeController.tab, accept_invitations)
+    return UserForm.show_form(SsoProvider.listed(), ResumeController.tab, after_login)
 
 @app.route('/user/<int:user_id>')
 def get_user_page(user_id):

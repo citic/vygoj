@@ -21,8 +21,9 @@ from joserfc.errors import JoseError
 
 from db import db
 from activity_log import log_event
-from courses.section_invitation import SectionInvitation, accept_invitations
+from courses.section_invitation import SectionInvitation
 from forms import choices
+from login_tasks import after_login
 from users import (MAX_FULLNAME_LENGTH, MAX_USERNAME_LENGTH, User, require_admin, safe_next_url,
     start_session, suspended_message, title_name)
 
@@ -247,7 +248,7 @@ class SsoController:
         if db_user.status != 'active':
             return SsoController.fail(provider, 'suspended', suspended_message())
         response = start_session(db_user, next_url, provider.alias)
-        accept_invitations(db_user, SsoController.current_email(provider, claims))
+        after_login(db_user, SsoController.current_email(provider, claims))
         return response
 
     @staticmethod
