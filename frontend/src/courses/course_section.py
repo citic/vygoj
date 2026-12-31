@@ -362,19 +362,24 @@ def taught_ids(user_id: int):
     return assigned_ids(user_id).join(CourseSection,
         CourseSection.id == SectionProfessor.section_id).where(CourseSection.shown_condition())
 
+def expected_end(start):
+    """ Return the SQL expression of the day when a section without an end date, which nobody
+    configured, ends if it starts on the given one: twice its weeks later, when the form of a
+    section suggests to archive it, or null for the ones of indefinite duration """
+    return start + 14 * db.func.coalesce(CourseSection.weeks,
+        db.case(DURATION_WEEKS, value=CourseSection.duration))
+
 def current_professors(condition):
     """ Return the query of the ids of the professors of the sections that meet the SQL condition
-    and have not ended. The sections that nobody configured have no end date: they end twice their
-    weeks after they start, when the form of a section suggests to archive them, or with their year
-    if the unit did not tell when they start. The third term of a year is often in the first months
-    of the next one. The ones of indefinite duration, or without a year, do not end """
+    and have not ended. The sections that nobody configured have no end date: they end some weeks
+    after they start (expected_end()), or with their year if the unit did not tell when they start.
+    The third term of a year is often in the first months of the next one. The ones of indefinite
+    duration, or without a year, do not end """
     date = today()
-    weeks = db.func.coalesce(CourseSection.weeks,
-        db.case(DURATION_WEEKS, value=CourseSection.duration))
     in_year = db.or_(CourseSection.year >= date.year, CourseSection.year == NO_YEAR,
         db.and_(CourseSection.year == date.year - 1, CourseSection.term == TERMS[-1]))
     in_term = db.or_(CourseSection.duration == INDEFINITE,
-        CourseSection.start_date + weeks * 14 >= date,
+        expected_end(CourseSection.start_date) >= date,
         db.and_(CourseSection.start_date.is_(None), in_year))
     return db.select(SectionProfessor.user_id).join(CourseSection,
         CourseSection.id == SectionProfessor.section_id).where(condition,

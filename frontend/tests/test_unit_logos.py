@@ -32,7 +32,8 @@ def fixture_manager(client, admin):
 @pytest.fixture(name='unit_id')
 def fixture_unit_id() -> int:
     """ The id of an institution """
-    return support.add_unit(app, 'Universidad de Costa Rica', acronym='UCR')
+    return support.add_unit(app, 'Universidad de Costa Rica', acronym='UCR',
+        institution_type='public')
 
 def save(client, unit_id: int, content: bytes = None, **fields):
     """ Send the form of the institution, with the picture of the content as its logo """

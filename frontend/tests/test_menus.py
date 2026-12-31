@@ -330,7 +330,7 @@ def test_directory_of_institutions(client, units, student, make_user):
         page = client.get('/institutions')
         assert support.cells(page, 'name', 'th') == ['Universidad de Costa Rica (UCR)',
             'Universidad Nacional (UNA)']
-        assert support.cells(page, 'units') == ['5', '0']
+        assert support.cells(page, 'stat units') == ['5', '0']
         tree = client.get(f'/institutions/{units["UCR"]}')
         assert [int(unit_id) for unit_id in re.findall(r'href="?/unit/(\d+)', tree.text)] == [
             units[name] for name in ('UCR', 'FC', 'EF', 'FI', 'ECCI', 'EIE')]

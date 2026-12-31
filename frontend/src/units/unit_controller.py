@@ -21,9 +21,10 @@ from forms import choices
 from degrees.degree import units_with_degrees
 from degrees.plan_course import units_with_courses
 from units.academic_unit import (MAX_LEVELS, AcademicUnit, branch, institutions, log_staff,
-    unit_choices, unit_counts, unit_tree, update_staff)
+    unit_choices, unit_tree, update_staff)
 from units.calendar_form import CalendarForm
 from units.institution_calendar import MAX_BREAKS, InstitutionCalendar
+from units.institution_stats import STAT_NAMES, institution_stats
 from units.unit_access import UnitAccess
 from units.unit_form import UnitForm
 from units.unit_logo import LOGO_SIDE, delete_logo, delete_unit_folders, store_logo
@@ -36,16 +37,16 @@ class UnitController:
 
     @staticmethod
     def get_institutions():
-        """ Show the public list of institutions, with how many units they have, and, for
-        administrators, their heads and how many sections they have """
-        access = UnitAccess(is_public=True)
-        units, sections = unit_counts(), unit_section_counts() if access.is_admin else {}
+        """ Show the public list of institutions, with their types and statistics, and, for
+        administrators, their heads """
+        stats = institution_stats()
         return flask.render_template('institutions.html', it={
             'title': gettext('Institutions'),
             'user': flask.session.get('user'),
-            'access': access,
-            'institutions': [{ 'unit': institution, 'units': units[institution.id],
-                'sections': sections.get(institution.id, 0) } for institution in institutions()],
+            'access': UnitAccess(is_public=True),
+            'stat_names': STAT_NAMES,
+            'institutions': [{ 'unit': institution, 'stats': stats[institution.id] }
+                for institution in institutions()],
         })
 
     @staticmethod
@@ -59,7 +60,8 @@ class UnitController:
     @staticmethod
     def show_institution(institution: AcademicUnit, calendar_form: CalendarForm,
             access: UnitAccess):
-        """ Show the page of the institution, with the tree of its units, as links to their pages.
+        """ Show the page of the institution, with its type and statistics, and the tree of its
+        units, as links to their pages.
         Only who manages it or a unit of it sees also their heads, how many sections each one
         offers, and the actions of the units that they manage, and only administrators the given
         form of its calendar """
@@ -72,6 +74,7 @@ class UnitController:
             'access': access,
             'is_manager': is_manager,
             'institution': institution,
+            'stats': institution_stats(institution.id)[institution.id],
             'rows': rows,
             # The units that the user heads here, for the note about what they manage
             'headed': [row.unit for row in rows if access.heads(row.unit)],
@@ -120,6 +123,8 @@ class UnitController:
         form = UnitForm()
         # The parent of a new unit is the one of the URL
         del form.parent_id
+        if parent is not None:
+            del form.institution_type
         unit = AcademicUnit(parent_id=parent and parent.id)
         if form.validate_on_submit() and form.check_room(parent):
             head, logo = UnitController.check_form(form, unit, access)
@@ -140,6 +145,7 @@ class UnitController:
         if unit.parent_id is None:
             del form.parent_id
         else:
+            del form.institution_type
             form.parent_id.choices = choices(unit_choices(
                 UnitController.possible_parents(unit, access)))
         return form
@@ -237,6 +243,8 @@ class UnitController:
         unit.campus, unit.campus_code = form.campus.data, form.campus_code.code()
         if 'parent_id' in form:
             unit.parent_id = form.parent_id.data
+        if 'institution_type' in form:
+            unit.institution_type = form.institution_type.data
         unit.head, unit.website = head, form.website.data
         old_guid = unit.logo_guid
         try:

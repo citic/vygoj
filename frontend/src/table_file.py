@@ -9,9 +9,11 @@ import dataclasses
 import io
 
 import flask
-from flask_babel import gettext
+from flask_babel import force_locale, gettext
 
+from data_table import fold
 from forms import clean_line
+from users import LANGUAGES
 
 # Largest file, in bytes
 MAX_FILE_SIZE = 2**20
@@ -110,3 +112,13 @@ def read_rows(text: str, required: tuple, optional: tuple):
     except csv.Error as error:
         raise TableFileError(gettext('The table cannot be read, e.g. because its quotes are not'
             ' closed.')) from error
+
+def option_values(options: dict) -> dict:
+    """ Return the values of the options of a column, given as {value: name}, by their values and by
+    their names in any language of the interface, folded (fold()), since a file may come from a user
+    of another language """
+    values = { value: value for value in options }
+    for language in LANGUAGES:
+        with force_locale(language):
+            values.update({ fold(str(name)): value for value, name in options.items() })
+    return values

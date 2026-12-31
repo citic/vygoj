@@ -9,7 +9,7 @@ import dataclasses
 import itertools
 import re
 
-from flask_babel import force_locale, gettext
+from flask_babel import gettext
 from werkzeug.datastructures import MultiDict
 
 from activity_log import log_event
@@ -28,10 +28,9 @@ from offers.offered_course import (OfferedSection, new_section, offer_sections, 
 from offers.offered_section_form import OfferedSectionForm
 from offers.plan_offer import MAX_OFFER_SECTIONS, PlanOffer
 from offers.professor_search import ProfessorIndex, professor_view
-from table_file import TableFileError, TableRow, read_rows
+from table_file import TableFileError, TableRow, option_values, read_rows
 from units.unit_access import UnitAccess
 from units.unit_change import changed_values
-from users import LANGUAGES
 
 # Columns of the file. The name of the course only helps people to read it
 REQUIRED_COLUMNS = ('code', 'number')
@@ -97,7 +96,7 @@ class SectionImport: # pylint: disable=too-many-instance-attributes
         self.taken = taken_in_term(offer, [offered.course for offered in courses.values()])
         self.count = sum(section.offer_id == offer.id for section in sections)
         self.professors = ProfessorIndex()
-        self.virtualities = virtuality_names()
+        self.virtualities = option_values(VIRTUALITIES)
         # The sections, as ImportedSection, by their course and number
         self.sections = {}
         # The rows of the courses that the offer does not have, and the errors, as the rows of
@@ -262,15 +261,6 @@ class SectionImport: # pylint: disable=too-many-instance-attributes
             OfferedSection.log(imported.section, 'update',
                 changes=changed_values(old, OfferedSection.values(imported.section)))
         return True
-
-def virtuality_names() -> dict:
-    """ Return the levels of virtuality by their values and by their names in any language of the
-    interface, folded, since a file may come from a user of another language """
-    names = { value: value for value in VIRTUALITIES }
-    for language in LANGUAGES:
-        with force_locale(language):
-            names.update({ fold(str(name)): value for value, name in VIRTUALITIES.items() })
-    return names
 
 def read_sections(text: str) -> list:
     """ Return the rows (TableRow) of the text of a file, a section each. Raise TableFileError if it

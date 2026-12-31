@@ -832,7 +832,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   `section_assistants`).
 - `src/units/`: package with the academic units (imported as `units.academic_unit`...), see
   "Academic units" in `design/readme.adoc`.
-  - `academic_unit.py`: `AcademicUnit` (`academic_units` table: name, acronym, its code in the
+  - `academic_unit.py`: `AcademicUnit` (`academic_units` table: name, the type of an institution,
+    `institution_type`, one of `INSTITUTION_TYPES`, none in the other units, acronym, its code in the
     institution, unique in it, `code_units()`, the unit that contains it, `parent_id`, none for an
     institution, the user who heads it, `head_id`, the prefixes of the codes of its courses,
     `course_prefixes`, each one of a single unit of the institution, `prefix_units()`, its campus,
@@ -900,6 +901,10 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     changes, with their errors; `import_controller.py`: `ImportController`, which shows them first
     (`templates/unit_import.html`) and stores them when the administrator confirms (see "Import of
     units" in `design/readme.adoc`).
+  - `institution_stats.py`: `institution_stats()`, how many units, professors, degrees, courses,
+    sections, and students each institution has, which everybody sees (#257), all counted by the
+    database. Nothing tells the institutions of a person from the others: keep it so (see
+    "Statistics of the institutions" in `design/readme.adoc`).
   - `institution_calendar.py`: `InstitutionCalendar`, the days without lessons of an institution,
     which its units share: Holy Week (`skips_holy_week` of `academic_units`) and its breaks,
     `LessonBreak` (`lesson_breaks` table: name, first and last days, and whether it repeats every

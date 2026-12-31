@@ -1,7 +1,7 @@
-""" The form of an academic unit (units/unit_controller.py): its name, its code, the prefixes of its
-courses, its campus, the unit that contains it, the user who heads it, its website, and its logo, a
-picture sent with the form or the address of an image in a server of MEDIA_HOSTS
-(units/unit_logo.py) """
+""" The form of an academic unit (units/unit_controller.py): its name, the type of an institution,
+its code, the prefixes of its courses, its campus, the unit that contains it, the user who heads it,
+its website, and its logo, a picture sent with the form or the address of an image in a server of
+MEDIA_HOSTS (units/unit_logo.py) """
 import re
 
 import flask
@@ -12,12 +12,12 @@ from flask_wtf.file import FileField
 from wtforms import validators
 
 from db import db
-from forms import CampusCodeField, check_website, clean_line, none_if_empty
+from forms import CampusCodeField, check_website, choices, clean_line, none_if_empty
 from pictures import MAX_PICTURE_BYTES, MAX_PICTURE_SIDE, PictureError
-from units.academic_unit import (MAX_ACRONYM_LENGTH, MAX_CAMPUS_LENGTH, MAX_LEVELS,
-    MAX_LOGO_URL_LENGTH, MAX_NAME_LENGTH, MAX_PREFIX_LENGTH, MAX_PREFIXES, MAX_UNIT_CODE_LENGTH,
-    MAX_UNITS, MAX_WEBSITE_LENGTH, MIN_PREFIX_LENGTH, AcademicUnit, code_units, prefix_units,
-    unit_tree)
+from units.academic_unit import (INSTITUTION_TYPES, MAX_ACRONYM_LENGTH, MAX_CAMPUS_LENGTH,
+    MAX_LEVELS, MAX_LOGO_URL_LENGTH, MAX_NAME_LENGTH, MAX_PREFIX_LENGTH, MAX_PREFIXES,
+    MAX_UNIT_CODE_LENGTH, MAX_UNITS, MAX_WEBSITE_LENGTH, MIN_PREFIX_LENGTH, AcademicUnit,
+    code_units, prefix_units, unit_tree)
 from units.head_search import find_head
 from units.unit_access import UnitAccess
 from units.unit_logo import is_logo_url, make_logo
@@ -39,6 +39,14 @@ def institution_of(unit: AcademicUnit) -> AcademicUnit | None:
     place = unit if unit.id else AcademicUnit.find(unit.parent_id)
     return place.institution() if place else None
 
+class InstitutionTypeField(wtforms.SelectField):
+    """ The type of an institution, required, without any chosen in a new one """
+
+    def __init__(self, **kwargs):
+        super().__init__(lazy_gettext('Type'), validators=[validators.InputRequired()],
+            choices=choices([('', lazy_gettext('Choose one')), *INSTITUTION_TYPES.items()]),
+            **kwargs)
+
 class PrefixesField(wtforms.StringField):
     """ The prefixes of the codes of courses, a list in upper case, written with commas or spaces
     between them """
@@ -59,6 +67,8 @@ class UnitForm(flask_wtf.FlaskForm):
         validators=[validators.DataRequired(), validators.Length(max=MAX_NAME_LENGTH)])
     acronym = wtforms.StringField(lazy_gettext('Acronym'), filters=[clean_line, none_if_empty],
         validators=[validators.Optional(), validators.Length(max=MAX_ACRONYM_LENGTH)])
+    # Only in the form of an institution, which must have one
+    institution_type = InstitutionTypeField()
     code = wtforms.StringField(lazy_gettext('Code'), filters=[clean_line, none_if_empty],
         validators=[validators.Optional(), validators.Length(max=MAX_UNIT_CODE_LENGTH)])
     course_prefixes = PrefixesField(lazy_gettext('Course prefixes'))

@@ -425,7 +425,9 @@ def add_unit(app: flask.Flask, name: str, parent_id: int = None, head: TestUser 
         **fields) -> int:
     """ Add an academic unit inside the one of the given id, or an institution without it, with the
     given head, who gets the staff role, as the form of the administrators does, and return its
-    id """
+    id. The institutions are public unless the fields give another type """
+    if parent_id is None:
+        fields = { 'institution_type': 'public', **fields }
     with app.app_context():
         unit = AcademicUnit(name=name, parent_id=parent_id, head_id=head and head.id, **fields)
         db.session.add(unit)

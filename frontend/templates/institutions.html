@@ -11,34 +11,38 @@
         <p class="add"><a class="button outline confirm small" href="{{ url_for('add_institution') }}" aria-label="{{ _('Add institution') }}">+ {{ _('Add') }}</a></p>
 {%- endif %}
 {%- if it.institutions %}
-        <table class="data_table" id="institutions">
+        {#- The statistics help students to tell what each institution offers. Narrow screens show
+            each one after its name, below the institution, where the header of the table is hidden
+            (admin.css) #}
+        <table class="data_table institutions" id="institutions">
           <thead>
             <tr>
               <th scope="col">{{ _('Name') }}</th>
+              <th scope="col">{{ _('Type') }}</th>
 {%-   if it.access.is_admin %}
               <th scope="col">{{ _('Head') }}</th>
 {%-   endif %}
-              <th scope="col" class="units">{{ _('Units') }}</th>
-{%-   if it.access.is_admin %}
-              <th scope="col" class="section_count">{{ _('Sections') }}</th>
-{%-   endif %}
+{%-   for field, name in it.stat_names.items() %}
+              <th scope="col" class="stat {{ field }}">{{ name }}</th>
+{%-   endfor %}
             </tr>
           </thead>
           <tbody>
 {%-   for row in it.institutions %}
             <tr class="institution">
               <th scope="row" class="name">{{ unit_macros.unit_name(row.unit, url_for('get_institution', unit_id=row.unit.id)) }}</th>
+              <td class="institution_type">{{ row.unit.type_name() }}</td>
 {%-     if it.access.is_admin %}
               <td class="head">{{ row.unit.head.fullname if row.unit.head else '' }}</td>
 {%-     endif %}
-              <td class="units">{{ row.units }}</td>
-{%-     if it.access.is_admin %}
-              <td class="section_count">{{ row.sections }}</td>
-{%-     endif %}
+{%-     for field, name, number in row.stats.named() %}
+              <td class="stat {{ field }}" data-name="{{ name }}">{{ number }}</td>
+{%-     endfor %}
             </tr>
 {%-   endfor %}
           </tbody>
         </table>
+        <p class="hint">{{ _('The professors are the current ones, and the degrees and courses the ones of the published study plans. The sections are the ones with lessons in the last 12 months, and the students the ones enrolled in them.') }}</p>
 {%- else %}
         <p class="empty">{{ _('There are no institutions. Add the ones whose professors offer courses.') if it.access.is_admin else _('There are no institutions yet.') }}</p>
 {%- endif %}

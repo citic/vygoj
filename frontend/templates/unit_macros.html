@@ -33,7 +33,7 @@
     its first level go, and example names the files of static/examples/ #}
 {%- macro import_form(url, title, hint, example) %}
 {%- call macros.review_form(url, title, _('File of units'), 'units') %}
-{%- call macros.table_file('units_file', 'units', _('A text with a unit per line, whose indentation tells the unit that contains it, and its acronym at the end, in parentheses or after a colon. Or a CSV or TSV file with a row per unit and the columns name and parent, the acronym or name of the unit that contains it, and optionally acronym, code, website, and logo, the address of an image.') ~ ' ' ~ hint, example, required=true, text=true) %}
+{%- call macros.table_file('units_file', 'units', _('A text with a unit per line, whose indentation tells the unit that contains it, and its acronym at the end, in parentheses or after a colon. Or a CSV or TSV file with a row per unit and the columns name and parent, the acronym or name of the unit that contains it, and optionally acronym, institution_type, only of the institutions, code, website, and logo, the address of an image.') ~ ' ' ~ hint, example, required=true, text=true) %}
 {{- macros.review_button() }}
 {%- endcall %}
 {%- endcall %}

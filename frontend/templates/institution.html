@@ -30,6 +30,15 @@
 {%- block main %}
       <main class="academic_units">
         <h2>{{ it.title }}</h2>
+        {#- What tells a student how much the institution offers, the same as in the list #}
+        <dl class="institution_stats">
+{%- if it.institution.institution_type %}
+          <div class="institution_type"><dt>{{ _('Type') }}</dt><dd>{{ it.institution.type_name() }}</dd></div>
+{%- endif %}
+{%- for field, name, number in it.stats.named() %}
+          <div class="{{ field }}"><dt>{{ name }}</dt><dd>{{ number }}</dd></div>
+{%- endfor %}
+        </dl>
         <details open>
           <summary><h3>{{ _('Academic units') }}</h3></summary>
 {%- if it.headed %}

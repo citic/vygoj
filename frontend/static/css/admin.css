@@ -95,7 +95,7 @@
     padding-inline: var(--cell-padding);
   }
 
-  & :is(.units, .section_count) {
+  & .section_count {
     text-align: end;
   }
 
@@ -160,6 +160,90 @@
     & .actions {
       white-space: nowrap;
     }
+  }
+}
+
+/* The institutions, with their statistics (institutions.html). On narrow screens each one is a grid:
+   its name, its type and head, and its statistics after their names, three in each line, since the
+   header of the table is hidden there */
+.institutions {
+  & thead {
+    display: none;
+  }
+
+  & .institution {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  & :is(.name, .institution_type, .head) {
+    grid-column: 1 / -1;
+    border-bottom: none;
+  }
+
+  & :is(.institution_type, .head):empty {
+    display: none;
+  }
+
+  & .stat {
+    border-bottom: none;
+    font-variant-numeric: tabular-nums;
+
+    &::before {
+      content: attr(data-name);
+      display: block;
+      color: var(--muted-text);
+      font-size: 0.8125rem;
+    }
+  }
+
+  @container page (width >= 900px) {
+    & thead {
+      display: table-header-group;
+    }
+
+    & .institution {
+      display: table-row;
+    }
+
+    & :is(.name, .institution_type, .head, .stat) {
+      border-bottom: 1px solid color-mix(in srgb, var(--toolbar-border) 70%, transparent);
+    }
+
+    & .institution:last-child > * {
+      border-bottom: none;
+    }
+
+    & :is(.institution_type, .head):empty {
+      display: table-cell;
+    }
+
+    & .stat {
+      text-align: end;
+
+      &::before {
+        content: none;
+      }
+    }
+  }
+}
+
+/* The type and statistics of an institution, below the title of its page (institution.html) */
+.institution_stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin-block: 0 1rem;
+
+  & dt {
+    color: var(--muted-text);
+    font-size: 0.8125rem;
+  }
+
+  & dd {
+    margin: 0;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
   }
 }
 

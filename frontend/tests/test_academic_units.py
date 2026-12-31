@@ -35,8 +35,8 @@ def roles(user: support.TestUser) -> list:
 
 def send(client, url: str, **fields):
     """ Send the form of a unit with the given fields """
-    return client.post(url, data={ 'name': 'Unit', 'acronym': '', 'head': '', 'website': '',
-        'logo_url': '', 'save': 'Save', **fields })
+    return client.post(url, data={ 'name': 'Unit', 'acronym': '', 'institution_type': 'public',
+        'head': '', 'website': '', 'logo_url': '', 'save': 'Save', **fields })
 
 # Trees --------------------------------------------------------------------------------------------
 
@@ -62,8 +62,8 @@ def test_pages(manager, units, course_repo):
     page = manager.get('/institutions')
     assert support.cells(page, 'name', 'th') == ['Universidad de Costa Rica (UCR)',
         'Universidad Nacional (UNA)']
-    assert support.cells(page, 'units') == ['5', '0']
-    assert support.cells(page, 'section_count') == ['2', '0']
+    assert support.cells(page, 'stat units') == ['5', '0']
+    assert support.cells(page, 'stat sections') == ['2', '0']
     page = manager.get(f'/institutions/{units["UCR"]}')
     assert [name.partition('(')[2] for name in support.cells(page, 'name', 'th')] == ['UCR)',
         'FC)', 'EF)', 'FI)', 'ECCI)', 'EIE)']
@@ -81,11 +81,11 @@ def test_add_units(manager, log_events):
     response = send(manager, '/admin/units/1/new', name='Informática')
     assert response.headers['Location'] == '/institutions/1#unit_2'
     assert tree() == ['UNA', ' Informática']
-    empty = { 'code': None, 'course_prefixes': [], 'campus': '', 'campus_code': 0, 'head': None,
-        'website': None, 'logo_url': None, 'logo_guid': None }
+    empty = { 'institution_type': None, 'code': None, 'course_prefixes': [], 'campus': '',
+        'campus_code': 0, 'head': None, 'website': None, 'logo_url': None, 'logo_guid': None }
     assert [event['data'] for event in log_events('academic_unit')] == [
         { 'action': 'add', 'unit_id': 1, 'name': 'Universidad Nacional', 'acronym': 'UNA',
-            'parent_id': None, **empty },
+            'parent_id': None, **empty, 'institution_type': 'public' },
         { 'action': 'add', 'unit_id': 2, 'name': 'Informática', 'acronym': None, 'parent_id': 1,
             **empty }]
 

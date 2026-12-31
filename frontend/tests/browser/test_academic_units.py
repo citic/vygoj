@@ -25,6 +25,7 @@ def test_institution_and_its_units(page: Page, admin, make_user):
     page.click('.add a')
     page.fill('#name', 'Universidad de Costa Rica')
     page.fill('#acronym', 'UCR')
+    page.select_option('#institution_type', 'public')
     page.click('#save')
     rows = page.locator('#units tbody tr')
     expect(rows).to_have_count(1)

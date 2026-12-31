@@ -199,6 +199,7 @@ erDiagram
         int id PK
         int parent_id FK "empty for an institution"
         string name "unique in its parent"
+        string institution_type "public, governmental, private, nonprofit, international, or empty"
         string acronym "empty if none"
         array course_prefixes "letters that start the codes of its courses"
         string campus "empty for the one of its parent"

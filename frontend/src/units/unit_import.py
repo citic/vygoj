@@ -8,10 +8,13 @@ import dataclasses
 from flask_babel import gettext
 
 from activity_log import log_event
+from data_table import fold
 from db import db
 from forms import is_website
-from units.academic_unit import (MAX_ACRONYM_LENGTH, MAX_LEVELS, MAX_NAME_LENGTH,
-    MAX_UNIT_CODE_LENGTH, MAX_UNITS, MAX_WEBSITE_LENGTH, AcademicUnit, unit_tree, unit_trees)
+from table_file import option_values
+from units.academic_unit import (INSTITUTION_TYPES, MAX_ACRONYM_LENGTH, MAX_LEVELS,
+    MAX_NAME_LENGTH, MAX_UNIT_CODE_LENGTH, MAX_UNITS, MAX_WEBSITE_LENGTH, AcademicUnit, unit_tree,
+    unit_trees)
 from units.unit_file import UnitEntry
 from units.unit_logo import is_logo_url
 
@@ -35,6 +38,7 @@ class UnitImport:
         then """
         self.entries = entries
         self.institution = institution
+        self.types = option_values(INSTITUTION_TYPES)
         # The units that the file has, or that contain them, as ImportRow, each one followed by the
         # ones inside it, in the order of the file
         self.rows = []
@@ -161,6 +165,7 @@ class UnitImport:
             if parent is None or not parent.is_new else None)
         row = ImportRow(parent.level + 1 if parent else 0, unit or AcademicUnit(name=entry.name,
             acronym=entry.acronym or None, code=entry.code or None,
+            institution_type=self.types.get(fold(entry.institution_type)),
             website=entry.website or None, logo_url=entry.logo_url or None), parent, unit is None)
         entry.error = entry.error or self.check(entry, row)
         self.rows.append(row)
@@ -179,8 +184,18 @@ class UnitImport:
         self.seen.add(place)
         if repeated:
             return gettext('the file has another unit with this name in the same place')
-        return (check_values(entry) or self.check_room(row) or self.check_code(row)) \
-            if row.is_new else ''
+        return (check_values(entry) or self.check_type(entry, row) or self.check_room(row)
+            or self.check_code(row)) if row.is_new else ''
+
+    @staticmethod
+    def check_type(entry: UnitEntry, row: ImportRow) -> str:
+        """ Return why the unit of the row cannot have the type of its entry, or an empty text """
+        if not entry.institution_type:
+            return ''
+        if row.parent:
+            return gettext('only an institution has a type')
+        return '' if row.unit.institution_type else gettext('its type is none of these ones:'
+            ' %(types)s', types=', '.join(map(str, INSTITUTION_TYPES.values())))
 
     @staticmethod
     def find_institution(row: ImportRow) -> 'ImportRow | int':

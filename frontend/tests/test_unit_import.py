@@ -170,6 +170,22 @@ def test_import_institutions(manager, institution_id):
     assert confirm(manager, page).headers['Location'] == '/institutions'
     assert tree() == ['UCR', ' Artes', 'UNA', ' Informática']
 
+def test_types_of_a_table(manager, institution_id):
+    """ A table gives the types of the new institutions, by their values or names, in any language
+    of the interface, and only of them. The ones that exist do not change """
+    assert institution_id
+    header = 'name,parent,institution_type\n'
+    confirm(manager, send(manager, header + 'UNA,,public\nA,,PRIVATE non-profit\n'
+        'B,,Gubernamental\nC,,\nUniversidad de Costa Rica,,private\n'))
+    with app.app_context():
+        assert dict(db.session.execute(db.select(AcademicUnit.name,
+            AcademicUnit.institution_type)).all()) == { 'UNA': 'public', 'A': 'nonprofit',
+            'B': 'governmental', 'C': None, 'Universidad de Costa Rica': 'public' }
+    for row, error in (('D,,personal', 'its type is none of these ones'),
+            ('D,UNA,public', 'only an institution has a type')):
+        page = send(manager, header + row)
+        assert error in page.text and support.cells(page, 'import_state') != ['Already exists']
+
 def test_import_again(manager, institution_id):
     """ The units that exist do not change, so a file is imported again with more units, also
     inside the ones that only the database has """

@@ -193,6 +193,11 @@ class User(db.Model):
         public """
         return self.status == 'active' and bool(self.fullname)
 
+    @staticmethod
+    def public_name_condition():
+        """ Return the SQL condition of the users with a public name (has_public_name()) """
+        return db.and_(User.status == 'active', User.fullname != '')
+
     def has_professor_page(self) -> bool:
         """ Return whether every logged user sees the page of the user, a professor
         (profiles/user_access.py) """

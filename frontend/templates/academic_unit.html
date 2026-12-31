@@ -19,6 +19,9 @@
             {{ macros.fieldset_legend(_('Academic unit')) }}
             {{ macros.form_field(it.form.name, _('e.g. the name of a university, faculty, school, or department')) }}
             {{ macros.form_field(it.form.acronym, _('Optional. Short name that the lists of sections show, e.g. UCR')) }}
+{%- if 'institution_type' in it.form %}
+            {{ macros.form_field(it.form.institution_type, _('Who controls the institution. Public: the state, to teach. Governmental: another entity of the state, e.g. a ministry that trains its staff. International: an organization of several countries.')) }}
+{%- endif %}
             {{ macros.form_field(it.form.code, _('Optional. The code of the unit in its institution, e.g. 4207. The ones of the degrees of its service and open courses start with it.'), autocomplete='off') }}
             {{ macros.form_field(it.form.course_prefixes, _('Optional. The letters that start the codes of the courses that it teaches, e.g. MA, or EG, SR. A study plan knows the unit of a course by them.'), autocomplete='off') }}
             {{ macros.form_field(it.form.campus, _('Optional. The place where the unit is, which the sections that it offers take. Without it, the one of the nearest unit that contains it.')) }}

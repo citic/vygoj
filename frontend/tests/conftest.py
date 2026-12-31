@@ -309,12 +309,14 @@ def fixture_units(database) -> dict:
     """ The ids of two institutions and the units of one of them, by their acronyms: UCR, with FI
     (with ECCI and EIE inside) and FC (with EF inside), and UNA """
     assert database
-    ids = { 'UCR': support.add_unit(app, 'Universidad de Costa Rica', acronym='UCR') }
+    ids = { 'UCR': support.add_unit(app, 'Universidad de Costa Rica', acronym='UCR',
+        institution_type='public') }
     for name, acronym, parent in (('Facultad de Ingeniería', 'FI', 'UCR'),
             ('Escuela de Computación', 'ECCI', 'FI'), ('Escuela de Eléctrica', 'EIE', 'FI'),
             ('Facultad de Ciencias', 'FC', 'UCR'), ('Escuela de Física', 'EF', 'FC')):
         ids[acronym] = support.add_unit(app, name, ids[parent], acronym=acronym)
-    ids['UNA'] = support.add_unit(app, 'Universidad Nacional', acronym='UNA')
+    ids['UNA'] = support.add_unit(app, 'Universidad Nacional', acronym='UNA',
+        institution_type='public')
     return ids
 
 @pytest.fixture(name='site')

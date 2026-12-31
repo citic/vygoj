@@ -998,14 +998,16 @@ msgid ""
 "contains it, and its acronym at the end, in parentheses or after a colon."
 " Or a CSV or TSV file with a row per unit and the columns name and "
 "parent, the acronym or name of the unit that contains it, and optionally "
-"acronym, code, website, and logo, the address of an image."
+"acronym, institution_type, only of the institutions, code, website, and "
+"logo, the address of an image."
 msgstr ""
 "Un texto con una unidad por línea, cuya indentación indica la unidad que "
 "la contiene, y sus siglas al final, entre paréntesis o después de dos "
 "puntos. O un archivo CSV o TSV con una fila por unidad y las columnas "
 "name (nombre) y parent (las siglas o el nombre de la unidad que la "
-"contiene), y opcionalmente acronym (siglas), code (código), website "
-"(sitio web) y logo (la dirección de una imagen)."
+"contiene), y opcionalmente acronym (siglas), institution_type (tipo), "
+"solo en las instituciones, code (código), website (sitio web) y logo (la "
+"dirección de una imagen)."
 
 #, python-format
 msgid ""
@@ -1784,6 +1786,9 @@ msgstr "Escoja a lo sumo %(max)d unidades académicas."
 
 msgid "Choose none if the course is common to all of them"
 msgstr "No marque ninguno si el curso es común a todos"
+
+msgid "Choose one"
+msgstr "Elija uno"
 
 msgid "Choose the photo again: it was not saved, because the form has errors"
 msgstr "Elija la foto de nuevo: no se guardó porque el formulario tiene errores"
@@ -2818,6 +2823,9 @@ msgstr ""
 msgid "Given by the team of the provider"
 msgstr "Lo entrega el equipo del proveedor"
 
+msgid "Governmental"
+msgstr "Gubernamental"
+
 msgid "Grade"
 msgstr "Calificación"
 
@@ -3167,6 +3175,9 @@ msgstr "Intensivo o corto"
 
 msgid "Interim"
 msgstr "Interino"
+
+msgid "International"
+msgstr "Internacional"
 
 msgid "Invalid user or password"
 msgstr "Usuario o contraseña inválidos"
@@ -4384,6 +4395,12 @@ msgstr "Anterior"
 msgid "Print"
 msgstr "Imprimir"
 
+msgid "Private"
+msgstr "Privada"
+
+msgid "Private non-profit"
+msgstr "Privada sin fines de lucro"
+
 msgid "Problem"
 msgstr "Problema"
 
@@ -4489,6 +4506,9 @@ msgstr "Proveedor %(provider)s eliminado."
 #, python-format
 msgid "Provider %(provider)s saved."
 msgstr "Proveedor %(provider)s guardado."
+
+msgid "Public"
+msgstr "Pública"
 
 msgid "Public link"
 msgstr "Enlace público"
@@ -6869,6 +6889,15 @@ msgstr ""
 msgid "The professor is already in the list."
 msgstr "El docente ya está en la lista."
 
+msgid ""
+"The professors are the current ones, and the degrees and courses the ones"
+" of the published study plans. The sections are the ones with lessons in "
+"the last 12 months, and the students the ones enrolled in them."
+msgstr ""
+"Los docentes son los actuales, y las carreras y los cursos, los de los "
+"planes de estudio publicados. Los grupos son los que tuvieron lecciones "
+"en los últimos 12 meses, y los estudiantes, los matriculados en ellos."
+
 msgid "The professors could not be searched. Try again later."
 msgstr "No se pudieron buscar los docentes. Intente de nuevo más tarde."
 
@@ -7895,6 +7924,9 @@ msgstr ""
 "Dos unidades del archivo tienen el mismo nombre en el mismo lugar, por lo"
 " que no se importó nada."
 
+msgid "Type"
+msgstr "Tipo"
+
 #, python-format
 msgid "Type a value in %(range)s, or choose its level."
 msgstr "Escriba un valor en %(range)s, o escoja su nivel."
@@ -8301,6 +8333,15 @@ msgid ""
 "What you solve here does not count in section %(number)s. Its deadline "
 "there was:"
 msgstr "Lo que resuelva aquí no cuenta en el grupo %(number)s. En ese grupo cerró:"
+
+msgid ""
+"Who controls the institution. Public: the state, to teach. Governmental: "
+"another entity of the state, e.g. a ministry that trains its staff. "
+"International: an organization of several countries."
+msgstr ""
+"Quién controla la institución. Pública: el Estado, para enseñar. "
+"Gubernamental: otra entidad del Estado, p. ej. un ministerio que capacita"
+" a su personal. Internacional: un organismo de varios países."
 
 msgid ""
 "Who is not a professor nor of the staff is found only by their whole "
@@ -9244,6 +9285,10 @@ msgstr ""
 "su ciclo no es un número de 1 a %(count)d, ni está vacío, como el de un "
 "optativo"
 
+#, python-format
+msgid "its type is none of these ones: %(types)s"
+msgstr "su tipo no es ninguno de estos: %(types)s"
+
 msgid "its website is not an address that starts with https://"
 msgstr "su sitio web no es una dirección que inicia con https://"
 
@@ -9278,6 +9323,9 @@ msgstr "no asignado"
 
 msgid "offline"
 msgstr "sin conexión"
+
+msgid "only an institution has a type"
+msgstr "solo una institución tiene tipo"
 
 msgid "or"
 msgstr "o"
@@ -11428,4 +11476,30 @@ msgstr ""
 
 #~ msgid "You are only enrolled in open courses."
 #~ msgstr "Solo está matriculado en cursos libres."
+
+#~ msgid ""
+#~ "A text with a unit per line, "
+#~ "whose indentation tells the unit that"
+#~ " contains it, and its acronym at "
+#~ "the end, in parentheses or after a"
+#~ " colon. Or a CSV or TSV file"
+#~ " with a row per unit and the"
+#~ " columns name and parent, the acronym"
+#~ " or name of the unit that "
+#~ "contains it, and optionally acronym, "
+#~ "code, website, and logo, the address "
+#~ "of an image."
+#~ msgstr ""
+#~ "Un texto con una unidad por línea,"
+#~ " cuya indentación indica la unidad "
+#~ "que la contiene, y sus siglas al"
+#~ " final, entre paréntesis o después de"
+#~ " dos puntos. O un archivo CSV o"
+#~ " TSV con una fila por unidad y"
+#~ " las columnas name (nombre) y parent"
+#~ " (las siglas o el nombre de la"
+#~ " unidad que la contiene), y "
+#~ "opcionalmente acronym (siglas), code (código),"
+#~ " website (sitio web) y logo (la "
+#~ "dirección de una imagen)."
 

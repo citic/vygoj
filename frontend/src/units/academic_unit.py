@@ -11,11 +11,21 @@ import collections
 import typing
 
 import sqlalchemy
+from flask_babel import lazy_gettext
 
 from activity_log import log_event
 from db import db, is_id
 from users import User, sorted_roles
 
+# Types of an institution, by who controls it, as {value: name}. A public one belongs to the state,
+# to teach, and a governmental one is another entity of it that also teaches, e.g. a ministry
+INSTITUTION_TYPES = {
+    'public': lazy_gettext('Public'),
+    'governmental': lazy_gettext('Governmental'),
+    'private': lazy_gettext('Private'),
+    'nonprofit': lazy_gettext('Private non-profit'),
+    'international': lazy_gettext('International'),
+}
 # Longest name and acronym of a unit, the sizes of their columns
 MAX_NAME_LENGTH = 128
 MAX_ACRONYM_LENGTH = 16
@@ -51,6 +61,8 @@ class AcademicUnit(db.Model):
             name='academic_units_skips_holy_week_check'),
         db.CheckConstraint('logo_url IS NULL OR logo_guid IS NULL',
             name='academic_units_logo_check'),
+        db.CheckConstraint('parent_id IS NULL OR institution_type IS NULL',
+            name='academic_units_institution_type_check'),
     )
     id = db.Column(db.Integer, primary_key=True)
     # The unit that contains this one, or None for an institution. A unit is deleted with the ones
@@ -58,6 +70,9 @@ class AcademicUnit(db.Model):
     parent_id = db.Column(db.Integer, db.ForeignKey('academic_units.id'), index=True)
     # Its name, unique in its parent (or among the institutions) without regard to case
     name = db.Column(db.String(MAX_NAME_LENGTH), nullable=False)
+    # The type of an institution, a key of INSTITUTION_TYPES, or None while nobody chose it. Always
+    # None in a unit inside another one
+    institution_type = db.Column(db.String(16))
     # Its short name, e.g. ECCI, or None
     acronym = db.Column(db.String(MAX_ACRONYM_LENGTH))
     # Its code in its institution, e.g. 4207, or None. Only of one unit of it (code_units())
@@ -111,6 +126,10 @@ class AcademicUnit(db.Model):
         """ Return the name of the unit with its acronym, if any, e.g. 'School of Physics (EF)' """
         return f'{self.name} ({self.acronym})' if self.acronym else self.name
 
+    def type_name(self) -> str:
+        """ Return the name of the type of the institution, or an empty text without one """
+        return str(INSTITUTION_TYPES.get(self.institution_type, ''))
+
     def path_name(self) -> str:
         """ Return the names of the units from the institution to this one, e.g. 'Universidad de
         Costa Rica › Facultad de Ingeniería' """
@@ -134,7 +153,8 @@ class AcademicUnit(db.Model):
 
     def values(self) -> dict:
         """ Return the fields of the unit for the activity log, with its head by their username """
-        return { 'name': self.name, 'acronym': self.acronym, 'code': self.code,
+        return { 'name': self.name, 'acronym': self.acronym,
+            'institution_type': self.institution_type, 'code': self.code,
             'course_prefixes': self.course_prefixes, 'campus': self.campus,
             'campus_code': self.campus_code, 'parent_id': self.parent_id,
             'head': self.head and self.head.username, 'website': self.website,
@@ -154,11 +174,15 @@ def institutions() -> list:
     return db.session.scalars(db.select(AcademicUnit).where(AcademicUnit.parent_id.is_(None))
         .order_by(db.func.lower(AcademicUnit.name), AcademicUnit.id)).all()
 
-def unit_counts() -> dict:
-    """ Return the number of units inside each institution, at any level, as {institution id:
-    number}, counted by the database, since every visitor may see the list of institutions """
-    tree = (db.select(AcademicUnit.id, AcademicUnit.id.label('institution_id'))
-        .where(AcademicUnit.parent_id.is_(None)).cte('tree', recursive=True))
+def unit_counts(institution_id: int = None) -> dict:
+    """ Return the number of units inside each institution, or only the one of the given id, at any
+    level, as {institution id: number}, counted by the database, since every visitor may see the
+    list of institutions """
+    first = db.select(AcademicUnit.id, AcademicUnit.id.label('institution_id')).where(
+        AcademicUnit.parent_id.is_(None))
+    if institution_id is not None:
+        first = first.where(AcademicUnit.id == institution_id)
+    tree = first.cte('tree', recursive=True)
     tree = tree.union_all(db.select(AcademicUnit.id, tree.c.institution_id)
         .join(tree, AcademicUnit.parent_id == tree.c.id))
     return dict(db.session.execute(db.select(tree.c.institution_id, db.func.count() - 1)
