@@ -26,7 +26,8 @@ from flask import current_app as app
 from flask_babel import gettext
 
 from settings import SettingsError
-from units.institution_calendar import InstitutionCalendar, institution_calendars
+from units.academic_unit import AcademicUnit
+from units.institution_calendar import InstitutionCalendar
 
 # Weekdays that FIRST_WEEKDAY takes, in the order of datetime.date.weekday()
 WEEKDAYS = ('monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday')
@@ -119,18 +120,17 @@ def is_skipped(week: datetime.date, institution: InstitutionCalendar) -> bool:
     return sum(institution.is_free(week + datetime.timedelta(days=number))
         for number in range(7)) >= SKIPPED_WEEK_DAYS
 
-def form_calendar(first_year: int, last_year: int) -> dict:
-    """ Return what the form of a section needs to estimate its end date and to tell its days
-    without lessons (static/js/section/lesson-calendar.js, which skips the same weeks): the first
-    weekday of the weeks, from 0 (Sunday) to 6, as JavaScript numbers them, the days that make a
-    week be skipped, the name of Holy Week and its first days in the given years, as ISO texts, and
-    the calendar of each institution, by its id """
+def form_calendar(institution: AcademicUnit, first_year: int, last_year: int) -> dict:
+    """ Return what the form of a section of the institution needs to estimate its end date and to
+    tell its days without lessons (static/js/section/lesson-calendar.js, which skips the same
+    weeks): the first weekday of the weeks, from 0 (Sunday) to 6, as JavaScript numbers them, the
+    days that make a week be skipped, the name of Holy Week and its first days in the given years,
+    as ISO texts, and the calendar of the institution """
     return { 'first_weekday': (WEEKDAYS.index(app.config['FIRST_WEEKDAY']) + 1) % 7,
         'skipped_week_days': SKIPPED_WEEK_DAYS,
         'holy_week': gettext('Holy Week'),
         'holy_weeks': [holy_week(year).isoformat() for year in range(first_year, last_year + 1)],
-        'institutions': { institution_id: institution.values()
-            for institution_id, institution in institution_calendars().items() } }
+        **InstitutionCalendar.of_unit(institution).values() }
 
 def split_time(time: int | str) -> tuple[int, int | None]:
     """ Return the number of the unit of a time of the catalog, which is checked (parse_courses()),

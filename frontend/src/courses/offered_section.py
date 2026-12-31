@@ -1,4 +1,4 @@
-""" The professors of a section (#176), and what an academic unit decides of it when it offers the
+""" The professors of a section (#176), and what its academic unit decides of it when it offers the
 course in a term (#249): the offer that has it, the course of the institution, its professors,
 schedule, room, and level of virtuality. See "Sections of an offer" and "Professors of a section" in
 design/readme.adoc """
@@ -20,17 +20,12 @@ VIRTUALITIES = {
     'in_person': lazy_gettext('In person'),
 }
 MAX_ROOM_LENGTH = 100
-# Fields of a section of an offer that the unit decides, with its professors and lessons, which are
-# not columns. The form of its professors never changes them
-UNIT_FIELDS = ('offer_id', 'offered_course_id', 'kind', 'year', 'term', 'institution_id',
-    'unit_ids', 'campus', 'campus_code', 'number', 'virtuality', 'room', 'currency')
 # Most professors of a section
 MAX_SECTION_PROFESSORS = 5
 
 class SectionProfessor(db.Model):
-    """ A professor of a section: who offered it with a course of their repos, or who the unit
-    assigned to it. All of them teach it with the same permissions, whoever owns the repo that it
-    shows """
+    """ A professor of a section, whom the unit assigned to it. All of them teach it with the same
+    permissions, whoever owns the repo that it shows """
     __tablename__ = 'section_professors'
     # Deleting the section or the user deletes the row
     section_id = db.Column(db.Integer, db.ForeignKey('course_sections.id', ondelete='CASCADE'),
@@ -68,13 +63,13 @@ def team_period(item) -> str:
 
 class OfferedInTerm(SectionAudience):
     """ The professors of a section (CourseSection), and the part of it that the unit which offers
-    it decides. A section that a professor made by themselves is in no offer """
+    it decides """
 
-    # The offer that made the section, whose unit changes it, and the course of the institution,
-    # both or none. The sections of an offer, and the courses that have sections, are not deleted
-    # before them
-    offer_id = db.Column(db.Integer, db.ForeignKey('plan_offers.id'), index=True)
-    offered_course_id = db.Column(db.Integer, db.ForeignKey('institution_courses.id'))
+    # The offer that made the section, whose unit changes it, and the course of the institution. The
+    # sections of an offer, and the courses that have sections, are not deleted before them
+    offer_id = db.Column(db.Integer, db.ForeignKey('plan_offers.id'), nullable=False, index=True)
+    offered_course_id = db.Column(db.Integer, db.ForeignKey('institution_courses.id'),
+        nullable=False)
     # A key of VIRTUALITIES, or empty if nobody told it
     virtuality = db.Column(db.String(16), nullable=False, default='', server_default='')
     # The place of the lessons as a text, or empty
@@ -112,7 +107,7 @@ class OfferedInTerm(SectionAudience):
     def is_shown(self) -> bool:
         """ Return whether the section exists for its professors and students, as
         shown_condition() """
-        return self.offer is None or self.offer.is_published()
+        return self.offer.is_published()
 
     def team_period(self) -> str:
         """ Return where the coordinator of the section, if any, coordinates its course """
@@ -151,7 +146,7 @@ class OfferedInTerm(SectionAudience):
         """ Whether the students enroll by themselves in the section because their study plan has
         its course (#260, students/admission.py), so it has no self-enrollment nor password that its
         professors choose: the unit offers it for its careers, or for the ones of other units """
-        return self.offer_id is not None and not self.is_extracurricular
+        return not self.is_extracurricular
 
     @property
     def is_self_taught(self) -> bool:
@@ -165,7 +160,7 @@ class OfferedInTerm(SectionAudience):
         return gettext('Without a professor') if self.is_self_taught else gettext('To be assigned')
 
     def first_modality(self) -> str:
-        """ Return the modality of study (MODALITIES) that the section of an offer starts with,
+        """ Return the modality of study (MODALITIES) that the section starts with,
         until somebody chooses another one in its settings """
         return 'self_paced' if self.is_self_taught else 'regular'
 

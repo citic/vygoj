@@ -15,8 +15,8 @@ erDiagram
     users ||--o{ professor_repos : "owns"
     users ||--o{ enrollments : "enrolls in"
     professor_repos ||--o{ repo_courses : "has courses"
-    repo_courses |o--o{ course_sections : "is offered in"
-    academic_units |o--o{ course_sections : "is the institution of"
+    repo_courses |o--o{ course_sections : "is shown in"
+    academic_units ||--o{ course_sections : "is the institution of"
     academic_units ||--o{ section_units : "offers"
     course_sections ||--o{ section_units : "is offered by"
     academic_units ||--o{ academic_units : "contains"
@@ -34,8 +34,8 @@ erDiagram
     institution_students ||--o{ plan_students : "is in"
     users |o--o{ institution_students : "is"
     academic_units ||--o{ institution_students : "is the institution of"
-    plan_offers |o--o{ course_sections : "has"
-    institution_courses |o--o{ course_sections : "is offered in"
+    plan_offers ||--o{ course_sections : "has"
+    institution_courses ||--o{ course_sections : "is offered in"
     course_sections ||--o{ section_lessons : "has"
     course_sections ||--o{ section_professors : "is taught by"
     course_sections ||--o{ section_degrees : "is reserved for"
@@ -311,10 +311,10 @@ erDiagram
     }
     course_sections {
         int id PK
-        int course_id FK "empty without a repo, only in the ones of an offer"
+        int course_id FK "empty without a repo"
         string course_name "of the repo or of the offer, unique with the code of the section"
-        int offer_id FK "of the unit that offers it, empty if none"
-        int offered_course_id FK "empty without offer"
+        int offer_id FK "of the unit that offers it"
+        int offered_course_id FK "of the institution"
         string kind "regular, complementary, or free"
         string virtuality "virtual, high, blended, low, in_person, or empty"
         string room
@@ -325,7 +325,7 @@ erDiagram
         date start_date
         date end_date
         date archive_date
-        int institution_id FK "an academic unit without parent, empty if none"
+        int institution_id FK "an academic unit without parent"
         string campus
         int campus_code "0 to 99, 0 if none"
         int number "001 to 999, unique with year, term, and campus_code"

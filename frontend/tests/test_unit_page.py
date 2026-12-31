@@ -20,7 +20,7 @@ PLANS = [{ 'code': '01', 'start_year': 2017 }, { 'code': '05', 'title': 'Draft p
 PRIVATE_PARTS = ('open_form', 'delete_form', 'publish_form', 'data-csrf-token', 'data-values',
     'data-url', 'data-move-url', 'data-delete-url', 'add_section', 'delete_section', 'clashes',
     'data-prefixes', 'data-status', '<template', 'settings_tab', 'weekly_hours',
-    'adoptable_section', 'students_tab', 'student_list', 'import_students', 'data-progress',
+    'students_tab', 'student_list', 'import_students', 'data-progress',
     'class=status', 'class="status"', 'Actions', '/admin/')
 
 @pytest.fixture(name='school')

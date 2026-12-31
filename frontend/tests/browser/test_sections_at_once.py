@@ -4,6 +4,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from browser.helpers import log_in
+from support import TEST_INSTITUTION
 
 @pytest.mark.parametrize('width', [1280, 375])
 def test_choose_section(page: Page, student, both_sections, width):
@@ -14,14 +15,15 @@ def test_choose_section(page: Page, student, both_sections, width):
     log_in(page, student)
     card = page.locator('#enrolled_courses .course_item')
     expect(card.locator('.sections tbody tr')).to_have_count(2)
-    expect(card.locator('.facts .statistics')).to_have_text('Section 001 (2026-I)')
+    shown = card.locator('.facts .statistics')
+    expect(shown).to_have_text(f'Section 001 (2026-I), {TEST_INSTITUTION}')
     assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
     page.get_by_role('button', name='Enter section 900').click()
     page.wait_for_url('**/course/CI0112')
     chosen = page.locator('.section_choice [aria-current="true"]')
     expect(chosen).to_have_text('900')
     page.goto('/')
-    expect(card.locator('.facts .statistics')).to_have_text('Section 900')
+    expect(shown).to_have_text(f'Section 900, {TEST_INSTITUTION}')
     card.locator('a.enter').click()
     page.wait_for_url('**/course/CI0112')
     expect(chosen).to_have_text('900')

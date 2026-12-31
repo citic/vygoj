@@ -61,6 +61,9 @@ BEFORE_GRADING_SCHEMES = '555adfa0d94a'
 # Revision before the assessment schemes, whose migration renames the grading schemes
 BEFORE_ASSESSMENT_SCHEMES = '72f1a5ab3231'
 
+# Revision before every section is in an offer: the tests of sections without one stop there
+BEFORE_OFFERS_ONLY = 'c27d9e4a61b8'
+
 # Revision before the sections that professors offer by themselves have professors
 BEFORE_SECTION_PROFESSORS = 'c3e81f6a47d2'
 
@@ -117,7 +120,7 @@ def test_grading_schemes_become_assessment_schemes(empty_database):
     process = flask_db('upgrade', BEFORE_GRADING_SCHEMES)
     assert process.returncode == 0, process.stderr
     add_sections(engine)
-    process = flask_db('upgrade')
+    process = flask_db('upgrade', BEFORE_OFFERS_ONLY)
     assert process.returncode == 0, process.stderr
     assert not { 'grading_schemes', 'grading_components' } & tables(engine)
     with engine.begin() as connection:
@@ -175,7 +178,7 @@ def test_concepts_get_rubrics(empty_database):
                 ('2026b00002', 1, 2, 3), ('2025a00001', 2, 2, None),
                 ('2026b00002', None, None, None))])
         before = connection.execute(sqlalchemy.text(levels)).all()
-    process = flask_db('upgrade')
+    process = flask_db('upgrade', BEFORE_OFFERS_ONLY)
     assert process.returncode == 0, process.stderr
     with engine.connect() as connection:
         assert connection.scalars(sqlalchemy.text('SELECT criterion_values FROM'
@@ -318,7 +321,7 @@ def test_owners_become_professors(empty_database):
         connection.execute(sqlalchemy.text('INSERT INTO section_professors (section_id, user_id,'
             ' position) VALUES (:section_id, :user_id, 0)'),
             { 'section_id': second, 'user_id': other_id })
-    process = flask_db('upgrade')
+    process = flask_db('upgrade', BEFORE_OFFERS_ONLY)
     assert process.returncode == 0, process.stderr
     with engine.connect() as connection:
         assert [tuple(row) for row in connection.execute(rows)] \
@@ -335,7 +338,7 @@ def test_several_repos_with_the_same_course(empty_database):
     process = flask_db('upgrade', BEFORE_GRADING_SCHEMES)
     assert process.returncode == 0, process.stderr
     course_id = add_sections(engine)
-    process = flask_db('upgrade')
+    process = flask_db('upgrade', BEFORE_OFFERS_ONLY)
     assert process.returncode == 0, process.stderr
     with engine.begin() as connection:
         assert connection.scalars(sqlalchemy.text(
@@ -490,7 +493,7 @@ def test_offered_sections_exist_without_repo(empty_database):
     assert process.returncode == 0, process.stderr
     with engine.begin() as connection:
         add_offered_sections(connection, 1, 2)
-    process = flask_db('upgrade')
+    process = flask_db('upgrade', BEFORE_OFFERS_ONLY)
     assert process.returncode == 0, process.stderr
     with engine.connect() as connection:
         assert [tuple(row) for row in connection.execute(sqlalchemy.text('SELECT course_name,'
@@ -521,7 +524,7 @@ def test_downgrade_of_the_schemes_of_teams(empty_database):
     assert process.returncode == 0, process.stderr
     with engine.begin() as connection:
         add_offered_sections(connection, 1, 2)
-    process = flask_db('upgrade')
+    process = flask_db('upgrade', BEFORE_OFFERS_ONLY)
     assert process.returncode == 0, process.stderr
     with engine.begin() as connection:
         first, second = connection.execute(sqlalchemy.text('SELECT id, assessment_scheme_id FROM'
@@ -755,6 +758,48 @@ def test_downgrade_of_the_emphases(empty_database):
     with engine.connect() as connection:
         assert connection.scalars(sqlalchemy.text('SELECT id FROM plan_courses ORDER BY id')) \
             .all() == [2, 4, 5, 6]
+
+def test_every_section_in_an_offer(empty_database):
+    """ The migration stops, and names the sections, while one is in no offer. Then the ones of the
+    offers take the institution of their study plan, none is regular with self-enrollment, and the
+    course of a repo with sections is not deleted. Its downgrade lets sections have no offer """
+    flask_db, engine = empty_database
+    for revision, add in ((BEFORE_GRADING_SCHEMES, add_sections),
+            (BEFORE_NO_REPO, lambda engine: None)):
+        process = flask_db('upgrade', revision)
+        assert process.returncode == 0, process.stderr
+        add(engine)
+    with engine.begin() as connection:
+        add_offered_sections(connection, 1, 2)
+    process = flask_db('upgrade', BEFORE_OFFERS_ONLY)
+    assert process.returncode == 0, process.stderr
+    process = flask_db('upgrade')
+    assert process.returncode != 0
+    assert 'These sections are in no offer of an academic unit: CI0112 2026-II, campus 00,' \
+        ' section 001 (id 1), CI0112 2026-II, campus 00, section 002 (id 2). With' in process.stderr
+    with engine.begin() as connection:
+        assert connection.scalar(sqlalchemy.text('SELECT count(*) FROM course_sections WHERE'
+            ' institution_id IS NULL')) == 4
+        connection.execute(sqlalchemy.text('DELETE FROM course_sections WHERE id = 1'))
+        connection.execute(sqlalchemy.text("UPDATE course_sections SET self_enroll = false,"
+            " offer_id = 1, offered_course_id = 1 WHERE id = 2"))
+    process = flask_db('upgrade')
+    assert process.returncode == 0, process.stderr
+    with engine.connect() as connection:
+        assert connection.scalars(sqlalchemy.text(
+            'SELECT institution_id FROM course_sections')).all() == [1] * 3
+    for statement in ('DELETE FROM repo_courses', 'UPDATE course_sections SET offer_id = NULL',
+            'UPDATE course_sections SET self_enroll = true',
+            "UPDATE course_sections SET password = 'x'"):
+        with pytest.raises(sqlalchemy.exc.IntegrityError), engine.begin() as connection:
+            connection.execute(sqlalchemy.text(statement))
+    process = flask_db('downgrade', BEFORE_OFFERS_ONLY)
+    assert process.returncode == 0, process.stderr
+    with engine.begin() as connection:
+        connection.execute(sqlalchemy.text('UPDATE course_sections SET offer_id = NULL,'
+            ' offered_course_id = NULL, self_enroll = true WHERE id = 2'))
+        connection.execute(sqlalchemy.text('DELETE FROM repo_courses'))
+        assert connection.scalar(sqlalchemy.text('SELECT count(*) FROM course_sections')) == 2
 
 def test_upgrade_of_an_updated_database(empty_database):
     """ A database that is up to date does not change """

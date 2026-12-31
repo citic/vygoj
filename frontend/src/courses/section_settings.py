@@ -7,7 +7,6 @@ import typing
 
 import flask
 from flask_babel import gettext, ngettext
-from sqlalchemy.exc import IntegrityError
 
 import vyg
 from activity_log import log_event
@@ -19,10 +18,10 @@ from courses.period_changes import PERIOD_FIELDS, PeriodChanges, period_changes
 from courses.repo_course import RepoCourse
 from courses.section_assistant import SectionAssistant
 from courses.section_form import SectionForm
-from courses.section_repository import (RepoChanges, prepare_version, release_version,
-    repo_changes, repo_error, show_repo, tell_drafts)
+from courses.section_repository import (RepoChanges, name_error, prepare_version,
+    release_version, repo_changes, repo_error, show_repo, tell_drafts)
 from courses.section_team import OWN_PERIOD_FIELDS, SHARED_FIELDS, SectionTeam
-from db import db
+from db import commit_unique, db
 
 # Headers of the pages with the password of a section: the browser does not keep them in its disk
 NO_STORE = { 'Cache-Control': 'no-store' }
@@ -124,27 +123,32 @@ class SettingsChange:
         """ Store the change in all the sections, log what changed in each one, and tell the
         professor. Return False, with the error, if it could not be stored in some of them """
         form, section, sections = self.form, self.section, self.team.sections
+        course_name = section.course_name
         states = { other.id: SectionState.of(other) for other in sections }
         if self.moved and self.course is not None \
                 and not prepare_version(self.course, self.commit):
             return False
-        for other in self.moved:
-            show_repo(other, self.course, self.commit)
-        form.store_in(section, form.number.numbers()[0])
-        for other in sections:
-            copy_fields(section, other, SHARED_FIELDS)
-        for other in self.in_period:
-            copy_fields(section, other, OWN_PERIOD_FIELDS)
-            other.configured = True
-        if not save_sections(form):
+        # commit_unique() handles the error of the changes, which a query before it would store
+        with db.session.no_autoflush:
+            for other in self.moved:
+                show_repo(other, self.course, self.commit)
+            form.store_in(section)
+            for other in sections:
+                copy_fields(section, other, SHARED_FIELDS)
+            for other in self.in_period:
+                copy_fields(section, other, OWN_PERIOD_FIELDS)
+                other.configured = True
+        if not commit_unique():
+            # Only the name of the course of another repo is unique, with the code of the section,
+            # and somebody took it after check()
+            form.course_id.errors = [*form.course_id.errors, name_error(self.course, course_name)]
             return False
         for other in sections:
             SectionAssistant.refresh(other)
         db.session.commit()
         for other in sections:
-            # Another repo has other exercises and concepts, and the grades keep the institution
-            if (other in self.moved or other.institution_id
-                    != states[other.id].values['institution_id']):
+            # Another repo has other exercises and concepts
+            if other in self.moved:
                 store_grades(other.id)
         for repo_course, commit in { (states[other.id].course, states[other.id].commit)
                 for other in self.moved }:
@@ -268,28 +272,3 @@ def page_warnings(changes: list | None) -> list | None:
     texts, [(page, [text])] """
     return None if changes is None else [(page, [warning_text(code, params)
         for code, params in page_changes]) for page, page_changes in changes]
-
-def save_sections(form: SectionForm, new_sections: list = ()) -> bool:
-    """ Store the new sections, or the changes of a section, all or none. Return False, with
-    the error in the form, if the course has another section with the same code: the same
-    year, term, campus code, and number (e.g. a professor saved it meanwhile), or if somebody
-    deleted its institution or a unit of it meanwhile """
-    db.session.add_all(new_sections)
-    try:
-        db.session.commit()
-        return True
-    except IntegrityError as error:
-        db.session.rollback()
-        constraint = error.orig.diag.constraint_name
-        if constraint == 'course_sections_institution_id_fkey':
-            form.institution_id.errors.append(gettext('This institution was deleted. Choose'
-                ' another one.'))
-            return False
-        if constraint == 'section_units_unit_id_fkey':
-            form.unit_ids.errors.append(gettext('An academic unit was deleted. Choose the'
-                ' units again.'))
-            return False
-        form.number.errors.append(gettext(
-            'The course has another section with this number in the same year, term, and'
-            ' campus code, maybe of another professor.'))
-        return False

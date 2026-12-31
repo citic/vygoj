@@ -5,9 +5,6 @@ from sqlalchemy.orm import declared_attr
 from db import db
 from units.academic_unit import AcademicUnit
 
-# Most academic units that offer a section together
-MAX_SECTION_UNITS = 10
-
 class SectionUnit(db.Model):
     """ An academic unit that offers a section, inside the institution of the section """
     __tablename__ = 'section_units'
@@ -26,9 +23,9 @@ class OfferedByUnits:
     of it that offer the section, if any """
 
     # The institution of the section, an academic unit without parent, whose calendar tells the
-    # weeks without lessons, or None for an independent section. An institution with sections is
-    # not deleted
-    institution_id = db.Column(db.Integer, db.ForeignKey('academic_units.id'), index=True)
+    # weeks without lessons. An institution with sections is not deleted
+    institution_id = db.Column(db.Integer, db.ForeignKey('academic_units.id'), nullable=False,
+        index=True)
 
     @declared_attr
     def institution(self):
@@ -58,6 +55,5 @@ class OfferedByUnits:
 
     def offering_units(self) -> list:
         """ Return the units that offer the section, the main one first, followed by its
-        institution, as the pages show them, or none for an independent section """
-        return [link.unit for link in self.unit_links] + ([self.institution]
-            if self.institution else [])
+        institution, as the pages show them """
+        return [*(link.unit for link in self.unit_links), self.institution]

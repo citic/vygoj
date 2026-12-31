@@ -19,7 +19,8 @@ def test_confirm_the_dates_of_a_section(page: Page, professor, student, course_r
     """ The professor changes the start date and the password of a section, sees the dates that
     change, cancels it, and then saves them """
     commit_dates(course_repo, DATES)
-    section_id = support.add_section(app, start_date=datetime.date(2090, 3, 13))
+    section_id = support.add_section(app, self_enroll=True,
+        start_date=datetime.date(2090, 3, 13))
     support.enroll(app, student, section_id)
     store_grade(student, 'sum', 50)
     log_in(page, professor)

@@ -143,10 +143,12 @@ def test_logos_that_do_not_fit(client, section_id, units):
     assert logos(sheet(client, other_id)) == [f'Unit {number}' for number in range(MAX_UNIT_LOGOS)]
     assert not logos(sheet(client, section_id))
 
-def test_independent_section(client, section_id):
-    """ A section without institution nor students has a sheet too, with an empty row """
+def test_section_without_students(client, section_id):
+    """ A section without students nor units, only of its institution, has a sheet too, with an
+    empty row """
     response = sheet(client, support.add_section(app, number=section_id + 10))
-    assert set(facts(response)) == { 'course', 'professor' } and not logos(response)
+    assert set(facts(response)) == { 'course', 'institution', 'professor' }
+    assert not logos(response)
     assert support.cells(response, 'name') == ['']
 
 # Form and permissions -----------------------------------------------------------------------------

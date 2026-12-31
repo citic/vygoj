@@ -11,7 +11,7 @@ import pytest
 import conftest
 import support
 import vyg
-from test_courses import offer
+from test_courses import SECTION
 from test_problems import age_runs, fetch, run
 from test_work_in_both_sections import notice, take_both
 from courses.repo_course import parse_courses
@@ -167,16 +167,20 @@ def test_conflict_in_the_other_section(client, student, course_repo):
     assert conflict and 'also counts' not in conflict and 'language' not in conflict
 
 def test_message_of_the_sections(teaching, course_repo):
-    """ The professor who offers or updates a section is told the problems that its students do not
-    see for their languages, apart from the drafts """
+    """ The professor who chooses the repo of a section, or updates it, is told the problems that
+    its students do not see for their languages, apart from the drafts """
     def warnings() -> list:
         """ Return the warnings of the next page, which shows them """
         messages = [text for category, text in teaching.flashes() if category == 'warning']
         teaching.get('/')
         return messages
-    assert offer(teaching, number='1').status_code == 302 and not warnings()
-    course_repo.commit(CONFLICT)
-    assert offer(teaching, number='2').status_code == 302
+    for section_id, contents in ((1, {}), (2, CONFLICT)):
+        course_repo.commit({ 'new.txt': str(section_id), **contents })
+        assert not warnings()
+        support.add_section(app, number=section_id)
+        support.take_repo(app, section_id)
+        assert teaching.post(f'/section/{section_id}', data={ **SECTION,
+            'course_id': '1' }).status_code == 302
     assert warnings() == [f'This version of CI0112 has a problem {MESSAGE}sum.']
     course_repo.commit({ 'intro/echo/info.json': json.dumps({ 'status': 'draft' }),
         'intro/picture/info.json': json.dumps({ 'languages': ['c'] }) })

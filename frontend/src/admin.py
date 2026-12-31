@@ -22,8 +22,7 @@ from werkzeug.security import generate_password_hash
 from db import db
 from activity_log import log_event
 from avatars import delete_avatar
-from courses.course_section import (CourseSection, offered_with_repos_of, section_code,
-    sections_of_others)
+from courses.course_section import section_code, sections_of_others, sections_with_repos_of
 from courses.repo_course import reported_names
 from courses.rubric import delete_unused_schemes
 from data_table import Column, DataTable, choice_match, request_params, text_match
@@ -374,29 +373,25 @@ class UserAdminController:
     @staticmethod
     def delete(db_user: User):
         """ Remove the given user and their data from the database: identities of single sign-on,
-        progress, runs, enrollments, and professor repos with their courses and the enrollments in
-        them, which the database deletes in cascade, and their folder in DATA_FOLDER with their
-        student repo and the clones of their professor repos. The activity log keeps what they
-        did. The number of the user is never given again. Nothing is deleted if other professors
-        teach with the courses of the user, since their sections would be deleted too """
+        progress, runs, enrollments, and professor repos with their courses, which the database
+        deletes in cascade, and their folder in DATA_FOLDER with their student repo and the clones
+        of their professor repos. The activity log keeps what they did. The number of the user is
+        never given again. Nothing is deleted if other professors teach with the courses of the
+        user, since their sections would lose their contents. The units keep the sections of the
+        user, with their students, for other professors """
         username, folder = db_user.username, user_folder(db_user.username)
         others = sections_of_others(db_user.id)
         if others:
-            flask.flash(gettext('User %(username)s was not deleted, because their courses have'
-                ' sections of other professors, which would be deleted too: %(sections)s. Suspend'
-                ' the user instead.', username=username, sections=reported_names(
+            flask.flash(gettext('User %(username)s was not deleted, because sections of other'
+                ' professors show their courses, and would lose their contents: %(sections)s.'
+                ' Suspend the user instead.', username=username, sections=reported_names(
                     [f'{section.course_name} {section_code(section)}' for section in others])),
                 'error')
             return flask.redirect(flask.url_for('get_users_admin', **request_params()))
-        # The units keep the sections of their offers, with their students, for other professors
-        for section in offered_with_repos_of(db_user.id):
+        for section in sections_with_repos_of(db_user.id):
             section.course = section.commit = None
-        for section in CourseSection.taught_by(db_user.id):
-            if (section.offer_id is None and section.professor_ids == [db_user.id]
-                    and not section.course.owned_by(db_user.id)):
-                # No unit assigns professors to the section
-                section.professor_ids = [section.course.repo.user_id]
-        # The database deletes the rows of the user, and the sections with their repos
+        # The database deletes the repos of the user with them, but never a section that shows one
+        db.session.flush()
         db.session.delete(db_user)
         delete_unused_schemes()
         db.session.commit()

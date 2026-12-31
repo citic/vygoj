@@ -165,20 +165,20 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     loads (`linked`) with the ones of the courses that it requires (`find_requisites()`,
     `link_concept_map()`); a pull links none, since the linked maps of a catalog with thousands of
     courses would take gigabytes.
-  - `course_section.py`: the offers of the courses: `CourseSection` (`course_sections` table:
-    duration, weeks, optional year, term, dates, who offers it (`section_unit.py`),
-    campus and its code, number, modality, enrollment methods and password, cost, the commit
-    that it shows, and its assessment scheme, a new one with the defaults for each new section),
-    `section_code()`, the code of a section (e.g. `2026b11002`) that names the folders of the
-    solutions of its students, unique among the sections of the name of the course
-    (`course_name`, which the section copies when it takes its `course`: never set `course_id`),
-    `with_version()`, the URL of a course, problem, or page that keeps the section or repo that its
-    professor chose (`CourseController.chosen_version()`), and so its version: use it, or
-    `version_args()` with `url_for()`, also in the templates, for the links between a course and
-    its materials and for the URLs below the one of a material, `Enrollment`
-    (`enrollments`: a row per user and section, several of a course if the user repeats it), and
-    the rules of the students who repeat a course (#93): `overlaps()`, the sections whose periods
-    share a day, `excludes()`, the ones that nobody takes at once, both indefinite or none
+  - `course_section.py`: the sections of the courses: `CourseSection` (`course_sections` table:
+    duration, weeks, optional year, term, dates, who offers it (`section_unit.py`), campus and its
+    code, number, modality, enrollment methods and password, cost, the commit that it shows, and its
+    assessment scheme), always of an offer (#257, only `new_section()` of
+    `src/offers/offered_course.py` makes them), `section_code()`, the code of a section (e.g.
+    `2026b11002`) that names the folders of the solutions of its students, unique among the sections
+    of the name of the course (`course_name`, which the section copies when it takes its `course`:
+    never set `course_id`), `with_version()`, the URL of a course, problem, or page that keeps the
+    section or repo that its professor chose (`CourseController.chosen_version()`), and so its
+    version: use it, or `version_args()` with `url_for()`, also in the templates, for the links
+    between a course and its materials and for the URLs below the one of a material, `Enrollment`
+    (`enrollments`: a row per user and section, several of a course if the user repeats it), and the
+    rules of the students who repeat a course (#93): `overlaps()`, the sections whose periods share
+    a day, `excludes()`, the ones that nobody takes at once, both indefinite or none
     (`Enrollment.find_overlap()`, checked by `Enrollment.add()`), and `current_section()`, the last
     one that started. Ask `Enrollment.exists()` whether a user is a student of a section, never
     `StudentSections`, which leaves out the ones that they took before. The rows of the students who
@@ -190,8 +190,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `overlaps()`.
   - `section_removal.py`: `SectionRemovalController`, the page that deletes a section without work
     of its students, or archives it (`/section/<id>/delete`, `/section/<id>/archive`, #97), for its
-    professor, who only archives the one of an offer, administrators, and who heads a unit that
-    offers it (`find_section()`), who never see who the students are. `section_work.py`:
+    professors, who only archive it, administrators, and who heads a unit that offers it
+    (`find_section()`), and the last two never see who the students are. `section_work.py`:
     `own_workers()`, who has work that is only in the section, `SectionWork`, what the page shows,
     `delete_section()`, which every deletion of a section calls, and `delete_work()`, the rows kept
     by its code: a new table with rows by section code goes there too (see "Closing a section" in
@@ -204,34 +204,34 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     has neither self-enrollment nor password (see "Enrollment by study plan" and "Reserved
     sections" in `design/readme.adoc`).
   - `offered_section.py`: `OfferedInTerm`, the part of `CourseSection` about the offer of an
-    academic unit that made it (#249): its offer, course in the institution, virtuality, room,
-    and lessons, and the professors of every section (`SectionProfessor`, #176), all with the same
-    permissions, whoever owns the repo of the course. The sections of an offer in preparation do
-    not exist out of it: `CourseSection.find()` never returns them, and a query of sections must
+    academic unit that made it (#249), never null: its offer, course in the institution, virtuality,
+    room, and lessons, and the professors of every section (`SectionProfessor`, #176), all with the
+    same permissions, whoever owns the repo of the course. The sections of an offer in preparation
+    do not exist out of it: `CourseSection.find()` never returns them, and a query of sections must
     leave them out (`shown_condition()`). The complementary and free sections (`kind`) are never
     mixed with the other ones of their course: find the sections or the team of a course in a term
     with `in_term_of()`, never only by the year and term. One of them without professors is
     `is_self_taught`: nobody assesses its students, and who coordinates its course configures it
-    (see "Sections without a professor" in `design/readme.adoc`). The unit always decides their `UNIT_FIELDS`,
-    read only in the form of the professor. They never leave the offer, which is not deleted nor
-    unpublished while they have students (`is_used()` of `section_roster.py`), and students enroll
-    by themselves only once a professor saved their settings (`configured`), and only if
-    `students/admission.py` lets them.
+    (see "Sections without a professor" in `design/readme.adoc`). What the unit decides is never in
+    the form of the professor, only in a note above it. They never leave the offer, which is not
+    deleted nor unpublished while they have students (`is_used()` of `section_roster.py`), and
+    students enroll by themselves only once a professor saved their settings (`configured`), and
+    only if `students/admission.py` lets them.
   - `section_repository.py`: the repo of a section (#176), which its professors choose among their
-    own ones with the code of its course (`available_courses()`), or none in the sections of the
-    offers: `course` and `commit` are None then, so never read `section.course` without asking,
-    take the name of the course from `section.course_name`, and its contents from
-    `CourseController.section_course()`, which gives an empty course. `repo_changes()` tells what
-    the students would lose with another repo, and `show_repo()` changes it (see "Repository of a
-    section" in `design/readme.adoc`). A new section of an offer takes the settings, repo, and
-    assessment of its team with `join_team()`, and `suggest_modality()` follows the changes of its
-    professors until somebody configures it.
+    own ones with the code of its course (`available_courses()`), or none: `course` and `commit` are
+    None then, so never read `section.course` without asking, take the name of the course from
+    `section.course_name`, and its contents from `CourseController.section_course()`, which gives an
+    empty course. `repo_changes()` tells what the students would lose with another repo, and
+    `show_repo()` changes it (see "Repository of a section" in `design/readme.adoc`). A new section
+    of an offer takes the settings, repo, and assessment of its team with `join_team()`, and
+    `suggest_modality()` follows the changes of its professors until somebody configures it.
     `section_schedule.py`: the lessons (`section_lessons` table), `parse_schedule()`, which reads
     the text that people write (`K-V 17-18:50` is Tuesday and Friday), and `write_schedule()`.
   - `section_unit.py`: `OfferedByUnits`, the part of `CourseSection` about who offers it: its
-    institution (`institution_id`), whose calendar gives the weeks without lessons, and the
-    academic units of it that offer the section, in order, the main one first (`unit_ids`, rows of
-    `SectionUnit`, the `section_units` table). Show them with `offering_units()` or `place()`.
+    institution (`institution_id`, never null), whose calendar gives the weeks without lessons, and
+    the academic units of it that offer the section, in order, the main one first (`unit_ids`, rows
+    of `SectionUnit`, the `section_units` table), for now only the one of its offer. Show them with
+    `offering_units()` or `place()`.
   - `instructor.py`: `course_instructors()`, a global of the templates, the instructors that the
     header of a course and its card show: the `authors` of its catalog, with the names of the
     accounts of their emails, only the ones of professors, and links to their pages, or the
@@ -336,8 +336,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `SHARED_FIELDS`, the same in all the sections, or to `OWN_PERIOD_FIELDS`, or is of each section,
     as the password, which who coordinates only sees in a section without professors
     (`sees_password`, see "Settings of a team" in `design/readme.adoc`).
-  - `section_form.py`: `SectionForm`, the form of new sections (several numbers at once) and of the
-    settings of a section (`of_team()`), with the fields that the logged user cannot change read
+  - `section_form.py`: `SectionForm`, the form of the settings of a section (`of_team()`), only what
+    its professors decide (`SETTINGS`), with the fields that the logged user cannot change read
     only, whatever a request sends (`fix()`).
   - `section_settings.py`: `save_settings()`, which stores that form in every section of the team or
     in none (`SettingsChange`), after a confirmation of what it changes for the students of each
@@ -349,24 +349,19 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `templates/section_update.html`, `pages/page_changes.py`, `date_changes()` of
     `material_dates.py`), which goes back to the home page or to the page of the section
     (`return_to=section`).
-  - `section_controller.py`: `SectionController`, which offers a course in new sections, each with
-    an assessment scheme with the defaults (`default_weights()`), the page of a section for its
-    professor
-    (`templates/section.html`), with the progress of its students in the exercises, in the
-    concepts, and in the tasks of the other components of its scheme, in tabs, with three more
-    tabs: Students (`section_roster.py`), Settings, the form of the section, and Assessment, the
-    form of its schemes
-    (`apply_assessment()`, `POST /section/<id>/assessment`, applied to every section of its team
-    (`scheme_owner()`), logged as `assessment_apply` for each one, with a warning of the other
-    sections that use the changed schemes, rubrics, and scales), the scheme
-    with a name that the URL shows read only (`?scheme=<id>`), which the section uses with
-    `use_scheme()` (`POST /section/<id>/assessment/use`), and the
-    check of the names of the schemes, rubrics, and scales while the professor types them
-    (`GET /section/<id>/assessment/name`, by the kind of their ref)
-    (`static/js/section/section-page.js`, `section.js`, and `assessment.js`; the fields of the
-    code of a section with students are read only), only its settings and assessment for who
-    coordinates its course without teaching it (`coordinator_page()`), and the enrollment in open
-    sections (from their start date, password limited as logins).
+  - `section_controller.py`: `SectionController`, the page of a section for its professor
+    (`templates/section.html`), with the progress of its students in the exercises, in the concepts,
+    and in the tasks of the other components of its scheme, in tabs, with three more tabs: Students
+    (`section_roster.py`), Settings, the form of the section, and Assessment, the form of its
+    schemes (`apply_assessment()`, `POST /section/<id>/assessment`, applied to every section of its
+    team (`scheme_owner()`), logged as `assessment_apply` for each one, with a warning of the other
+    sections that use the changed schemes, rubrics, and scales), the scheme with a name that the URL
+    shows read only (`?scheme=<id>`), which the section uses with `use_scheme()`
+    (`POST /section/<id>/assessment/use`), and the check of the names of the schemes, rubrics, and
+    scales while the professor types them (`GET /section/<id>/assessment/name`, by the kind of their
+    ref) (`static/js/section/section-page.js`, `section.js`, and `assessment.js`), only its settings
+    and assessment for who coordinates its course without teaching it (`coordinator_page()`), and
+    the enrollment in open sections (from their start date, password limited as logins).
   - `section_assistant.py`: `SectionAssistant` (`section_assistants` table), the users whom the
     professors of a section name as its assistants (#243), with a copy of the section for their
     résumés (`section_copy()`, made again by `refresh()` after a change of the section), which
@@ -397,21 +392,21 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `section_invitation.py`: `SectionInvitation` (`section_invitations` table), the emails that
     will be enrolled in a section when their owners log in: `accept_invitations()`, which
     `after_login()` calls (`src/login_tasks.py`). Professors never create accounts: keep it so.
-  - `section_calendar.py`: `SectionCalendar`, the calendar of a section, which turns the `start`
-    and `finish` of the materials of its course (weeks, e.g. `4` or `4 wed`, or days, `time_unit`
-    and `duration` of the course, #214) into dates (`material_dates()`, the half-open interval
-    `[start, finish[`), skipping the weeks with at least `SKIPPED_WEEK_DAYS` days without lessons
-    in the calendar of the institution of the section (`is_skipped()`), the
-    check of the settings of the calendars, `form_calendar()`, the calendars for the estimate of the
-    end date in the form of a section (`static/js/section/lesson-calendar.js`, which skips the same
-    weeks: change both at once), `add_days()`, a moment some days later or earlier at the same time
-    of the day in `TIME_ZONE`, and `today()`, the current date in it: use it instead of
+  - `section_calendar.py`: `SectionCalendar`, the calendar of a section, which turns the `start` and
+    `finish` of the materials of its course (weeks, e.g. `4` or `4 wed`, or days, `time_unit` and
+    `duration` of the course, #214) into dates (`material_dates()`, the half-open interval
+    `[start, finish[`), skipping the weeks with at least `SKIPPED_WEEK_DAYS` days without lessons in
+    the calendar of the institution of the section (`is_skipped()`), the check of the settings of
+    the calendars, `form_calendar()`, the calendar of the institution of a section for the estimate
+    of the end date in its form (`static/js/section/lesson-calendar.js`, which skips the same weeks:
+    change both at once), `add_days()`, a moment some days later or earlier at the same time of the
+    day in `TIME_ZONE`, and `today()`, the current date in it: use it instead of
     `datetime.date.today()` with the dates of the sections (see "Dates of the contents" in
     `design/readme.adoc`).
   - `calendar_changes.py`: `calendar_changes()`, what a new calendar of an institution changes in its
     sections: the dates of their contents, and the closed ones that would open again.
-  - `period_changes.py`: `period_changes()`, what the start date, end date, and institution of the
-    form of a section, or another repo, change in the dates of its contents, and the ones that would
+  - `period_changes.py`: `period_changes()`, what the start date and end date of the form of a
+    section, or another repo, change in the dates of its contents, and the ones that would
     open again or close, only when a student has progress in it (`has_progress()` of
     `section_progress.py`, #238), and never for only the start date of an indefinite section.
   - `date_rules.py`: `DateRules`, when the materials of a version of a course open and close in a
@@ -865,11 +860,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `unit_sections.py`: `UnitSectionController`, the sections that a unit offers
     (`/admin/units/<id>/sections`, `templates/unit_sections.html`), for administrators and heads, who
     delete or archive them (`courses/section_removal.py`): never show them who the students are.
-  - `unit_search.py`: `UnitSearchController`, the units of an institution that the form of a section
-    finds while its professor writes (`static/js/section/section-units.js`), only for professors
-    (see "Search of the units of a section" in `design/readme.adoc`). The form of a course of a
-    study plan shares `search_units()`. `find_units()` finds the ones of every institution, for the
-    search of the header.
+  - `unit_search.py`: `search_units()`, the units of an institution that the form of a course of a
+    study plan finds while the user writes, and `find_units()`, the ones of every institution, for
+    the search of the header.
   - `unit_controller.py`: `UnitController`, the public list of institutions (`/institutions`,
     `templates/institutions.html`) and the tree of the units of one (`/institutions/<id>`,
     `templates/institution.html`), with the heads, sections, and actions only for who manages some
@@ -1071,10 +1064,6 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `new_section()` makes one with what it takes from the unit and the offer, and `next_numbers()`
     suggests its number, from 999 down in the offers of
     complementary and free courses.
-  - `section_adoption.py`: `adoptable_sections()`, the sections that professors offer by themselves
-    and that the unit may take into an offer (#253): only the ones whose professors chose the unit,
-    in the year and term of the offer, since the code of a section never changes. `adopt()` puts one
-    in it with all that it has (see "Sections of professors in an offer" in `design/readme.adoc`).
   - `offered_section_controller.py`: `OfferedSectionController`, the changes of the sections, logged
     as `offered_section`, which answer again their two views, a table and the curriculum of the plan
     (`templates/offered_sections.html`, `templates/offered_section_macros.html`), with

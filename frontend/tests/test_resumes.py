@@ -205,7 +205,8 @@ def test_academic_record(client, student, course_repo):
     assert support.cells(page, 'start') == ['Mar 2026']
     assert support.cells(page, 'credits') == ['4.5']
     assert support.cells(page, 'grade') == ['In progress']
-    assert support.cells(page, 'course', 'th')[1:] == ['Programming I Sede Central']
+    assert support.cells(page, 'course', 'th')[1:] == [
+        'Programming I Test Institute, Sede Central']
     with app.app_context():
         db.session.get(CourseSection, section_id).end_date = day(-1)
         db.session.commit()
@@ -387,7 +388,8 @@ def test_links_to_the_courses_taught(client, professor, student, admin, make_use
     def links(url: str) -> list:
         """ Return the URLs of the courses of the résumé, in the order of its rows """
         page = client.get(url)
-        assert support.cells(page, 'course', 'th')[1:] == ['Programming I'] * 2
+        assert support.cells(page, 'course', 'th')[1:] == [
+            'Programming I Test Institute'] * 2
         return re.findall(r'href="?(/course/[^" >]*)', page.text.partition('<main')[2])
     client.login(professor)
     chosen = [f'/course/CI0112?section={section_id}' for section_id in reversed(sections)]

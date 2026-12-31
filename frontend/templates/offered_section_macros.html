@@ -261,31 +261,6 @@
 {%- endcall %}
 {%- endmacro %}
 
-{#- The sections that professors offer by themselves, with the unit in their settings, of courses of
-    the offer (AdoptableSection), for who manages the unit, who takes them into the offer one by one
-    after a confirmation, once it is published #}
-{%- macro adoptable_sections(it) %}
-              <details class="adoptable_sections" open>
-                <summary><h4>{{ _('Sections of the professors') }}</h4></summary>
-                <p class="hint">{{ _('Professors offer these sections by themselves, and chose this unit in their settings. Add them to the offer to manage them with the others.') }}{% if not it.offer.is_published() %} <strong>{{ _('Publish the offer first, so their students do not lose them.') }}</strong>{% endif %}</p>
-                <ul>
-{%- for adoptable in it.adoptable %}
-{%-   set section, course = adoptable.section, adoptable.course %}
-{%-   set names = {'number': section.padded_number(), 'name': course.code} %}
-{%-   set coordinator = it.offered[course.id].coordinator %}
-                  <li class="adoptable_section" data-course="{{ course.id }}">
-                    <span class="code">{{ course.code }} {{ names.number }}</span>
-                    <span class="section_professors">{{ section.professor_names() }}</span>
-                    <span class="students">{{ ngettext('%(num)d student', '%(num)d students', adoptable.students) }}</span>
-{%-   if it.offer.is_published() %}
-                    <button type="button" class="adopt_section button small outline" data-url="{{ url_for('adopt_section', offer_id=it.offer.id, section_id=section.id, emphasis=it.emphasis_id) }}" data-question="{{ _('Add section %(number)s of %(name)s to the offer? It keeps its students, grades, repository, and settings. From then on, the unit decides its number, schedule, and professors. The section cannot leave the offer, and its professors may archive it, but not delete it.', **names) }}{% if not it.offer.is_extracurricular %} {{ _('Only the students with the course in their study plan will enroll in it by themselves, without a password.') }}{% endif %}{% if coordinator %} {{ _('%(coordinator)s coordinates the course, so only they will change the settings of the section.', coordinator=coordinator.fullname or coordinator.username) }}{% endif %}" aria-label="{{ _('Add section %(number)s of %(name)s to the offer', **names) }}" hidden>{{ _('Add to the offer') }}</button>
-{%-   endif %}
-                  </li>
-{%- endfor %}
-                </ul>
-              </details>
-{%- endmacro %}
-
 {#- Both views of the courses of the offer, with the buttons that choose one, which the script
     shows, and the schedule of the week #}
 {%- macro section_list(it) %}
@@ -299,9 +274,6 @@
               <ul class="message_log unattended_note">
                 <li data-category="warning"><span class="icon" aria-hidden="true">warning</span><p>{{ _('Nobody coordinates %(courses)s, so nobody can configure the sections without a professor, and students cannot enroll in them. Press “not assigned” to choose who coordinates each course.', courses=it.unattended|join(', ')) }}</p></li>
               </ul>
-{%-   endif %}
-{%-   if it.adoptable %}
-{{- adoptable_sections(it) }}
 {%-   endif %}
 {{- section_table(it) }}
 {{- section_curriculum(it) }}

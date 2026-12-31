@@ -4,9 +4,8 @@ plans tell it: a student takes the courses of their plans (students/plan_student
 complementary courses of their institution, and the free courses, which everybody may take. Nobody
 finds the other courses, but a section that is reserved for other careers is shown, with the reason
 why they cannot enroll. The requisites never stop them: VygOJ may not know that they passed a
-course. The sections that the
-professors offer by themselves, and the students whom they add to any section, do not follow these
-rules. See "Enrollment by study plan" in design/readme.adoc """
+course. The students whom the professors add to a section do not follow these rules. See "Enrollment
+by study plan" in design/readme.adoc """
 from flask_babel import gettext
 
 from courses.course_section import CourseSection, Enrollment
@@ -39,7 +38,7 @@ class Admission:
         """ Return the SQL condition of the sections that the user finds, if they are open: the ones
         where they may enroll, as obstacle() tells, and the ones of their plans that are reserved
         for others """
-        return db.or_(CourseSection.offer_id.is_(None), CourseSection.kind == FREE,
+        return db.or_(CourseSection.kind == FREE,
             db.and_(CourseSection.kind == COMPLEMENTARY,
                 CourseSection.institution_id.in_(self.institution_ids)),
             db.and_(CourseSection.kind == REGULAR,
@@ -78,10 +77,9 @@ class Admission:
         one if they are a student of none, which may be a mistake of their academic unit """
         taken = db.select(CourseSection.offered_course_id).join(Enrollment,
             Enrollment.section_id == CourseSection.id).where(Enrollment.user_id == self.user_id,
-            Enrollment.is_active(), CourseSection.offered_course_id.is_not(None))
+            Enrollment.is_active())
         query = db.select(db.func.count(CourseSection.offered_course_id.distinct())).where(
-            CourseSection.open_condition(), CourseSection.offer_id.is_not(None),
-            CourseSection.kind == REGULAR,
+            CourseSection.open_condition(), CourseSection.kind == REGULAR,
             CourseSection.offered_course_id.not_in(self.course_ids),
             CourseSection.offered_course_id.not_in(taken))
         if self.institution_ids:

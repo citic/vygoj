@@ -511,37 +511,37 @@ def test_lists_of_courses_filter(page: Page, student, course_repo):
     """ The search of the lists of courses of the home page keeps the courses of the selected list
     that contain its words, or says that none does """
     assert course_repo
-    support.add_section(app)
+    support.add_section(app, self_enroll=True)
     log_in(page, student)
     page.goto('/')
-    available = page.locator('#available_courses')
-    expect(available.locator('.course_list > li').first).to_be_visible()
+    free = page.locator('#free_courses')
+    expect(free.locator('.course_list > li').first).to_be_visible()
     page.fill('#courses_search', 'programming')
-    expect(available.locator('.course_list > li').first).to_be_visible()
+    expect(free.locator('.course_list > li').first).to_be_visible()
     page.fill('#courses_search', 'chemistry')
-    expect(available.locator('.course_list > li').first).to_be_hidden()
-    expect(available.locator(':scope > .empty')).to_be_visible()
+    expect(free.locator('.course_list > li').first).to_be_hidden()
+    expect(free.locator(':scope > .empty')).to_be_visible()
 
 def test_lists_of_courses_tabs(page: Page, student, course_repo):
     """ The home page shows the list of courses of the selected tab: the first one with courses,
     the one of the URL, or the last one that the user chose. The search shows only for lists with
     courses, and a course with few sections shows them all, without a search of its own """
     assert course_repo
-    support.add_section(app)
+    support.add_section(app, self_enroll=True)
     log_in(page, student)
     page.goto('/')
-    expect(page.locator('#available_courses')).to_be_visible()
+    expect(page.locator('#free_courses')).to_be_visible()
     expect(page.locator('#enrolled_courses')).to_be_hidden()
-    expect(page.locator('#available_courses .sections .list_search')).to_have_count(0)
+    expect(page.locator('#free_courses .sections .list_search')).to_have_count(0)
     page.click('#enrolled_courses_tab')
     expect(page.locator('#enrolled_courses')).to_be_visible()
-    expect(page.locator('#available_courses')).to_be_hidden()
+    expect(page.locator('#free_courses')).to_be_hidden()
     expect(page.locator('#courses_search')).to_be_hidden()
     expect(page).to_have_url(re.compile(r'/#enrolled_courses$'))
     page.goto('/')
     expect(page.locator('#enrolled_courses')).to_be_visible()
-    page.goto('/#available_courses')
-    expect(page.locator('#available_courses')).to_be_visible()
+    page.goto('/#free_courses')
+    expect(page.locator('#free_courses')).to_be_visible()
     expect(page.locator('#courses_search')).to_be_visible()
 
 def catalog_files(count: int) -> dict:
@@ -557,21 +557,21 @@ def test_lists_of_courses_in_pages(page: Page, professor, student, make_repo):
     """ A list of courses shows ten of them at a time, and its search looks into every page """
     make_repo(professor, catalog_files(11))
     for name in ['CI0112'] + [f'CI02{number:02d}' for number in range(1, 12)]:
-        support.add_section(app, name)
+        support.add_section(app, name, self_enroll=True)
     log_in(page, student)
     page.goto('/')
-    available = page.locator('#available_courses')
-    pages = available.locator(':scope > .list_pages')
-    expect(available.locator('.course_list > li')).to_have_count(12)
-    expect(available.locator('.course_list > li:visible')).to_have_count(10)
+    free = page.locator('#free_courses')
+    pages = free.locator(':scope > .list_pages')
+    expect(free.locator('.course_list > li')).to_have_count(12)
+    expect(free.locator('.course_list > li:visible')).to_have_count(10)
     expect(pages).to_contain_text('Showing 1 to 10 of 12')
     expect(pages.locator('.previous')).to_be_disabled()
     pages.locator('.next').click()
-    expect(available.locator('.course_list > li:visible')).to_have_count(2)
+    expect(free.locator('.course_list > li:visible')).to_have_count(2)
     expect(pages).to_contain_text('Page 2 of 2')
     expect(pages.locator('.next')).to_be_disabled()
     page.fill('#courses_search', 'ci0201')
-    expect(available.locator('.course_list > li:visible')).to_have_count(1)
+    expect(free.locator('.course_list > li:visible')).to_have_count(1)
     expect(pages).to_be_hidden()
 
 def test_sections_of_a_course_in_pages(page: Page, student, course_repo):
@@ -579,10 +579,10 @@ def test_sections_of_a_course_in_pages(page: Page, student, course_repo):
     sections """
     assert course_repo
     for number in range(1, 13):
-        support.add_section(app, number=number)
+        support.add_section(app, self_enroll=True, number=number)
     log_in(page, student)
     page.goto('/')
-    sections = page.locator('#available_courses .sections')
+    sections = page.locator('#free_courses .sections')
     rows = sections.locator('tbody > tr:visible')
     expect(rows).to_have_count(10)
     sections.locator('.list_pages .next').click()
@@ -595,24 +595,26 @@ def test_sections_of_a_course_in_pages(page: Page, student, course_repo):
     expect(rows).to_have_count(0)
     expect(sections.locator(':scope > .empty')).to_be_visible()
 
-def test_section_form(page: Page, professor, course_repo):
-    """ The form of a section suggests the weeks of each duration, estimates the dates, pads the
-    numbers, needs a method of enrollment, and remembers its values for the next section """
-    assert course_repo
+def open_settings(page: Page, professor, **fields):
+    """ Open the settings of a section of the sample course that nobody configured, with the given
+    fields, and return them """
+    section_id = support.add_section(app, self_enroll=True, configured=False, **fields)
     log_in(page, professor)
-    page.goto('/course/CI0112/section/new')
+    page.goto(f'/section/{section_id}#settings')
+
+def test_section_form(page: Page, professor, course_repo):
+    """ The form of a section suggests the weeks of each duration, estimates the dates, also at
+    once in a section that nobody configured, and needs a method of enrollment """
+    assert course_repo
+    start = datetime.date(2026, 8, 10)
+    open_settings(page, professor, start_date=start)
+    expect(page.locator('#end_date')).to_have_value('2026-11-28')
     page.select_option('#duration', 'quarter')
     expect(page.locator('#weeks')).to_have_value('12')
-    page.fill('#start_date', '2026-08-10')
-    page.locator('#start_date').dispatch_event('change')
-    start = datetime.date(2026, 8, 10)
     # The Saturday of the week 12, counting the week of the start date, a Monday
     expect(page.locator('#end_date')).to_have_value('2026-10-31')
     expect(page.locator('.skipped_weeks')).to_be_hidden()
     expect(page.locator('#archive_date')).to_have_value(str(start + datetime.timedelta(weeks=24)))
-    page.fill('#number', '3 5')
-    page.locator('#number').blur()
-    expect(page.locator('#number')).to_have_value('003 005')
     save = page.locator('#section_form input[type="submit"]')
     page.uncheck('#self_enroll')
     expect(save).to_be_disabled()
@@ -622,19 +624,17 @@ def test_section_form(page: Page, professor, course_repo):
     page.wait_for_url('**/#taught_courses')
     expect(page.locator('#taught_courses')).to_be_visible()
     with app.app_context():
-        numbers = db.session.scalars(db.select(CourseSection.number)).all()
-    assert sorted(numbers) == [3, 5]
-    page.goto('/course/CI0112/section/new')
-    expect(page.locator('#number')).to_have_value('006')
-    expect(page.locator('#duration')).to_have_value('quarter')
+        section = db.session.scalars(db.select(CourseSection)).one()
+        assert (section.duration, section.weeks, section.configured) == ('quarter', 12, True)
+        assert (section.self_enroll, section.manual_enroll) == (False, True)
+        assert section.end_date == datetime.date(2026, 10, 31)
 
 def test_section_form_skips_weeks_without_lessons(page: Page, professor, course_repo):
-    """ The end date that the form estimates skips the weeks without lessons of the chosen
-    institution, and the form names them and the holidays, until the professor writes another
-    end date. The calendar of a section counts the same weeks """
+    """ The end date that the form estimates skips the weeks without lessons of the institution of
+    the section, and the form names them and the holidays, until the professor writes another end
+    date. The calendar of a section counts the same weeks """
     assert course_repo
     ucr = support.add_unit(app, 'Universidad de Costa Rica', skips_holy_week=True)
-    una = support.add_unit(app, 'Universidad Nacional')
     def day(text: str) -> datetime.date:
         return datetime.date.fromisoformat(text)
     with app.app_context():
@@ -645,8 +645,7 @@ def test_section_form_skips_weeks_without_lessons(page: Page, professor, course_
             ('Strike', '2027-08-16', '2027-08-18', False),
             ('Labor day', '2020-05-01', '2020-05-01', True)))
         db.session.commit()
-    log_in(page, professor)
-    page.goto('/course/CI0112/section/new')
+    open_settings(page, professor, institution_id=ucr)
     end = page.locator('#end_date')
     skipped, holidays = page.locator('.skipped_weeks'), page.locator('.holidays')
     course = parse_courses({ 'course': support.SAMPLE_CATALOG['progra1'] }, '/repo')[0]['CI0112']
@@ -657,25 +656,19 @@ def test_section_form_skips_weeks_without_lessons(page: Page, professor, course_
         page.locator('#start_date').dispatch_event('change')
         text = end.input_value()
         with app.app_context():
-            institution = db.session.get(AcademicUnit,
-                int(page.locator('#institution_id').input_value() or 0))
             calendar = SectionCalendar(day(start), None, course,
-                InstitutionCalendar.of_unit(institution))
+                InstitutionCalendar.of_unit(db.session.get(AcademicUnit, ucr)))
             assert calendar.teaching_weeks(day(text)) == int(weeks)
             assert calendar.teaching_week(int(weeks) - 1) == day(text) - datetime.timedelta(days=6)
         return text
-    # Without an institution, no week is skipped
-    assert estimate('2027-03-08', '16') == '2027-06-26'
+    # Before Holy Week, no week is skipped
+    assert estimate('2027-03-08', '2') == '2027-03-20'
     expect(skipped).to_be_hidden()
-    page.select_option('#institution_id', str(ucr))
-    expect(end).to_have_value('2027-07-17')
+    expect(holidays).to_be_hidden()
+    assert estimate('2027-03-08', '16') == '2027-07-17'
     expect(skipped).to_have_text(re.compile(r'institution: Holy Week \(2027-03-21 – 2027-03-27\), '
         r'Vacations \(2027-06-27 – 2027-07-10\)$'))
     expect(holidays).to_have_text(re.compile(r'contents: Labor day \(2027-05-01\)$'))
-    page.select_option('#institution_id', str(una))
-    expect(end).to_have_value('2027-06-26')
-    expect(holidays).to_be_hidden()
-    page.select_option('#institution_id', str(ucr))
     # The weeks of the end of a year, and a strike that leaves four days of its week
     assert estimate('2027-08-09', '20') == '2028-01-15'
     expect(skipped).to_have_text(re.compile(r'institution: New year \(2027-12-19 – 2028-01-08\)$'))
@@ -796,15 +789,16 @@ def test_enroll_with_password(page: Page, student, course_repo):
     support.add_section(app, password='the password')
     log_in(page, student)
     page.goto('/')
-    form = page.locator('#available_courses form.enroll')
+    form = page.locator('#free_courses form.enroll')
     expect(form.locator('input.password')).to_be_hidden()
     form.locator('button[type="submit"]').click()
     expect(form.locator('input.password')).to_be_visible()
     form.locator('input.password').fill('the password')
     form.locator('button[type="submit"]').click()
-    page.wait_for_url('**/#enrolled_courses')
-    expect(page.locator('#enrolled_courses')).to_be_visible()
-    expect(page.locator('#enrolled_courses')).to_contain_text('CI0112')
+    page.wait_for_url('**/#free_courses')
+    expect(page.locator('#free_courses')).to_be_visible()
+    expect(page.locator('#free_courses form.enroll')).to_have_count(0)
+    expect(page.locator('#free_courses a[href="/course/CI0112"]').first).to_be_visible()
 
 def test_repositories_section(page: Page, student):
     """ The Repositories section shows the SSH key of the user, and sets the origin of their

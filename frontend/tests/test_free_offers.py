@@ -21,6 +21,7 @@ app = conftest.app
 
 # The plan 2 is the one of the free courses, and the plan 1 the one of a degree
 ADD_URL = '/admin/plans/2/offers/new'
+PERMANENT_FIELDS = { 'year': 0, 'term': '', 'duration': 'indefinite', 'weeks': None }
 PERMANENT = { 'year': '', 'term': '', 'duration': 'indefinite' }
 SECTION = { 'virtuality': 'virtual' }
 
@@ -268,3 +269,21 @@ def test_professor_of_a_permanent_section(client, people, units):
     assert client.post('/section/1/enroll').status_code == 302
     with app.app_context():
         assert CourseSection.student_counts([db.session.get(CourseSection, 1)]) == { 1: 1 }
+
+def test_marks_of_open_courses(client, people, course_repo):
+    """ The card of a course tells that it is an open one, or its rows if only some of its sections
+    are, as the ones that a professor teaches. The open courses are apart from the others where the
+    user is enrolled or may enroll, so their cards have only open sections """
+    def marks(user) -> dict:
+        """ Return the elements with the mark of each list of the home page of the user """
+        client.login(user)
+        return { name: found for name, text in support.course_lists(client.get('/')).items()
+            if (found := set(re.findall(r'<(li|small) class="?course_kind', text))) }
+    professor, student = course_repo.professor, people['student']
+    support.add_section(app, number=3)
+    assert marks(professor) == marks(student) == {}
+    support.enroll(app, student, support.add_section(app, self_enroll=True, number=4,
+        **PERMANENT_FIELDS))
+    # The professor may also enroll in the section
+    assert marks(professor) == { 'taught_courses': { 'small' }, 'free_courses': { 'li' } }
+    assert marks(student) == { 'free_courses': { 'li' } }

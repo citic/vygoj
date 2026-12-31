@@ -428,8 +428,12 @@ def test_delete_user_deletes_their_data(client, admin, student, course_repo, dat
         assert support.count(app, model) == 0, model
     assert support.count(app, CourseSection) == 1
     assert client.post(f'/admin/users/{course_repo.professor.id}/delete').status_code == 302
-    for model in (ProfessorRepo, RepoCourse, CourseSection):
+    for model in (ProfessorRepo, RepoCourse):
         assert support.count(app, model) == 0, model
+    # The unit keeps the section for another professor
+    with app.app_context():
+        section = db.session.scalars(db.select(CourseSection)).one()
+        assert (section.course, section.commit, section.professor_ids) == (None, None, [])
     assert not os.path.exists(course_repo.path)
     log_events = conftest.read_events
     assert len(log_events('user_delete')) == 2 and log_events('visit')[0]['user'] == 'ann'

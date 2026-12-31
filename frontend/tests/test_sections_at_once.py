@@ -9,7 +9,8 @@ import pytest
 
 import conftest
 import support
-from test_repeated_courses import day, enroll, enrolled_card, enrolled_sections, make_section
+from test_repeated_courses import (day, enroll, enrolled_card, enrolled_sections, make_section,
+    may_enroll)
 from courses.course_section import CourseSection, Enrollment
 from courses.repo_course import now
 from courses.student_sections import StudentSections, sections_at_once
@@ -92,15 +93,15 @@ def test_enroll_in_both(client, student, course_repo, order):
     """ A student of an open section enrolls in the one of a term, and the other way around, but not
     in another one of the same kind """
     assert course_repo
-    first, second = (support.add_section(app, **fields) for fields in order)
-    others = [support.add_section(app, **{ **OPEN, 'number': 901 }),
-        support.add_section(app, **{ **TERM, 'number': 2 })]
+    first, second = (support.add_section(app, self_enroll=True, **fields) for fields in order)
+    others = [support.add_section(app, self_enroll=True, **{ **fields, 'number': number })
+        for number, fields in ((901, OPEN), (2, TERM))]
     support.enroll(app, student, first)
     client.login(student)
-    assert f'/section/{second}/enroll' in support.course_lists(client.get('/'))['available_courses']
+    assert may_enroll(client, second)
     enroll(client, second)
     assert enrolled_sections(student) == [first, second]
-    assert not support.course_lists(client.get('/'))['available_courses']
+    assert not may_enroll(client)
     for section_id in others:
         enroll(client, section_id)
         assert any('whose dates overlap' in message for _, message in client.flashes())

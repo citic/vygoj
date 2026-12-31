@@ -8,8 +8,7 @@ from db import db
 
 # Kinds of sections (kind), by the courses of the offer that has them: the ones of the careers and
 # the service ones, which the students of the study plans take, the complementary ones, which any
-# student of the institution may take, and the free ones, which everybody may take. A section that a
-# professor offers by themself is regular
+# student of the institution may take, and the free ones, which everybody may take
 REGULAR, COMPLEMENTARY, FREE = 'regular', 'complementary', 'free'
 # The lists of the home page (courses/home_page.py) with the open sections of each kind
 OPEN_LISTS = { REGULAR: 'available_courses', COMPLEMENTARY: 'complementary_courses',

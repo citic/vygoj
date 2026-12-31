@@ -50,8 +50,8 @@ class OfferCopy:
     def add(self):
         """ Add the copies to the new offer, stored but not committed, for their professors to
         configure. They have what the unit decided of each section, but the professors who no longer
-        are, and neither do they coordinate the courses. A section whose number a professor took in
-        the term, in one that they offer out of the units, is not copied """
+        are, and neither do they coordinate the courses. A section whose number another one took in
+        the term, also of another institution whose course has the same name, is not copied """
         professor_ids = active_professors({ user_id for section in self.sections
             for user_id in section.professor_ids } | { team.coordinator_id for team in self.teams
             if team.coordinator_id is not None })
@@ -87,7 +87,7 @@ class OfferCopy:
             text += ' ' + gettext('These courses already had sections in the term, so theirs were'
                 ' not copied: %(courses)s.', courses=', '.join(self.kept_codes))
         if self.taken_names:
-            text += ' ' + gettext('These sections were not copied, because a professor already'
-                ' offers others with their numbers in the term: %(sections)s.',
+            text += ' ' + gettext('These sections were not copied, because others of courses with'
+                ' the same name already have their numbers in the term: %(sections)s.',
                 sections=', '.join(self.taken_names))
         return text

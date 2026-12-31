@@ -7,7 +7,7 @@ import pytest
 
 import conftest
 import support
-from test_repeated_courses import enroll, enrolled_card, enrolled_sections
+from test_repeated_courses import enroll, enrolled_card, enrolled_sections, may_enroll
 from test_section_students import add, report, students
 from test_user_activity import add_activity
 from courses.course_controller import CourseController
@@ -26,7 +26,8 @@ OPEN_CODE, TERM_CODE = support.OPEN_CODE, support.TERM_CODE
 def fixture_section_id(course_repo) -> int:
     """ An open section of the term, where the professor also adds students """
     assert course_repo
-    return support.add_section(app, manual_enroll=True, **support.TERM_SECTION)
+    return support.add_section(app, self_enroll=True, manual_enroll=True,
+        **support.TERM_SECTION)
 
 def leave(client, section_id: int, **options):
     """ Send the withdrawal of the logged user from the section """
@@ -40,7 +41,8 @@ def enrollment(user, section_id: int) -> Enrollment:
 
 def leave_buttons(client) -> list:
     """ Return the buttons that withdraw the logged user from their courses, as (URL, enabled) """
-    page = support.course_lists(client.get('/'))['enrolled_courses']
+    lists = support.course_lists(client.get('/'))
+    page = lists['enrolled_courses'] + lists.get('free_courses', '')
     return [(url, 'disabled' not in button) for url, button in re.findall(
         r'<form class="?leave"?[^>]*action="?([^" >]+)"?.*?<button([^>]*)>', page, re.DOTALL)]
 
@@ -56,7 +58,7 @@ def test_leave_and_come_back(client, student, section_id, log_events):
         db.session.commit()
     assert leave_buttons(client) == [(f'/section/{section_id}/leave', True)]
     response = leave(client, section_id)
-    assert response.location.endswith('/#enrolled_courses')
+    assert response.location.endswith('/#free_courses')
     assert ('success', 'You withdrew from CI0112, section 001.') in client.flashes()
     row = enrollment(student, section_id)
     assert row.withdrawn_at and row.self_withdrawn
@@ -65,9 +67,7 @@ def test_leave_and_come_back(client, student, section_id, log_events):
         { 'section_id': section_id })
     assert client.get(f'/course/{COURSE}').status_code != 200
     assert client.post(f'/section/{section_id}/enter').status_code == 404
-    page = client.get('/')
-    assert not leave_buttons(client)
-    assert f'/section/{section_id}/enroll' in support.course_lists(page)['available_courses']
+    assert not leave_buttons(client) and may_enroll(client, section_id)
     assert leave(client, section_id).status_code == 404
     enroll(client, section_id)
     again = enrollment(student, section_id)

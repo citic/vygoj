@@ -151,8 +151,8 @@ def test_assessments_in_another_course(client, second_page, first_section, stude
     response = client.get(f'{second_page}/concept/condition/requisites')
     assert response.mimetype == 'text/html' and 'Condition &lt;b' in response.text
     text = panel_text(response)
-    assert text.startswith('Condition <b> Programming I CI0112 · Section 002 (2026-I) '
-        'Achievement 67% Jun 14, 2026 Explains (30%) 1 · ')
+    assert text.startswith('Condition <b> Programming I CI0112 · Section 002 (2026-I), '
+        'Test Institute Achievement 67% Jun 14, 2026 Explains (30%) 1 · ')
     assert re.search(r'Applies \(40%\) 2 · .+ Transfers \(30%\) 3 · ', text)
     assert 'Earlier assessments Apr 30, 2026 30% Open the page of Ann in that section' in text
     assert text.endswith('These assessments do not count in the grade of this course.')
@@ -186,9 +186,10 @@ def test_assessments_in_several_sections(client, second_page, first_section, stu
     response = client.get(f'{second_page}/concept/loop/requisites')
     text = panel_text(response)
     first, last = text.split('Open the page of Ann in that section')
-    assert 'Section 002 (2026-I) Achievement 100% Jun 14, 2026' in first
-    assert last.startswith(' Programming I CI0112 · Section 007 (2025-II) Achievement 35% Nov 20, '
-        '2025 Theory (50%) 70.5 · Sufficient Practice <i> (50%) not assessed yet')
+    assert 'Section 002 (2026-I), Test Institute Achievement 100% Jun 14, 2026' in first
+    assert last.startswith(' Programming I CI0112 · Section 007 (2025-II), Test Institute '
+        'Achievement 35% Nov 20, 2025 Theory (50%) 70.5 · Sufficient Practice <i> (50%) not'
+        ' assessed yet')
     assert 'Earlier assessments' not in text
 
 def test_panel_in_the_language_of_the_user(client, second_page, first_section, student):

@@ -17,6 +17,7 @@ from courses.section_calendar import (MaterialDates, SectionCalendar, easter, fo
     holy_week, is_skipped, today, week_start)
 from db import db
 from problems.problem_config import MAX_TIME, ProblemConfig
+from units.academic_unit import AcademicUnit
 from units.institution_calendar import InstitutionCalendar, LessonBreak
 
 app = conftest.app
@@ -230,25 +231,26 @@ def test_first_weekday(monkeypatch, weekday, first_day, finish, sunday):
 
 def test_calendar_of_the_form(monkeypatch, database):
     """ The form of a section gets the weekday as JavaScript numbers it, the weeks of Good Friday,
-    and the calendar of each institution """
+    and the calendar of the institution of the section """
     assert database
     ucr = support.add_unit(app, 'Universidad de Costa Rica', skips_holy_week=True)
     una = support.add_unit(app, 'Universidad Nacional')
-    support.add_unit(app, 'Escuela de Informática', una)
     labor = lesson_break('2027-05-01', yearly=True)
     labor.institution_id = una
     db.session.add(labor)
     db.session.commit()
-    with app.test_request_context():
-        form = form_calendar(2027, 2028)
-    assert form['institutions'] == { ucr: { 'skips_holy_week': True, 'breaks': [] },
-        una: { 'skips_holy_week': False, 'breaks': [{ 'name': 'Break', 'first_day': '2027-05-01',
-            'last_day': '2027-05-01', 'yearly': True }] } }
+    def calendar_of(unit_id: int, first: int, last: int) -> dict:
+        with app.test_request_context():
+            return form_calendar(AcademicUnit.find(unit_id), first, last)
+    form = calendar_of(ucr, 2027, 2028)
+    assert (form['skips_holy_week'], form['breaks']) == (True, [])
     assert (form['first_weekday'], form['skipped_week_days']) == (0, 5)
     assert form['holy_weeks'] == ['2027-03-21', '2028-04-09']
+    form = calendar_of(una, 2027, 2028)
+    assert (form['skips_holy_week'], form['breaks']) == (False, [{ 'name': 'Break',
+        'first_day': '2027-05-01', 'last_day': '2027-05-01', 'yearly': True }])
     monkeypatch.setitem(app.config, 'FIRST_WEEKDAY', 'monday')
-    with app.test_request_context():
-        form = form_calendar(2027, 2027)
+    form = calendar_of(ucr, 2027, 2027)
     assert (form['first_weekday'], form['holy_weeks']) == (1, ['2027-03-22'])
     # The context of the tests keeps its transaction, for which the next test would wait
     db.session.rollback()

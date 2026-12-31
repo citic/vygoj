@@ -1,15 +1,12 @@
-""" The search of academic units while the user writes their names or acronyms: the ones that offer
-a section, in its form (static/js/section/section-units.js), the one that teaches a course of a
-study plan (degrees/curriculum_controller.py), and the ones of every institution, in the search of
-the header (menus/site_search.py). See "Search of the units of a section" in design/readme.adoc """
+""" The search of academic units while the user writes their names or acronyms: the one that teaches
+a course of a study plan (degrees/curriculum_controller.py), and the ones of every institution, in
+the search of the header (menus/site_search.py) """
 import flask
 from sqlalchemy.orm import selectinload
 
 from data_table import fold, fold_sql, text_match
 from db import db
-from forms import clean_line
-from units.academic_unit import MAX_LEVELS, MAX_NAME_LENGTH, AcademicUnit, unit_tree
-from users import has_role
+from units.academic_unit import MAX_LEVELS, AcademicUnit, unit_tree
 
 # Most units that a search answers
 MAX_FOUND = 10
@@ -54,18 +51,3 @@ def units_json(units: list):
     others """
     return flask.jsonify(more=len(units) > MAX_FOUND, units=[{ 'id': unit.id,
         'name': unit.full_name(), 'place': unit.place_name() } for unit in units[:MAX_FOUND]])
-
-class UnitSearchController:
-    """ Answers the searches of the units of the form of a section """
-
-    @staticmethod
-    def find_units():
-        """ Answer the units of the institution of the URL (?institution=<id>) that its text
-        (?q=...) finds, as units_json(). Only for professors, who offer the sections """
-        if not has_role('professor'):
-            flask.abort(403)
-        institution = AcademicUnit.find(flask.request.args.get('institution', type=int))
-        if institution is None or institution.parent_id is not None:
-            flask.abort(404)
-        text = clean_line(flask.request.args.get('q', ''))[:MAX_NAME_LENGTH]
-        return units_json(search_units(institution, text))

@@ -214,16 +214,17 @@ def test_import_units(page: Page, admin):
 
 def test_tree_at_phone_width(page: Page, admin, professor, course_repo):
     """ The deepest tree fits the width of a phone, without a horizontal scroll bar, and so does
-    the list of its units in the forms """
+    the path of the unit that offers a section """
     assert course_repo
     unit_id = support.add_unit(app, 'Universidad de Costa Rica', acronym='UCR')
     for level in range(1, 8):
         unit_id = support.add_unit(app, f'Unidad académica del nivel {level}', unit_id)
     page.set_viewport_size({ 'width': 375, 'height': 800 })
     log_in(page, admin)
+    section_id = support.add_section(app, unit_ids=[unit_id])
     for url in ('/institutions', '/institutions/1', f'/unit/{unit_id}',
-            '/course/CI0112/section/new'):
-        if url.startswith('/course'):
+            f'/section/{section_id}#settings'):
+        if url.startswith('/section'):
             page.context.clear_cookies()
             log_in(page, professor)
         page.goto(url)

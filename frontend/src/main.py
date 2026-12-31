@@ -59,7 +59,6 @@ from users import (DEFAULT_FONT, FONTS, ROLES, TRANSLATIONS_FOLDER, User, UserFo
 from units.unit_logo import logo_src, logo_unit, send_logo
 from units.institution_request import InstitutionRequest
 from units.unit_routes import add_unit_routes
-from units.unit_search import UnitSearchController
 from user_sessions import SessionController, activity_interval
 from user_sessions import check_config as check_session_config
 from db import ENGINE_OPTIONS, db
@@ -345,22 +344,11 @@ def get_course(name):
     log_course_visit(name, name, 'course')
     return CourseController.get_course(name)
 
-@app.route('/course/<name>/section/new', methods=['GET', 'POST'])
-def offer_course(name):
-    """ The professor of a prepared course offers it in a new section """
-    require_login()
-    return SectionController.create(name)
-
 @app.route('/section/<int:section_id>', methods=['GET', 'POST'])
 def get_section(section_id):
     """ The professor of a section sees the progress of its students, and edits it """
     require_login()
     return SectionController.show(section_id)
-
-@app.route('/section/units')
-def find_units():
-    """ The form of a section asks for the academic units of an institution """
-    return UnitSearchController.find_units()
 
 @app.route('/section/<int:section_id>/assessment', methods=['POST'])
 def apply_assessment(section_id):
@@ -384,13 +372,14 @@ def update_section(section_id):
 
 @app.route('/section/<int:section_id>/delete')
 def get_section_removal(section_id):
-    """ The professor of a section, or who manages the units that offer it, asks to delete it """
+    """ Who manages the units that offer a section asks to delete it, or to archive it, as its
+    professor """
     require_login()
     return SectionRemovalController.show(section_id)
 
 @app.route('/section/<int:section_id>/delete', methods=['POST'])
 def delete_section(section_id):
-    """ The professor of a section, or who manages the units that offer it, deletes it """
+    """ Who manages the units that offer a section deletes it """
     return SectionRemovalController.delete(section_id)
 
 @app.route('/section/<int:section_id>/archive', methods=['POST'])

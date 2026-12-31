@@ -208,7 +208,7 @@ def test_forms_use_no_deprecated_features(site):
     client = site['client']
     assert client.get('/user').status_code == 200
     client.login(site['professor'])
-    assert client.get('/course/CI0112/section/new').status_code == 200
+    assert client.get(f'/section/{site["section_id"]}').status_code == 200
     client.login(site['admin'])
     assert client.get('/admin/users/1').status_code == 200
 
@@ -222,7 +222,7 @@ def test_pages_after_actions(site):
     the courses of a study plan, with and without errors """
     client = site['client']
     client.login(site['professor'])
-    response = client.post('/course/CI0112/section/new', data={ 'number': '0' })
+    response = client.post(f'/section/{site["section_id"]}', data={ 'weeks': '0' })
     assert response.status_code == 200
     check_html(response)
     section_id = support.add_section(app, number=7, manual_enroll=True)

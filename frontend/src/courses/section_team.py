@@ -4,8 +4,8 @@ institution in a term, whatever unit or campus offers them, but the complementar
 (offers/teaching_team.py), only they change the settings of its sections, their assessment
 (courses/scheme_owner.py), and their version, from any of them, and all of them change at once; the
 professors of each section only see it, and change its password, if it may have one. Without a
-coordinator, or out of the offers of the units, a section is configured alone by its professors. See
-"Settings of a team" in design/readme.adoc """
+coordinator, a section is configured alone by its professors. See "Settings of a team" in
+design/readme.adoc """
 import collections
 import functools
 
@@ -32,10 +32,8 @@ class SectionTeam:
     def __init__(self, section: CourseSection):
         self.section = section
         self.user_id = User.logged_id()
-        # Who coordinates the course of the section in its term, or None if nobody does, or if no
-        # unit offers the section
-        teams = [] if section.offer_id is None else find_teams([section.offered_course_id],
-            section)
+        # Who coordinates the course of the section in its term, or None if nobody does
+        teams = find_teams([section.offered_course_id], section)
         self.team = teams[0] if teams and teams[0].coordinator else None
 
     @staticmethod
@@ -49,9 +47,7 @@ class SectionTeam:
             row = db.session.execute(db.select(CourseSection.offered_course_id,
                 CourseSection.year, CourseSection.term, CourseSection.kind)
                 .filter_by(id=section_id)).one_or_none()
-            if row is not None and row.offered_course_id is None:
-                CourseSection.lock(section_id)
-            elif row is not None:
+            if row is not None:
                 lock_teams([row.offered_course_id], row)
         section = CourseSection.find(section_id)
         if not User.logged_id() or not section:

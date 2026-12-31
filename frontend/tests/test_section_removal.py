@@ -138,14 +138,25 @@ def fixture_enrolled_id(student, section_id) -> int:
         db.session.commit()
     return section_id
 
-def test_delete_an_empty_section(client, professor, enrolled_id, course_repo, log_events):
-    """ The professor deletes a section where nobody worked, after a page that tells what is lost,
-    with its enrollments, invitations, and assessment scheme, and its commit is released """
+def test_professors_only_archive(client, professor, enrolled_id):
+    """ Which sections exist is of the units, so a professor only archives theirs, also the ones
+    where nobody worked, whatever the request """
+    client.login(professor)
+    url = f'/section/{enrolled_id}/delete'
+    assert url in support.course_lists(client.get('/'))['taught_courses']
+    page = client.get(url)
+    assert 'Archive section 001 of CI0112' in texts(page)
+    assert 'Test Institute offers this section, so only who manages the unit deletes it' \
+        in texts(page)
+    assert disabled(page) == { 'archive': False }
+    assert client.post(url).status_code == 403 and section(enrolled_id)
+
+def test_delete_an_empty_section(client, admin, enrolled_id, course_repo, log_events):
+    """ An administrator deletes a section where nobody worked, after a page that tells what is
+    lost, with its enrollments, invitations, and assessment scheme, and its commit is released """
     section_id, commit = enrolled_id, course_repo.head()
     course_repo.commit({ 'new.txt': 'text' })
-    client.login(professor)
-    assert f'/section/{section_id}/delete' in support.course_lists(client.get('/'))[
-        'taught_courses']
+    client.login(admin)
     page = client.get(f'/section/{section_id}/delete')
     text = texts(page)
     assert 'Nobody has worked in this section' in text
@@ -166,7 +177,7 @@ def test_delete_an_empty_section(client, professor, enrolled_id, course_repo, lo
     assert client.get(f'/section/{section_id}/delete').status_code == 404
     assert client.post(f'/section/{section_id}/delete').status_code == 404
 
-def test_schemes_with_a_name(client, professor, section_id):
+def test_schemes_with_a_name(client, admin, section_id):
     """ The scheme with a name of the section stays while another section uses it. Its page tells
     the ones that nobody uses, which are deleted with it """
     other_id = support.add_section(app, **{ **support.TERM_SECTION, 'number': 2 })
@@ -176,7 +187,7 @@ def test_schemes_with_a_name(client, professor, section_id):
         CourseSection.find(other_id).assessment_scheme = scheme
         db.session.add(AssessmentScheme(name='Forgotten scheme', owner_section_id=section_id))
         db.session.commit()
-    client.login(professor)
+    client.login(admin)
     page = client.get(f'/section/{section_id}/delete').text
     assert 'will be deleted too: Forgotten scheme.' in page and 'Shared scheme' not in page
     client.post(f'/section/{section_id}/delete')
@@ -188,7 +199,7 @@ def test_schemes_with_a_name(client, professor, section_id):
     client.post(f'/section/{other_id}/delete')
     assert schemes() == set()
 
-def test_delete_the_copy_of_the_work(client, professor, student, both_sections):
+def test_delete_the_copy_of_the_work(client, admin, student, both_sections):
     """ A section whose work is all in the other one is deleted with its grades, and what the
     student did still counts in their totals. Then the other section has that work on its own, and
     a new section with the same code starts without it """
@@ -205,7 +216,7 @@ def test_delete_the_copy_of_the_work(client, professor, student, both_sections):
             db.session.add(Run(user_id=student.id, course=COURSE, section_code=code,
                 problem='sum', code_hash='x', started=moment, finished=moment))
             db.session.commit()
-    client.login(professor)
+    client.login(admin)
     client.post(f'/section/{term_id}/delete')
     assert section(term_id) is None
     with app.app_context():
@@ -216,9 +227,9 @@ def test_delete_the_copy_of_the_work(client, professor, student, both_sections):
     assert workers(open_id) == { student.id }
     assert not workers(support.add_section(app, **support.TERM_SECTION))
 
-def test_section_with_work_is_not_deleted(client, professor, student, make_user, section_id):
-    """ A section with work shows the progress of each student, also of the ones who withdrew, and
-    is not deleted, whatever the request """
+def test_section_with_work_is_not_deleted(client, professor, student, admin, make_user, section_id): # pylint: disable=too-many-arguments,too-many-positional-arguments
+    """ A section with work shows its professor the progress of each student, also of the ones who
+    withdrew, and nobody deletes it, whatever the request """
     left = make_user('bob')
     for user in (student, left):
         support.enroll(app, user, section_id)
@@ -228,13 +239,17 @@ def test_section_with_work_is_not_deleted(client, professor, student, make_user,
     client.post(f'/section/{section_id}/student/{left.id}/withdraw')
     page = client.get(f'/section/{section_id}/delete')
     assert '2 students have work in this section' in texts(page)
-    assert disabled(page) == { 'archive': False, 'delete': True }
+    assert disabled(page) == { 'archive': False }
     assert support.cells(page, 'status') == ['Enrolled', 'Withdrawn']
     assert support.cells(page, 'solved') == ['1', '1']
     assert support.cells(page, 'last_active') == ['2 days ago'] * 2
     assert all(grade.endswith('%') and grade != '0%' for grade in support.cells(page, 'grade'))
     assert f'/section/{section_id}/student/{student.id}' in page.text
     assert f'/section/{section_id}/student/{left.id}' not in page.text
+    client.login(admin)
+    page = client.get(f'/section/{section_id}/delete')
+    assert disabled(page) == { 'archive': False, 'delete': True }
+    assert not support.cells(page, 'status')
     response = client.post(f'/section/{section_id}/delete')
     assert response.location.endswith(f'/section/{section_id}/delete')
     assert any('was not deleted, because its students have work' in message
@@ -275,14 +290,14 @@ def test_archive(client, professor, student, section_id, log_events):
     [event] = log_events('section_edit')
     assert event['data']['changes'] == { 'archive_date': [None, archive_date] }
     page = client.get(f'/section/{section_id}/delete')
-    assert disabled(page) == { 'archive': True, 'delete': True }
+    assert disabled(page) == { 'archive': True }
     client.post(f'/section/{section_id}/archive')
     assert any('was already archived' in message for _, message in client.flashes())
     assert len(log_events('section_edit')) == 1
 
 def test_form_of_a_section_archived_early(client, professor, section_id):
     """ The form keeps an archive date before the end only if the section has it already """
-    fields = { 'duration': 'semester', 'weeks': 16, 'year': 2026, 'term': 'I', 'number': '001',
+    fields = { 'duration': 'semester', 'weeks': 16,
         'start_date': support.TERM_SECTION['start_date'].isoformat(),
         'end_date': support.TERM_SECTION['end_date'].isoformat(), 'modality': 'regular',
         'self_enroll': 'y', 'cost': '0', 'currency': 'USD' }
@@ -290,9 +305,9 @@ def test_form_of_a_section_archived_early(client, professor, section_id):
     client.post(f'/section/{section_id}/archive')
     url = f'/section/{section_id}'
     archive_date = section(section_id).archive_date
-    assert client.post(url, data={ **fields, 'campus': 'Liberia',
+    assert client.post(url, data={ **fields, 'modality': 'tutoring',
         'archive_date': archive_date.isoformat() }).status_code == 302
-    assert section(section_id).campus == 'Liberia'
+    assert section(section_id).modality == 'tutoring'
     response = client.post(url, data={ **fields,
         'archive_date': (archive_date + datetime.timedelta(days=1)).isoformat() })
     assert 'The archive date must not be before the start and end dates.' in response.text
@@ -315,7 +330,8 @@ def test_students_of_an_archived_section_go_on_in_another_one(client, student, p
     """ The students of a section that was archived early, e.g. because its professor left, enroll
     in another one of the same dates, and see it, whichever was offered first """
     support.enroll(app, student, section_id)
-    other_id = support.add_section(app, **{ **support.TERM_SECTION, 'number': 2 })
+    other_id = support.add_section(app, self_enroll=True,
+        **{ **support.TERM_SECTION, 'number': 2 })
     client.login(student)
     enroll(client, other_id)
     assert enrolled_sections(student) == [section_id]

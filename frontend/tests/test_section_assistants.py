@@ -12,7 +12,7 @@ import support
 from test_courses import SECTION
 from test_resumes import set_link, store, with_credits
 from courses import assistant_controller
-from courses.repo_course import RepoCourse
+from courses.course_section import CourseSection
 from courses.section_assistant import SectionAssistant
 from db import db
 from users import User
@@ -48,7 +48,7 @@ def test_add_and_remove(client, professor, student, section_id, log_events):
         fullname = db.session.get(User, professor.id).fullname or ''
     [row] = assistants()
     assert row == { 'id': row['id'], 'user_id': student.id, 'section_id': section_id, 'number': 1,
-        'course_title': 'Programming I', 'place': 'Sede Central', 'year': 2026,
+        'course_title': 'Programming I', 'place': 'Test Institute, Sede Central', 'year': 2026,
         'start_date': datetime.date(2026, 3, 9), 'end_date': datetime.date(2026, 7, 4),
         'professor_names': fullname, 'shown': True }
     page = client.get(f'/section/{section_id}').text
@@ -110,17 +110,20 @@ def test_only_the_professor_changes_them(client, student, professor, make_user, 
     with app.app_context():
         assert db.session.get(User, student.id).roles == ['student']
 
-def test_changes_of_the_section(client, professor, student, course_repo, section_id):
-    """ The copy follows the section: its form, and the version of its course """
+def test_changes_of_the_section(client, professor, student, admin, course_repo, section_id): # pylint: disable=too-many-arguments,too-many-positional-arguments
+    """ The copy follows the section: the form of its professor, the one of its unit, and the
+    version of its course """
     client.login(professor)
     add(client, section_id, student.username)
-    unit_id = support.add_unit(app, 'Universidad de Costa Rica')
-    response = client.post(f'/section/{section_id}', data={ **SECTION, 'number': '7',
-        'campus': 'Sede del Sur', 'institution_id': unit_id })
-    assert response.status_code == 302
-    [row] = assistants()
-    assert (row['number'], row['end_date']) == (7, datetime.date(2026, 11, 28))
-    assert 'Universidad de Costa Rica' in row['place'] and 'Sede del Sur' in row['place']
+    assert client.post(f'/section/{section_id}', data=SECTION).status_code == 302
+    assert assistants()[0]['end_date'] == datetime.date(2026, 11, 28)
+    with app.app_context():
+        offer_id = db.session.get(CourseSection, section_id).offer_id
+    client.login(admin)
+    assert client.post(f'/admin/offers/{offer_id}/sections/{section_id}', data={ 'number': '7',
+        'virtuality': 'low', 'professor_ids': professor.id }).status_code == 200
+    assert assistants()[0]['number'] == 7
+    client.login(professor)
     catalog = { 'progra1': { **support.SAMPLE_CATALOG['progra1'], 'title': 'Programming One' } }
     course_repo.commit({ 'vygoj.json': json.dumps(catalog) })
     client.post(f'/section/{section_id}/update')
@@ -166,12 +169,12 @@ def test_other_users_keep_their_boxes(client, professor, student, section_id, lo
         ['assistantships']]
 
 def test_deleted_sections_and_users(client, professor, student, section_id):
-    """ The assistant keeps the section in their résumé after its course is deleted, and their rows
-    go with them """
+    """ The assistant keeps the section in their résumé after it is deleted, and their rows go with
+    them """
     client.login(professor)
     add(client, section_id, student.username)
     with app.app_context():
-        db.session.execute(db.delete(RepoCourse))
+        db.session.execute(db.delete(CourseSection))
         db.session.commit()
     [row] = assistants()
     assert row['section_id'] is None

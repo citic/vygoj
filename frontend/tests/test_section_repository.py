@@ -201,19 +201,6 @@ def test_name_of_a_section_without_students(teaching, professor, make_repo):
     with app.app_context():
         assert CourseSection.find(1).course_name == 'CI-0112'
 
-def test_course_with_too_many_sections(teaching, professor, course_repo, make_repo, monkeypatch):
-    """ The course of a repo has a limit of sections, which the ones of the offers of the units do
-    not reach, since the units decide how many there are """
-    assert course_repo
-    monkeypatch.setattr(section_repository, 'MAX_SECTIONS_PER_COURSE', 0)
-    assert teaching.post('/section/1', data={ **FORM, 'course_id': '1' }).status_code == 302
-    assert shown_repo()[0] == 'courses'
-    other = make_repo(professor, support.SAMPLE_FILES, 'others')
-    section_id = support.add_section(app, repo_id=other.repo_id)
-    response = teaching.post(f'/section/{section_id}', data={ **FORM, 'course_id': '1',
-        'year': '2026', 'term': 'II', 'number': '1' })
-    assert response.status_code == 200 and 'has too many sections' in response.text
-
 def test_repo_that_loses_the_course_meanwhile(teaching, course_repo):
     """ A pull that takes the course from the repo while a section chooses it waits for the section,
     and hides the course instead of deleting both. Later, the course cannot be chosen """
@@ -241,16 +228,6 @@ def test_repo_that_loses_the_course_meanwhile(teaching, course_repo):
         section.course = section.commit = None
         assert 'does not have this course' in section_repository.repo_error(section, course)
         db.session.rollback()
-
-def test_free_sections_need_a_repo(client, professor, course_repo):
-    """ A section that no unit offers always has a repo """
-    assert course_repo
-    support.add_section(app)
-    client.login(professor)
-    assert options(client) == [('1', 'prof/courses')]
-    assert client.post('/section/1', data={ **FORM, 'year': '2026', 'term': 'II',
-        'campus_code': '', 'number': '1', 'course_id': '' }).status_code == 200
-    assert shown_repo()[0] == 'courses'
 
 def test_keep_the_repo_of_a_colleague(shown, make_user):
     """ A professor who teaches with the repo of a colleague keeps it, or chooses one of theirs """

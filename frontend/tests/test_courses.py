@@ -14,11 +14,13 @@ import pytest
 import conftest
 import support
 import manage
+from courses.assessment_scheme import AssessmentScheme
 from courses.course_contents import list_materials
 from courses.course_controller import CourseController
 from courses.course_section import CourseSection, Enrollment
 from courses.material_points import find_values, points_of
 from courses.repo_course import RepoCourse
+from courses.section_grade import default_weights
 from db import db
 from content.material_cache import MaterialCache
 from problems.problem_loader import ProblemLoader
@@ -81,7 +83,6 @@ def test_courses_removed_from_their_repo(course_repo, client, professor):
     client.login(professor)
     lists = support.course_lists(client.get('/'))
     assert 'CI0112' not in lists['prepared_courses'] and 'CI0112' in lists['taught_courses']
-    assert client.get('/course/CI0112/section/new').status_code == 404
     course_repo.commit({ 'vygoj.json': support.SAMPLE_FILES['vygoj.json'] })
     assert not repo_course().hidden
     with app.app_context():
@@ -104,18 +105,18 @@ def test_home_page_of_each_user(client, professor, student, course_repo):
     assert course_repo
     client.login(professor)
     lists = support.course_lists(client.get('/'))
-    assert 'CI0112' in lists['prepared_courses'] and '/course/CI0112/section/new' in lists[
-        'prepared_courses']
+    assert 'CI0112' in lists['prepared_courses']
     client.login(student)
     lists = support.course_lists(client.get('/'))
     assert not lists['prepared_courses'] and not lists['taught_courses']
-    assert 'CI0112' not in lists['available_courses']
-    section_id = support.add_section(app)
+    assert not lists['free_courses']
+    section_id = support.add_section(app, self_enroll=True)
     lists = support.course_lists(client.get('/'))
-    assert f'/section/{section_id}/enroll' in lists['available_courses']
+    assert f'/section/{section_id}/enroll' in lists['free_courses']
     support.enroll(app, student, section_id)
-    lists = support.course_lists(client.get('/'))
-    assert 'CI0112' in lists['enrolled_courses'] and 'CI0112' not in lists['available_courses']
+    free = support.course_lists(client.get('/'))['free_courses']
+    assert 'href=/course/CI0112' in free.replace('"', '')
+    assert f'/section/{section_id}/enroll' not in free
     client.login(professor)
     taught = support.course_lists(client.get('/'))['taught_courses']
     assert re.search(rf'<a class="?open"? href="?/section/{section_id}[" ]', taught)
@@ -129,9 +130,9 @@ def test_available_sections(client, student, course_repo, fields, listed):
     """ Sections are available while they have self-enrollment and their end and archive dates
     have not passed, also before their start date """
     assert course_repo
-    section_id = support.add_section(app, **fields)
+    section_id = support.add_section(app, **{ 'kind': 'free', 'self_enroll': True, **fields })
     client.login(student)
-    page = support.course_lists(client.get('/'))['available_courses']
+    page = support.course_lists(client.get('/')).get('free_courses', '')
     assert (f'/section/{section_id}/enroll' in page) == listed
 
 def test_visitors_home_page(client, course_repo):
@@ -443,15 +444,16 @@ def test_repos_named_as_old_snapshots(professor, course_repo, make_repo, monkeyp
 
 # Form of the sections -----------------------------------------------------------------------------
 
-SECTION = { 'duration': 'semester', 'weeks': '16', 'year': '2026', 'term': 'II',
-    'start_date': '2026-08-10', 'end_date': '2026-11-28', 'archive_date': '2027-03-01',
-    'institution_id': '', 'campus': ' Sede Rodrigo Facio ',
-    'campus_code': '11', 'number': '1', 'modality': 'regular', 'self_enroll': 'y',
-    'password': '', 'cost': '0', 'currency': 'USD', 'save': 'Save' }
+SECTION = { 'duration': 'semester', 'weeks': '16', 'start_date': '2026-08-10',
+    'end_date': '2026-11-28', 'archive_date': '2027-03-01', 'modality': 'regular',
+    'self_enroll': 'y', 'password': '', 'cost': '0', 'currency': 'USD', 'save': 'Save' }
 
-def offer(client, **fields):
-    """ Send the form of a new section of the sample course """
-    return client.post('/course/CI0112/section/new', data={ **SECTION, **fields })
+def offered(**fields) -> int:
+    """ Add a free section of the sample course with the values of SECTION, but for the given ones,
+    and return its id """
+    return support.add_section(app, **{ 'campus_code': 11, 'self_enroll': True,
+        **{ name: datetime.date.fromisoformat(SECTION[name])
+            for name in ('start_date', 'end_date', 'archive_date') }, **fields })
 
 @pytest.fixture(name='teaching')
 def fixture_teaching(client, professor, course_repo):
@@ -460,96 +462,66 @@ def fixture_teaching(client, professor, course_repo):
     client.login(professor)
     return client
 
-def test_offer_sections(teaching, course_repo, log_events):
-    """ The professor offers the course in several sections at once, which show the commit of
-    the last pull, which the clone keeps """
-    assert teaching.get('/course/CI0112/section/new').status_code == 200
-    unit_id = support.add_unit(app, 'Universidad de Costa Rica')
-    response = offer(teaching, number=' 1 3  005 ', password='secret',
-        institution_id=unit_id)
-    assert response.status_code == 302
-    rows = sections()
-    assert [section.number for section in rows] == [1, 3, 5]
-    assert all(section.commit == course_repo.head() and section.institution_id == unit_id
-        and section.campus == 'Sede Rodrigo Facio' and section.password == 'secret'
-        for section in rows)
-    events = log_events('section_create')
-    assert [event['section_code'] for event in events] == ['2026b11001', '2026b11003',
-        '2026b11005']
-    assert all('section_code' not in event['data'] for event in events)
-    assert events[0]['data']['password'] is True and 'secret' not in str(log_events())
-    assert course_repo.section_commits() == [course_repo.head()]
-
-@pytest.mark.parametrize('fields', [{ 'weeks': '' }, { 'weeks': '61' }, { 'weeks': 'x' },
-    { 'year': '1999' }, { 'year': '2101' }, { 'term': 'IV' }, { 'duration': 'forever' },
-    { 'end_date': '2026-08-01' }, { 'archive_date': '2026-11-01' }, { 'start_date': '2026-02-30' },
-    { 'start_date': '0026-08-10' }, { 'start_date': '' },
-    { 'end_date': '2126-11-28' }, { 'archive_date': '9999-12-31' },
-    { 'self_enroll': '' }, { 'number': '0' }, { 'number': '1000' }, { 'number': '1 1' },
-    { 'number': 'abc' }, { 'number': '' }, { 'number': ' '.join(map(str, range(1, 22))) },
-    { 'campus_code': '100' }, { 'campus_code': 'ab' }, { 'campus_code': '-1' },
-    { 'cost': '-1' }, { 'cost': '10000000000' }, { 'cost': 'free' }, { 'currency': 'BTC' },
-    { 'modality': 'online' }, { 'institution_id': '1' },
-    { 'institution_id': 'x' }, { 'campus': 'x' * 65 },
-    { 'password': 'x' * 257 }, { 'password': 'a\0b' }])
-def test_invalid_sections(teaching, fields):
-    """ Every field is checked in the server, and an invalid form offers no section """
-    response = offer(teaching, **fields)
-    assert response.status_code == 200
+def test_courses_are_offered_only_by_units(teaching):
+    """ Professors offer no course by themselves: their prepared courses tell that the units do it,
+    and where to ask for an institution of their own """
+    prepared = html.unescape(support.course_lists(teaching.get('/'))['prepared_courses'])
+    assert '/section/new' not in prepared and 'href=/institutions' in prepared.replace('"', '')
+    assert 'in the sections that an academic unit assigns to you' in prepared
+    for path in ('/course/CI0112/section/new', '/section/units?q=escuela'):
+        assert teaching.get(path).status_code == 404, path
+    assert teaching.post('/course/CI0112/section/new', data=SECTION).status_code in (404, 405)
     assert sections() == []
 
+@pytest.mark.parametrize('fields', [{ 'weeks': '' }, { 'weeks': '61' }, { 'weeks': 'x' },
+    { 'duration': 'forever' }, { 'end_date': '2026-08-01' }, { 'archive_date': '2026-11-01' },
+    { 'start_date': '2026-02-30' }, { 'start_date': '0026-08-10' }, { 'start_date': '' },
+    { 'end_date': '2126-11-28' }, { 'archive_date': '9999-12-31' }, { 'self_enroll': '' },
+    { 'cost': '-1' }, { 'cost': '10000000000' }, { 'cost': 'free' }, { 'currency': 'BTC' },
+    { 'modality': 'online' }, { 'course_id': '999' }, { 'course_id': 'x' },
+    { 'password': 'x' * 257 }, { 'password': 'a\0b' }])
+def test_invalid_settings(teaching, log_events, fields):
+    """ Every field is checked in the server, and an invalid form changes nothing """
+    section_id = offered()
+    response = teaching.post(f'/section/{section_id}', data={ **SECTION, 'modality': 'tutoring',
+        **fields })
+    assert response.status_code == 200
+    assert sections()[0].modality == 'regular' and not log_events('section_edit')
+
 def test_indefinite_sections_have_no_weeks(teaching):
-    """ An indefinite section has no weeks nor year, but it has a start date """
-    assert offer(teaching, duration='indefinite', weeks='', year='', term='', end_date='',
-        archive_date='', campus_code='').status_code == 302
+    """ An indefinite section has no weeks, but it has a start date """
+    section_id = offered()
+    assert teaching.post(f'/section/{section_id}', data={ **SECTION, 'duration': 'indefinite',
+        'end_date': '', 'archive_date': '' }).status_code == 302
     section = sections()[0]
-    assert (section.weeks, section.year, section.campus_code) == (None, 0, 0)
+    assert (section.duration, section.weeks) == ('indefinite', None)
     assert (section.start_date, section.end_date) == (datetime.date(2026, 8, 10), None)
-
-def test_numbers_taken(teaching):
-    """ Two sections of a course never share their code, and the error names the numbers """
-    offer(teaching, number='1 2')
-    response = offer(teaching, number='2 3 1')
-    assert response.status_code == 200 and '001 002' in response.text
-    assert offer(teaching, number='1', term='I').status_code == 302
-    assert len(sections()) == 3
-
-def test_too_many_sections(teaching, monkeypatch):
-    """ A course has at most MAX_SECTIONS_PER_COURSE sections """
-    monkeypatch.setattr('courses.section_controller.MAX_SECTIONS_PER_COURSE', 3)
-    offer(teaching, number='1 2')
-    response = offer(teaching, number='3 4')
-    assert response.status_code == 302
-    assert ('error', 'The course CI0112 has too many sections.') in teaching.flashes()
-    assert len(sections()) == 2
 
 def test_edit_section(teaching, log_events):
     """ The professor edits a section, and the changes are logged """
-    offer(teaching)
-    section_id = sections()[0].id
+    section_id = offered()
     page = teaching.get(f'/section/{section_id}')
     assert page.status_code == 200 and '2026b11001' in page.text
     response = teaching.post(f'/section/{section_id}', data={ **SECTION, 'weeks': '18',
-        'number': '7', 'password': 'secret' })
+        'password': 'secret' })
     assert response.status_code == 302
     section = sections()[0]
-    assert (section.weeks, section.number, section.password) == (18, 7, 'secret')
+    assert (section.weeks, section.password) == (18, 'secret')
     assert log_events('section_edit')[0]['data']['changes'] == { 'weeks': [16, 18],
-        'number': [1, 7], 'password': [False, True] }
+        'password': [False, True] }
 
 def test_password_of_a_section(teaching, log_events):
     """ The professor sees the password of a section in its form, in a page that the browser does
     not store, changes it, and removes it by emptying the field. A request without the field keeps
     it. The log tells only whether the section has a password """
-    offer(teaching, password='<first> ñ')
-    section_id = sections()[0].id
+    section_id = offered(password='<first> ñ')
     def send(**fields) -> str | None:
         """ Save the form of the section, and return its password """
         assert teaching.post(f'/section/{section_id}', data=fields).status_code == 302
         return sections()[0].password
-    for path in (f'/section/{section_id}', '/course/CI0112/section/new'):
-        assert teaching.get(path).headers['Cache-Control'] == 'no-store'
-    page = teaching.get(f'/section/{section_id}').text
+    response = teaching.get(f'/section/{section_id}')
+    assert response.headers['Cache-Control'] == 'no-store'
+    page = response.text
     assert '<first>' not in page and 'value="<first> ñ"' in html.unescape(page)
     without = { name: value for name, value in SECTION.items() if name != 'password' }
     assert send(**without) == '<first> ñ'
@@ -561,34 +533,17 @@ def test_password_of_a_section(teaching, log_events):
         { 'password': [True, True] }, { 'password': [True, False] }]
     assert 'first' not in str(log_events()) and 'second' not in str(log_events())
 
-def test_sections_with_students_keep_their_code(teaching, student):
-    """ While a section has students, its year, term, campus code, and number never change,
-    whatever the request sends """
-    offer(teaching)
-    section_id = sections()[0].id
-    support.enroll(app, student, section_id)
-    response = teaching.post(f'/section/{section_id}', data={ **SECTION, 'year': '2030',
-        'term': 'I', 'campus_code': '22', 'number': '9', 'weeks': '12' })
+@pytest.mark.parametrize('fields', [{ 'year': '2030', 'term': 'I', 'campus_code': '22',
+    'number': '9' }, { 'year': 'abc', 'term': 'X', 'campus_code': 'x', 'number': '1 2' }])
+def test_sections_keep_their_code(teaching, fields):
+    """ The year, term, campus code, and number of a section are of its unit: the form of its
+    professor never changes them, whatever a request sends, and saves its own fields (#179) """
+    section_id = offered()
+    response = teaching.post(f'/section/{section_id}', data={ **SECTION, **fields, 'weeks': '12' })
     assert response.status_code == 302
     section = sections()[0]
     assert (section.year, section.term, section.campus_code, section.number, section.weeks) == (
         2026, 'II', 11, 1, 12)
-
-@pytest.mark.parametrize('fields', [{ 'number': 'abc' }, { 'campus_code': 'ab' },
-    { 'number': '1 2' }, { 'number': '' }, { 'year': 'abc' }, { 'year': '1999' },
-    { 'term': 'IV' }, { 'number': 'abc', 'campus_code': 'x', 'year': '-', 'term': 'X' }])
-def test_locked_fields_that_are_not_valid(teaching, student, fields):
-    """ A section with students takes the values of its locked fields from itself, whatever a
-    request sends, also invalid ones, and saves its other fields (#179) """
-    offer(teaching)
-    section_id = sections()[0].id
-    support.enroll(app, student, section_id)
-    response = teaching.post(f'/section/{section_id}', data={ **SECTION, **fields,
-        'weeks': '14' })
-    assert response.status_code == 302
-    section = sections()[0]
-    assert (section.year, section.term, section.campus_code, section.number, section.weeks) == (
-        2026, 'II', 11, 1, 14)
 
 # Assessment scheme of a section ------------------------------------------------------------------
 
@@ -620,12 +575,11 @@ def assessment_scheme(section_id: int) -> tuple:
         return (scheme.id, scheme.owner_section_id,
             [component.id for component in scheme.components], scheme.values())
 
-def test_assessment_schemes_of_sections(teaching, log_events):
-    """ Each section offered at once gets an assessment scheme of its own, with the
-    defaults: the exercises weigh 40% and the concepts 60%, since the course has concepts. The
-    activity log keeps it """
-    assert offer(teaching, number='1 2').status_code == 302
-    first, second = [section.id for section in sections()]
+def test_assessment_schemes_of_sections(course_repo):
+    """ Each section gets an assessment scheme of its own, with the defaults: the exercises weigh
+    40% and the concepts 60% """
+    assert course_repo
+    first, second = offered(), offered(number=2)
     scheme_id, owner_id, components, values = assessment_scheme(first)
     assert [(row['kind'], row['weight']) for row in values['components']] == [
         ('exercises', 40), ('concepts', 60)]
@@ -633,7 +587,6 @@ def test_assessment_schemes_of_sections(teaching, log_events):
     other = assessment_scheme(second)
     assert other[0] != scheme_id and (owner_id, other[1]) == (first, second)
     assert not set(other[2]) & set(components)
-    assert log_events('section_create')[0]['data']['assessment_scheme'] == values
 
 def test_sections_of_courses_without_concepts(teaching, course_repo):
     """ The exercises of a course without concepts weigh 100%, and its form has neither the rubric
@@ -641,8 +594,9 @@ def test_sections_of_courses_without_concepts(teaching, course_repo):
     catalog = json.loads(support.SAMPLE_FILES['vygoj.json'])
     del catalog['progra1']['concept_map']
     course_repo.commit({ 'vygoj.json': json.dumps(catalog) })
-    offer(teaching)
-    section_id = sections()[0].id
+    with app.app_context():
+        scheme = AssessmentScheme(weights=default_weights(has_concepts=False))
+    section_id = offered(assessment_scheme=scheme)
     values = assessment_scheme(section_id)[3]
     assert [(row['kind'], row['weight']) for row in values['components']] == [
         ('exercises', 100), ('concepts', 0)]
@@ -660,8 +614,7 @@ def test_form_of_the_assessment_scheme(teaching):
     the assessment tasks of the course (2 problems with points, and the concepts that weigh), the
     sum of the weights, the rubric of the concepts, the minutes that close their assessments, and
     the template of a new row """
-    offer(teaching)
-    page = teaching.get(f'/section/{sections()[0].id}').text
+    page = teaching.get(f'/section/{offered()}').text
     assert re.search(r'data-kind="?exercises"? data-count="?2"?', page)
     assert re.search(r'data-kind="?concepts"? data-count="?3"?', page)
     assert re.search(r'<output class="?weight_total"?[^>]*>100</output>%', page)
@@ -673,8 +626,7 @@ def test_apply_an_assessment_scheme(teaching, log_events):
     """ The professor adds components of tasks to the scheme of a section, which keeps the rows of
     its components while they change, and removes them; the activity log keeps the scheme before
     and after each change, and a change that changes nothing is not logged """
-    offer(teaching)
-    section_id = sections()[0].id
+    section_id = offered()
     scheme_id, _, components, before = assessment_scheme(section_id)
     response = apply_assessment(teaching, section_id, task_row(2, ' Quizzes ', 5, 20, counted=4,
         description='Short quizzes'), **{ 'components-0-weight': '30',
@@ -711,8 +663,7 @@ def test_apply_an_assessment_scheme(teaching, log_events):
 def test_components_of_other_schemes(teaching):
     """ The id of a component of another scheme makes a new component: a request never takes the
     rows of other schemes """
-    offer(teaching, number='1 2')
-    first, second = [section.id for section in sections()]
+    first, second = offered(), offered(number=2)
     apply_assessment(teaching, first, task_row(2, 'Quizzes', 5, 20),
         **{ 'components-0-weight': '20' })
     other = assessment_scheme(first)[2][2]
@@ -723,8 +674,7 @@ def test_components_of_other_schemes(teaching):
 
 def test_most_components(teaching):
     """ A request with more than MAX_COMPONENTS rows keeps the first ones """
-    offer(teaching)
-    section_id = sections()[0].id
+    section_id = offered()
     rows = [task_row(index, f'Task {index}', 1, 0) for index in range(2, 11)]
     assert apply_assessment(teaching, section_id, *rows).status_code == 302
     assert len(assessment_scheme(section_id)[2]) == 10
@@ -755,8 +705,7 @@ def test_errors_of_assessment_schemes(teaching, rows, fields, error):
     component has, and a number of tasks, of which it counts at most all, and weighs nothing
     without them; and a course with concepts has the minutes that close their assessments. The
     Assessment tab shows the errors, and the scheme does not change """
-    offer(teaching)
-    section_id = sections()[0].id
+    section_id = offered()
     before = assessment_scheme(section_id)
     response = apply_assessment(teaching, section_id, *rows, **fields)
     assert response.status_code == 200
@@ -765,10 +714,10 @@ def test_errors_of_assessment_schemes(teaching, rows, fields, error):
     assert re.search(r'class="?field_error', response.text)
     assert assessment_scheme(section_id) == before
 
-def test_only_the_professor_applies_an_assessment_scheme(client, teaching, make_user, student):
+def test_only_the_professor_applies_an_assessment_scheme(client, course_repo, make_user, student):
     """ Only the professor of a section changes its scheme """
-    offer(teaching)
-    section_id = sections()[0].id
+    assert course_repo
+    section_id = offered()
     before = assessment_scheme(section_id)
     for user in (student, make_user('other', roles=('professor',))):
         client.login(user)
@@ -797,8 +746,7 @@ def test_section_page_shows_the_progress_of_its_students(teaching, make_user, st
     and the units and graded materials of its version of the course, numbered as the course page:
     echo, without test cases, and the page without questions are left out, but keep their
     numbers. Grades of other sections and users who are not enrolled are not shown """
-    offer(teaching)
-    section_id = sections()[0].id
+    section_id = offered()
     other = make_user('zoe', fullname='Albert Zoe')
     make_user('outsider')
     for user in (student, other):
@@ -825,8 +773,7 @@ def test_section_page_shows_the_progress_of_its_students(teaching, make_user, st
 def test_section_page_without_students(teaching):
     """ A section without students has no table of its exercises nor of its students, but says why.
     The one of its concepts tells the contents of the course that cover each one """
-    offer(teaching)
-    response = teaching.get(f'/section/{sections()[0].id}')
+    response = teaching.get(f'/section/{offered()}')
     assert response.text.count('The section has no students yet.') == 3
     assert response.text.count('data-progress') == 1
     assert section_progress(response, 'concepts')['students'] == []
@@ -835,8 +782,7 @@ def test_settings_of_the_section_page(teaching):
     """ The form of a section posts to the Settings tab of its page, which the server selects
     again when the form has errors, and the form of its assessment schemes to the Assessment tab,
     both tabs of the page """
-    offer(teaching)
-    section_id = sections()[0].id
+    section_id = offered()
     response = teaching.get(f'/section/{section_id}')
     assert selected_tab(response) == 'exercises'
     assert re.findall(r'role="?tab"? aria-controls="?(\w+)', response.text) == ['exercises',
@@ -858,8 +804,7 @@ def test_update_from_the_section_page(teaching, course_repo):
     its version of the course, with a button that updates it when the repo has a newer one, which
     comes back to the page. Updates from the home page, or with another value of return_to (never
     a URL), go back to the home page """
-    offer(teaching)
-    section_id = sections()[0].id
+    section_id = offered()
     response = teaching.get(f'/section/{section_id}')
     assert 'Code: <code>2026b11001</code>' in response.text
     assert 'Section 001 (2026-II)' not in response.text
@@ -891,21 +836,6 @@ def test_only_the_professor_sees_the_page_of_a_section(client, make_user, studen
     client.logout()
     assert client.get(f'/section/{section_id}').status_code == 302
 
-def test_taught_courses_offer_more_sections(teaching, course_repo):
-    """ The card of a taught course offers it in more sections, while its repo has it """
-    support.add_section(app)
-    offer_url = '/course/CI0112/section/new'
-    assert offer_url in support.course_lists(teaching.get('/'))['taught_courses']
-    course_repo.commit({ 'vygoj.json': '{}' })
-    taught = support.course_lists(teaching.get('/'))['taught_courses']
-    assert 'CI0112' in taught and offer_url not in taught
-
-def test_hidden_courses_cannot_be_offered(teaching, course_repo):
-    """ A course that its repo does not have anymore is not offered again """
-    support.add_section(app)
-    course_repo.commit({ 'vygoj.json': '{}' })
-    assert offer(teaching, number='2').status_code == 404
-
 # Enrollment ---------------------------------------------------------------------------------------
 
 def enroll(client, section_id: int, password: str = None):
@@ -926,11 +856,11 @@ def fixture_studying(client, student, course_repo):
     return client
 
 def test_enroll(studying, student, log_events):
-    """ A student enrolls in an open section, sees the course, and goes back to the list of
-    their enrolled courses in the home page """
-    section_id = support.add_section(app)
+    """ A student enrolls in an open section, sees the course, and goes back to the list of the free
+    courses in the home page """
+    section_id = support.add_section(app, self_enroll=True)
     response = enroll(studying, section_id)
-    assert response.status_code == 302 and response.location.endswith('/#enrolled_courses')
+    assert response.status_code == 302 and response.location.endswith('/#free_courses')
     assert enrollments() == [(student.id, section_id)]
     event = log_events('course_enroll')[0]
     assert event['data'] == { 'section_id': section_id } and event['section_code'] == '2026b00001'
@@ -944,8 +874,8 @@ def test_enroll_with_password(studying, student, log_events):
     assert f'/section/{section_id}/enroll' in page and 'la contraseña' not in page
     assert studying.get(f'/section/{section_id}').status_code == 403
     enroll(studying, section_id)
-    # A failed enrollment goes back to the list of the available courses
-    assert enroll(studying, section_id, 'dueño').location.endswith('/#available_courses')
+    # A failed enrollment goes back to the same list
+    assert enroll(studying, section_id, 'dueño').location.endswith('/#free_courses')
     enroll(studying, section_id, 'x' * 100000)
     assert enrollments() == []
     assert len(log_events('course_enroll_failed')) == 3
@@ -969,7 +899,8 @@ def test_enroll_limits(studying, student, log_events):
 
 def test_enroll_before_the_start_date(studying):
     """ Users enroll from the start date of the section """
-    section_id = support.add_section(app, start_date=TODAY + datetime.timedelta(days=1))
+    section_id = support.add_section(app, self_enroll=True,
+        start_date=TODAY + datetime.timedelta(days=1))
     enroll(studying, section_id)
     assert enrollments() == []
     assert any('opens on' in message for _, message in studying.flashes())
@@ -978,7 +909,7 @@ def test_enroll_before_the_start_date(studying):
     { 'end_date': TODAY - datetime.timedelta(days=1) }, { 'archive_date': TODAY }])
 def test_closed_sections(studying, fields):
     """ Closed sections do not exist for enrollments """
-    section_id = support.add_section(app, **fields)
+    section_id = support.add_section(app, **{ 'kind': 'free', 'self_enroll': True, **fields })
     assert enroll(studying, section_id).status_code == 404
     assert enroll(studying, 999).status_code == 404
     assert enrollments() == []
@@ -986,8 +917,8 @@ def test_closed_sections(studying, fields):
 def test_one_section_at_once(studying, student):
     """ A student enrolls in only one of the sections of a course that overlap, as the ones without
     dates do. The students who repeat a course are in test_repeated_courses.py """
-    first = support.add_section(app, number=1)
-    second = support.add_section(app, number=2)
+    first = support.add_section(app, self_enroll=True, number=1)
+    second = support.add_section(app, self_enroll=True, number=2)
     enroll(studying, first)
     enroll(studying, second)
     enroll(studying, first)
@@ -996,5 +927,5 @@ def test_one_section_at_once(studying, student):
 def test_visitors_do_not_enroll(client, course_repo):
     """ Visitors must log in to enroll """
     assert course_repo
-    section_id = support.add_section(app)
+    section_id = support.add_section(app, self_enroll=True)
     assert enroll(client, section_id).status_code == 401

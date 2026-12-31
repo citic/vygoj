@@ -1,11 +1,10 @@
-""" The end of a section before its time (#97): the page where its professors, an administrator, or
-who heads a unit that offers it delete the section, if none of its students has work of their own
-in it (courses/section_work.py), or archive it since today instead, so its students only read it
-(#96). A section with work is not deleted by anybody for now, and one of an offer of a unit only by
-who manages the unit, since its professors do not decide which sections exist. If somebody
-coordinates its course (courses/section_team.py), they archive it, not its professors. Only its
-professors see what each student did; the others see only the totals. See "Closing a section" in
-design/readme.adoc """
+""" The end of a section before its time (#97): the page where an administrator, or who heads a unit
+that offers it, deletes the section, if none of its students has work of their own in it
+(courses/section_work.py), or archives it since today instead, so its students only read it (#96).
+A section with work is not deleted by anybody for now. Its professors only archive it, since they do
+not decide which sections exist, and not even that if somebody else coordinates its course
+(courses/section_team.py). Only its professors see what each student did; the others see only the
+totals. See "Closing a section" in design/readme.adoc """
 import flask
 from flask_babel import gettext
 
@@ -43,7 +42,7 @@ class SectionRemovalController:
             'section_code': section_code(section),
             'work': work,
             'students': work.students() if team.teaches else None,
-            # Its professors only archive a section of an offer
+            # Its professors only archive it
             'may_delete': manages,
             # The unit whose sections the user was seeing, where the forms go back
             'unit': unit,
@@ -74,14 +73,10 @@ class SectionRemovalController:
             return flask.redirect(flask.url_for('get_section_removal', section_id=section_id,
                 unit=unit and unit.id))
         data = { 'section_id': section.id, **section.values(), 'commit': commit,
-            'students': work.enrolled, 'invitations': work.invited }
-        institution_id = None
-        if section.offer_id is not None:
-            data['offer_id'] = section.offer_id
-            institution_id = section.offered_course.institution_id
+            'students': work.enrolled, 'invitations': work.invited, 'offer_id': section.offer_id }
+        institution_id = section.institution_id
         delete_section(section)
-        if institution_id is not None:
-            delete_unused_courses(institution_id)
+        delete_unused_courses(institution_id)
         db.session.commit()
         release_version(repo_course, commit)
         log_event('section_delete', data, course=name, section_code=code)
@@ -115,18 +110,15 @@ class SectionRemovalController:
     @staticmethod
     def find_section(section_id: int, change: bool = False) -> tuple:
         """ Return the section of the given id with its team (SectionTeam), if the logged user may
-        archive it, and whether they may delete it: its professors, if no unit offers it, an
-        administrator, or who heads a unit that offers it or one that contains it. Who configures a
-        section of an offer, its professors or who coordinates its course, only archives it. Stop
-        the request with 404 if it does not exist, or with 403 if the user is none of them. The
-        units are locked if the request changes the section, so nobody changes it after losing the
-        unit """
+        archive it, and whether they may delete it: an administrator, or who heads a unit that
+        offers it or one that contains it. Who configures it, its professors or who coordinates its
+        course, only archives it. Stop the request with 404 if it does not exist, or with 403 if the
+        user is none of them. The units are locked if the request changes the section, so nobody
+        changes it after losing the unit """
         section = CourseSection.find(section_id)
         if section is None or not User.logged_id():
             flask.abort(404)
         team = SectionTeam(section)
-        if team.teaches and section.offer_id is None:
-            return team, True
         # A professor may head no unit
         access = UnitAccess(is_public=team.may_configure)
         if change and (access.is_admin or access.headed):

@@ -257,7 +257,7 @@ def test_code_of_the_unit(manager, school, units, log_events):
         with app.app_context():
             unit = AcademicUnit.find(unit_id)
             data = { 'name': unit.name, 'acronym': unit.acronym, 'parent_id': unit.parent_id or '',
-                'code': code }
+                'code': code, 'institution_type': unit.institution_type or '' }
         return manager.post(f'/unit/{unit_id}', data=data)
     assert send(units['EF'], ' 42a ').status_code == 302
     assert log_events('academic_unit')[-1]['data']['changes'] == { 'code': [None, '42a'] }

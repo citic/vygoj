@@ -27,7 +27,7 @@ from courses.repo_course import RepoCourse, parse_courses, sync_courses
 from courses.section_schedule import parse_schedule
 from db import db
 from degrees.degree import Degree, StudyPlan
-from degrees.plan_course import InstitutionCourse, PlanCourse, is_slot
+from degrees.plan_course import InstitutionCourse, PlanCourse, bare_code, is_slot
 from degrees.plan_emphasis import PlanEmphasis
 from offers.plan_offer import PlanOffer
 from offers.teaching_team import TeachingTeam
@@ -389,26 +389,78 @@ class CourseRepoBuilder:
         return sorted(ref.rpartition('/')[2] for ref in
             git(self.path, 'for-each-ref', '--format=%(refname)', 'refs/sections/').split())
 
+# The institution that offers the sections of add_section() without a unit, and the first id of the
+# rows that it makes for them, far from the ones that the tests add and know
+TEST_INSTITUTION = 'Test Institute'
+FIRST_MADE_ID = 9000
+
+def make_row(model, **fields):
+    """ Return a new row of the model that no test knows, with an id from FIRST_MADE_ID on """
+    row = model(id=max(FIRST_MADE_ID, (db.session.scalar(db.select(db.func.max(model.id))) or 0)
+        + 1), **fields)
+    db.session.add(row)
+    db.session.flush()
+    return row
+
+def make_offer(unit: AcademicUnit, kind: str, year: int, term: str) -> PlanOffer:
+    """ Return the published offer of the unit in the term with the sections of the kind that
+    add_section() makes, in a degree of its own """
+    institution_id = unit.institution().id
+    code, level = f'T{unit.id}-{kind}', 'bachelor' if kind == 'regular' else kind
+    degree = db.session.scalar(db.select(Degree).filter_by(unit_id=unit.id, level=level, **(
+        { 'code': code } if kind == 'regular' else {}))) or make_row(Degree, unit_id=unit.id,
+        institution_id=institution_id, code=code, level=level, title='Test degree')
+    plan = degree.plans[0] if degree.plans else make_row(StudyPlan, degree_id=degree.id,
+        code=code, start_year=2000)
+    offer = db.session.scalar(db.select(PlanOffer).filter_by(plan_id=plan.id, year=year,
+        term=term))
+    if offer is None:
+        offer = make_row(PlanOffer, plan_id=plan.id, year=year, term=term, duration='semester')
+        offer.publish(True)
+    return offer
+
 def add_section(app: flask.Flask, course: str = SAMPLE_COURSE, repo_id: int = None,
         **fields) -> int:
     """ Add a section of the prepared course, in the commit of its last pull, with the given
-    fields, as the form of the professor does, which keeps that commit in the clone, and return
-    its id. repo_id is the repo that it shows, the last one that has the course by default,
-    unit_ids are the units that offer it, whose institution is the one of the section, and
-    professor_ids the users who teach it, the owner of that repo by default """
+    fields, as its unit and the settings of its professor do, which keep that commit in the clone,
+    and return its id. repo_id is the repo that it shows, the last one that has the course by
+    default, unit_ids are the units that offer it, or else the institution of institution_id, or
+    TEST_INSTITUTION, and professor_ids the users who teach it, the owner of that repo by default.
+    The section is of a free course if it has self-enrollment or a password, which the ones of the
+    careers do not have """
     with app.app_context():
+        offering_id = fields.pop('institution_id', None)
         if fields.get('unit_ids'):
-            fields['institution_id'] = AcademicUnit.find(fields['unit_ids'][0]).institution().id
+            offering_id = fields['unit_ids'][0]
+        unit = AcademicUnit.find(offering_id) or db.session.scalar(
+            db.select(AcademicUnit).filter_by(name=TEST_INSTITUTION)) or make_row(AcademicUnit,
+            name=TEST_INSTITUTION, institution_type='private')
+        institution_id = unit.institution().id
         repo_course = next(row for row in RepoCourse.named(course)
             if repo_id in (None, row.repo_id))
-        fields.setdefault('professor_ids', [repo_course.repo.user_id])
-        section = CourseSection(course=repo_course, **{ 'duration': 'semester', 'weeks': 16,
-            'year': 2026, 'term': 'II', 'campus_code': 0, 'number': 1, 'modality': 'regular',
-            'currency': 'USD', 'commit': repo_course.commit, **fields })
+        fields = { 'duration': 'semester', 'weeks': 16, 'year': 2026, 'term': 'II',
+            'campus_code': 0, 'number': 1, 'modality': 'regular', 'currency': 'USD',
+            'commit': repo_course.commit, 'professor_ids': [repo_course.repo.user_id],
+            'kind': 'free' if fields.get('self_enroll') or fields.get('password') else 'regular',
+            'self_enroll': bool(fields.get('password')), **fields }
+        offered_course = next((row for row in db.session.scalars(db.select(InstitutionCourse)
+            .filter_by(institution_id=institution_id)) if bare_code(row.code)
+            == bare_code(course)), None) or make_row(InstitutionCourse, code=course, name=course,
+            institution_id=institution_id, unit_id=unit.id)
+        section = CourseSection(course=repo_course, institution_id=institution_id,
+            offer=make_offer(unit, fields['kind'], fields['year'], fields['term']),
+            offered_course=offered_course, **fields)
         repo_course.repo.clone().keep_commit(section.commit)
         db.session.add(section)
         db.session.commit()
         return section.id
+
+def take_repo(app: flask.Flask, section_id: int):
+    """ Leave the section without a repo, as the unit made it """
+    with app.app_context():
+        section = db.session.get(CourseSection, section_id)
+        section.course = section.commit = None
+        db.session.commit()
 
 # The fields of an open section of the sample course, which students join at any time, and of the
 # one of the term of today, which a student may take at once (#244), and their codes
@@ -560,8 +612,7 @@ def open_team_sections(app: flask.Flask):
     """ Make the sections of add_team_sections() complementary, with their team, so they may have
     self-enrollment and passwords, which the ones of the careers do not """
     with app.app_context():
-        db.session.execute(db.update(CourseSection).where(CourseSection.offer_id.is_not(None))
-            .values(kind='complementary'))
+        db.session.execute(db.update(CourseSection).values(kind='complementary'))
         db.session.execute(db.update(TeachingTeam).values(kind='complementary'))
         db.session.commit()
 
@@ -701,7 +752,6 @@ PAGES = {
     'professor': ['/', '/user', '/user/resume', '/user/{professor_id}', '/user/{student_id}',
         '/course/CI0112', '/problem/CI0112/sum',
         '/problem/CI0112/echo', '/problem/CI0112/picture', '/page/CI0112/cursors',
-        '/course/CI0112/section/new',
         '/section/{section_id}', '/section/{section_id}/signatures',
         '/section/{section_id}/delete', '/section/{assigned_id}', '/section/{assigned_id}/delete',
         '/section/{section_id}/student/{student_id}',
@@ -738,9 +788,13 @@ def page_language(response) -> str | None:
 def cells(response, name: str, tag: str = 'td') -> list:
     """ Return the texts of the cells (td, or th) of the given class in the tables of the page,
     e.g. the usernames of the users page """
+    return cells_of(response.text, name, tag)
+
+def cells_of(text: str, name: str, tag: str = 'td') -> list:
+    """ Return the texts of the cells of the given class (cells()) in a part of a page """
     pattern = rf'<{tag} [^>]*class="?{name}"?[^>]*>(.*?)</{tag}>'
-    return [html.unescape(re.sub('<[^>]*>', '', text)).strip()
-        for text in re.findall(pattern, response.text, re.DOTALL)]
+    return [html.unescape(re.sub('<[^>]*>', '', cell)).strip()
+        for cell in re.findall(pattern, text, re.DOTALL)]
 
 def count_queries(app: flask.Flask, request) -> int:
     """ Return the number of statements that the database runs in the call of the function, which

@@ -45,11 +45,11 @@ def test_unsaved_changes(page: Page, professor, student, course_repo): # pylint:
     answers, texts = answer_dialogs(page)
     log_in(page, professor)
     open_settings(page, section_id)
-    page.fill('#section_form [name=campus]', 'Sede Central')
+    page.fill('#section_form [name=cost]', '25')
     page.fill('#assistant_user', student.username)
     page.click('.add_assistant button')
     assert len(texts) == 1
-    expect(page.locator('#section_form [name=campus]')).to_have_value('Sede Central')
+    expect(page.locator('#section_form [name=cost]')).to_have_value('25')
     assert support.count(app, SectionAssistant) == 0
     answers.append(True)
     page.click('.add_assistant button')

@@ -68,11 +68,10 @@ def section_order(data: CourseSection | CourseGrade) -> tuple:
 
 def course_taken(data: CourseSection | CourseGrade, courses: dict) -> int | None:
     """ Return the id of the course of a section, or of the copy of a deleted one, among the given
-    ones (course_index()), or None if it is not one of them: the one that the unit offered, or else,
-    in the sections that the professors offer by themselves, the one with the code of theirs,
-    however they write it """
-    offered_id = data.offered_course_id if isinstance(data, CourseSection) else None
-    return courses.get(offered_id) or courses.get(bare_code(data.course_name))
+    ones (course_index()), or None if it is not one of them: the one that the unit offered, or the
+    one with the name of the deleted section, whose grade does not remember more """
+    return courses.get(data.offered_course_id if isinstance(data, CourseSection)
+        else bare_code(data.course_name))
 
 def course_index(courses: list) -> dict:
     """ Return the ids of the courses (InstitutionCourse) by themselves and by their codes, for

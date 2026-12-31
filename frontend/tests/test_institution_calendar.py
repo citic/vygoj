@@ -201,7 +201,7 @@ def test_sections_that_are_listed(manager, dated_section, monkeypatch):
     other = support.add_unit(app, 'Universidad Nacional')
     for number, data in enumerate(({ 'institution_id': other, 'start_date': start },
             { 'institution_id': 1, 'start_date': start - 80 * WEEK, 'end_date': start - 60 * WEEK },
-            { 'institution_id': 1 }, { 'start_date': start }), 2):
+            { 'institution_id': 1 }), 2):
         support.add_section(app, number=number, **data)
     always = fields(('Yearly', '2000-01-02', '2000-04-29', True), ('Yearly', '2000-04-30',
         '2000-08-26', True), ('Yearly', '2000-08-27', '2000-12-23', True))

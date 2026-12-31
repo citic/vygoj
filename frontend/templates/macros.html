@@ -107,12 +107,6 @@
                   </article>
 {%- endmacro %}
 
-{#- Offer, the quiet icon of a card of a course of a professor (prepared or taught), which opens the
-    form of a new section of the course, with the repo of the card if several ones have it #}
-{%- macro course_offer(entry) %}
-                        <a class="offer button small quiet action material-symbols-outlined" href="{{ url_for('offer_course', name=entry.course.name, **version_args(entry.version)) }}" title="{{ _('Offer') }}" aria-label="{{ _('Offer %(name)s in new sections', name=entry.course.name) }}">add_circle</a>
-{%- endmacro %}
-
 {#- The question before the update of a section to the last pull of its repo, or of the given number
     of sections of its course, which the coordinator updates at once #}
 {%- macro update_question(section, name, count=1) -%}

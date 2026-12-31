@@ -215,14 +215,17 @@ def test_professor_routes(client, student):
         .status_code == 403
 
 def test_sections_of_other_professors(client, make_user, course_repo, log_events):
-    """ A professor cannot offer, edit, nor update the course of another professor """
+    """ A professor sees neither the course nor the sections of another professor, nor changes them
+    """
     assert course_repo
     client.login(make_user('other', roles=('professor',)))
-    assert client.get('/course/CI0112/section/new').status_code == 403
-    assert client.post('/course/CI0112/section/new', data={ 'number': '1' }).status_code == 403
+    section_id = support.add_section(client.application)
+    assert client.get(f'/section/{section_id}').status_code == 403
+    for action in ('', '/update', '/archive', '/delete'):
+        assert client.post(f'/section/{section_id}{action}').status_code == 403, action
     assert client.get('/course/CI0112').status_code == 404
     assert client.get('/problem/CI0112/sum').status_code == 404
-    assert not log_events('section_create')
+    assert not log_events('section_edit') and not log_events('section_delete')
 
 # Identifiers out of the range of the integer columns of PostgreSQL. Routes take them as <int:...>
 TOO_LARGE_IDS = ['2147483648', '99999999999999999999', '0']

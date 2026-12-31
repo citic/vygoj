@@ -1,11 +1,11 @@
 import _ from './i18n.js';
 import SearchField from './search-field.js';
 
-// A field of several items that the user finds and chooses one by one, e.g. the academic units that
-// offer a section (section/section-units.js), and its professors (admin/section-professors.js),
-// which extend it. Choosing an item, {id, name, place}, adds it to its list, before the text or
-// below it, as the page has it, with a button that removes it, up to data-max items. Each one goes
-// in a hidden field
+// A field of several items that the user finds and chooses one by one, e.g. the professors of a
+// section (admin/section-professors.js), and the degrees that it is reserved for
+// (admin/reserved-degrees.js), which extend it. Choosing an item, {id, name, place}, adds it to its
+// list, before the text or below it, as the page has it, with a button that removes it, up to
+// data-max items. Each one goes in a hidden field
 export default class ChosenField extends SearchField {
   // The element of the field, HTMLElement, the list of the chosen items, HTMLUListElement, and the
   // messages, HTMLOutputElement

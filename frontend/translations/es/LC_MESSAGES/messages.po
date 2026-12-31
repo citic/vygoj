@@ -109,14 +109,6 @@ msgstr ""
 " cambia la evaluación de sus grupos: solicítele cualquier cambio."
 
 #, python-format
-msgid ""
-"%(coordinator)s coordinates the course, so only they will change the "
-"settings of the section."
-msgstr ""
-"%(coordinator)s coordina el curso, así que será la única persona que "
-"cambie la configuración del grupo."
-
-#, python-format
 msgid "%(count)s versions"
 msgstr "%(count)s versiones"
 
@@ -361,14 +353,6 @@ msgstr "%(menu)s, cierran pronto: %(count)s"
 #, python-format
 msgid "%(month)s-%(day)s"
 msgstr "%(day)s-%(month)s"
-
-#, python-format
-msgid ""
-"%(name)s already has a section %(number)s in the offer. Change the number"
-" of that one first."
-msgstr ""
-"%(name)s ya tiene un grupo %(number)s en la oferta. Cambie primero el "
-"número de ese grupo."
 
 #, python-format
 msgid ""
@@ -696,12 +680,9 @@ msgstr "%(unit)s se eliminó."
 
 #, python-format
 msgid ""
-"%(unit)s offers this section of %(course)s, so only it changes the year, "
-"term, institution, units, campus, number, and schedule of the section."
-msgstr ""
-"%(unit)s oferta este grupo de %(course)s, por lo que solo ella cambia el "
-"año, el ciclo, la institución, las unidades, la sede, el número y el "
-"horario del grupo."
+"%(unit)s offers this section of %(course)s, and only it changes these "
+"data:"
+msgstr "%(unit)s ofrece este grupo de %(course)s, y solo ella cambia estos datos:"
 
 #, python-format
 msgid ""
@@ -758,9 +739,6 @@ msgid ""
 msgstr ""
 "%(version)s juzga este problema de otra manera, por lo que sus "
 "ejecuciones aquí no cambian su calificación."
-
-msgid "(No institution)"
-msgstr "(Sin institución)"
 
 msgid "(No repository)"
 msgstr "(Sin repositorio)"
@@ -948,10 +926,6 @@ msgid "A section has at most %(max)d professors."
 msgstr "Un grupo tiene a lo sumo %(max)d docentes."
 
 #, python-format
-msgid "A section has at most %(max)s academic units."
-msgstr "Un grupo tiene a lo sumo %(max)s unidades académicas."
-
-#, python-format
 msgid "A section has at most %(max)s professors."
 msgstr "Un grupo tiene a lo sumo %(max)s docentes."
 
@@ -962,9 +936,6 @@ msgstr "Un grupo se reserva para a lo sumo %(max)d carreras."
 #, python-format
 msgid "A section is reserved for at most %(max)s degrees."
 msgstr "Un grupo se reserva para a lo sumo %(max)s carreras."
-
-msgid "A section number is repeated."
-msgstr "Un número de grupo está repetido."
 
 msgid ""
 "A solid arrow goes from a requisite to the course that needs it, and a "
@@ -1233,23 +1204,6 @@ msgstr "Agregar repositorio"
 msgid "Add section %(number)s of %(name)s"
 msgstr "Agregar el grupo %(number)s de %(name)s"
 
-#, python-format
-msgid "Add section %(number)s of %(name)s to the offer"
-msgstr "Incorporar el grupo %(number)s de %(name)s a la oferta"
-
-#, python-format
-msgid ""
-"Add section %(number)s of %(name)s to the offer? It keeps its students, "
-"grades, repository, and settings. From then on, the unit decides its "
-"number, schedule, and professors. The section cannot leave the offer, and"
-" its professors may archive it, but not delete it."
-msgstr ""
-"¿Incorporar el grupo %(number)s de %(name)s a la oferta? Conserva sus "
-"estudiantes, calificaciones, repositorio y configuración. A partir de "
-"entonces, la unidad decide su número, horario y docentes. El grupo no "
-"puede salir de la oferta, y sus docentes pueden archivarlo, pero no "
-"eliminarlo."
-
 msgid "Add students"
 msgstr "Agregar estudiantes"
 
@@ -1269,9 +1223,6 @@ msgstr ""
 "Agregue esta clave pública a sus repositorios en su servicio de Git (p. "
 "ej. una deploy key en GitHub): con acceso de escritura al origen de su "
 "repositorio de estudiante, y de lectura a sus repositorios de docente."
-
-msgid "Add to the offer"
-msgstr "Incorporar a la oferta"
 
 msgid "Add units, and choose their heads, who manage them in the same way."
 msgstr ""
@@ -1328,19 +1279,6 @@ msgid "Also change the period of section %(numbers)s, which has the same one"
 msgid_plural "Also change the period of sections %(numbers)s, which have the same one"
 msgstr[0] "Cambiar también el periodo del grupo %(numbers)s, que tiene el mismo"
 msgstr[1] "Cambiar también el periodo de los grupos %(numbers)s, que tienen el mismo"
-
-msgid "An academic unit is repeated."
-msgstr "Una unidad académica está repetida."
-
-msgid ""
-"An academic unit was deleted, or it is not of the institution. Choose the"
-" units again."
-msgstr ""
-"Una unidad académica fue eliminada, o no es de la institución. Escoja las"
-" unidades de nuevo."
-
-msgid "An academic unit was deleted. Choose the units again."
-msgstr "Una unidad académica fue eliminada. Escoja las unidades de nuevo."
 
 msgid ""
 "An active professor who teaches no section of the unit, neither now nor "
@@ -1809,9 +1747,6 @@ msgstr "Elija una escala"
 msgid "Choose a scale of the list."
 msgstr "Elija una escala de la lista."
 
-msgid "Choose a unit in the list, or empty the text"
-msgstr "Escoja una unidad de la lista, o borre el texto"
-
 msgid "Choose an academic unit in the list."
 msgstr "Escoja una unidad académica de la lista."
 
@@ -1823,10 +1758,6 @@ msgstr "Elija una opción de cada pregunta."
 
 msgid "Choose at least one method of enrollment."
 msgstr "Elija al menos un método de inscripción."
-
-#, python-format
-msgid "Choose at most %(max)d academic units."
-msgstr "Escoja a lo sumo %(max)d unidades académicas."
 
 msgid "Choose none if the course is common to all of them"
 msgstr "No marque ninguno si el curso es común a todos"
@@ -2040,12 +1971,6 @@ msgstr "Cuentan"
 
 msgid "Course"
 msgstr "Curso"
-
-#, python-format
-msgid "Course %(name)s offered in section %(numbers)s."
-msgid_plural "Course %(name)s offered in sections %(numbers)s."
-msgstr[0] "Curso %(name)s ofrecido en el grupo %(numbers)s."
-msgstr[1] "Curso %(name)s ofrecido en los grupos %(numbers)s."
 
 msgid "Course assistant"
 msgstr "Asistente de curso"
@@ -2837,16 +2762,6 @@ msgstr "Gratuito"
 msgid "From %(date)s"
 msgstr "Desde el %(date)s"
 
-msgid "From 001 to 999."
-msgstr "De 001 a 999."
-
-msgid ""
-"From 001 to 999. Write several numbers separated by spaces to offer "
-"several sections at once, e.g. 003 005 006."
-msgstr ""
-"De 001 a 999. Escriba varios números separados por espacios para ofrecer "
-"varios grupos a la vez, p. ej. 003 005 006."
-
 msgid ""
 "From this date, students may enroll in the section. The end and archive "
 "dates are estimated from it and the duration."
@@ -3025,6 +2940,13 @@ msgstr "Lo imparto"
 
 msgid "I trust this computer (it is my personal device)"
 msgstr "Confío en esta computadora (es mi dispositivo personal)"
+
+msgid ""
+"If no unit offers your courses, you may offer them in an institution of "
+"your own."
+msgstr ""
+"Si ninguna unidad ofrece sus cursos, puede ofrecerlos en una institución "
+"propia."
 
 msgid "If you accept it"
 msgstr "Si la acepta"
@@ -3853,13 +3775,6 @@ msgstr ""
 msgid "No term"
 msgstr "Sin ciclo"
 
-msgid ""
-"No unit of the institution has this name or acronym. Ask its "
-"administrators to add it."
-msgstr ""
-"Ninguna unidad de la institución tiene este nombre o estas siglas. Pida a"
-" los administradores que la agreguen."
-
 msgid "No user matches the search."
 msgstr "Ningún usuario coincide con la búsqueda."
 
@@ -3979,17 +3894,6 @@ msgstr "Cantidad de firmas"
 msgid "Observations"
 msgstr "Observaciones"
 
-msgid "Offer"
-msgstr "Ofrecer"
-
-#, python-format
-msgid "Offer %(name)s in a new section"
-msgstr "Ofrecer %(name)s en un grupo nuevo"
-
-#, python-format
-msgid "Offer %(name)s in new sections"
-msgstr "Ofrecer %(name)s en grupos nuevos"
-
 #, python-format
 msgid "Offer %(offer)s of plan %(plan)s deleted."
 msgstr "Oferta %(offer)s del plan %(plan)s eliminada."
@@ -4024,6 +3928,9 @@ msgid ""
 msgstr ""
 "Ofrecer cursos en ella, que los estudiantes ven, y admitir estudiantes en"
 " sus carreras."
+
+msgid "Offered by"
+msgstr "Ofrecido por"
 
 msgid "On leave"
 msgstr "Con permiso"
@@ -4086,13 +3993,6 @@ msgstr "Se muestran solo las %(count)s más antiguas."
 
 msgid "Only the best tasks of each student count; empty: all of them"
 msgstr "Solo cuentan las mejores actividades de cada estudiante; vacío: todas"
-
-msgid ""
-"Only the students with the course in their study plan will enroll in it "
-"by themselves, without a password."
-msgstr ""
-"Solo los estudiantes con el curso en su plan de estudios podrán "
-"matricularlo por su cuenta, sin contraseña."
 
 msgid "Only the study plans of the degrees that students complete have students."
 msgstr "Solo tienen estudiantes los planes de estudio de las carreras."
@@ -4168,12 +4068,6 @@ msgstr "Abre ahora"
 msgid "Optional"
 msgstr "Opcional"
 
-msgid "Optional, e.g. for an indefinite section."
-msgstr "Opcional, p. ej. para un grupo indefinido."
-
-msgid "Optional."
-msgstr "Opcional."
-
 msgid ""
 "Optional. Claim that tells professors from students, e.g. groups or "
 "realm_access.roles"
@@ -4191,23 +4085,11 @@ msgstr ""
 "fecha de finalización, el grupo está disponible permanentemente."
 
 msgid ""
-"Optional. From 00 to 99, e.g. 11 for Sede Rodrigo Facio. With the year, "
-"term, and number, it makes the code of the section, which names the "
-"folders of the solutions of its students."
-msgstr ""
-"Opcional. De 00 a 99, p. ej. 11 para la Sede Rodrigo Facio. Con el año, "
-"el ciclo y el número forma el código del grupo, que nombra las carpetas "
-"de las soluciones de sus estudiantes."
-
-msgid ""
 "Optional. From this date, the course becomes read-only: students cannot "
 "do activities or assignments anymore."
 msgstr ""
 "Opcional. A partir de esta fecha el curso pasará a sólo consulta y no se "
 "podrán realizar actividades o asignaciones."
-
-msgid "Optional. Its calendar tells the weeks without lessons."
-msgstr "Opcional. Su calendario indica las semanas sin lecciones."
 
 msgid ""
 "Optional. JPEG, PNG, WebP, or AVIF, shown whole in a rectangle. Without a"
@@ -4283,18 +4165,6 @@ msgid ""
 msgstr ""
 "Opcional. El lugar donde está la unidad, que toman los grupos que ella "
 "oferta. Sin él, el de la unidad más cercana que la contiene."
-
-msgid ""
-"Optional. The units of the institution that offer the section, e.g. a "
-"school or its programs. Write the name or acronym of each one, and choose"
-" it. The logo of the first one represents the section. A unit may add the"
-" section to its offer of courses, and then it manages the section."
-msgstr ""
-"Opcional. Las unidades de la institución que imparten el grupo, por "
-"ejemplo una escuela o sus carreras. Escriba el nombre o las siglas de "
-"cada una, y escójala. El logotipo de la primera representa al grupo. Una "
-"unidad puede incorporar el grupo a su oferta de cursos, y entonces lo "
-"administra."
 
 msgid ""
 "Optional. What helps the administrator to accept it, e.g. which courses "
@@ -4582,14 +4452,6 @@ msgid ""
 "%(names)s."
 msgstr "Docentes del grupo, todos con los mismos permisos: %(names)s."
 
-msgid ""
-"Professors offer these sections by themselves, and chose this unit in "
-"their settings. Add them to the offer to manage them with the others."
-msgstr ""
-"Los docentes ofrecen estos grupos por su cuenta y escogieron esta unidad "
-"en la configuración. Incorpórelos a la oferta para administrarlos junto "
-"con los demás."
-
 #, python-format
 msgid "Professors: %(names)s"
 msgstr "Docentes: %(names)s"
@@ -4651,16 +4513,6 @@ msgid "Publish offer %(offer)s of plan %(plan)s? Everybody will see it."
 msgstr ""
 "¿Publicar la oferta %(offer)s del plan %(plan)s? Todas las personas la "
 "verán."
-
-msgid ""
-"Publish the offer before you add the sections of the professors, so their"
-" students do not lose them."
-msgstr ""
-"Publique la oferta antes de incorporar los grupos de los docentes, para "
-"que sus estudiantes no los pierdan."
-
-msgid "Publish the offer first, so their students do not lose them."
-msgstr "Publique primero la oferta, para que sus estudiantes no los pierdan."
 
 msgid "Published"
 msgstr "Publicada"
@@ -5329,12 +5181,6 @@ msgstr[1] ""
 msgid "Section number"
 msgstr "Número de grupo"
 
-msgid "Section numbers"
-msgstr "Números de grupo"
-
-msgid "Section numbers go from 001 to 999."
-msgstr "Los números de grupo van de 001 a 999."
-
 msgid "Sections"
 msgstr "Grupos"
 
@@ -5345,9 +5191,6 @@ msgstr "Grupos de %(name)s"
 #, python-format
 msgid "Sections of %(unit)s"
 msgstr "Grupos de %(unit)s"
-
-msgid "Sections of the professors"
-msgstr "Grupos de los docentes"
 
 #, python-format
 msgid ""
@@ -6360,10 +6203,6 @@ msgstr "Los correquisitos del curso, y los cursos que lo tienen como correquisit
 msgid "The course %(name)s has another section with this number."
 msgstr "El curso %(name)s tiene otro grupo con este número."
 
-#, python-format
-msgid "The course %(name)s has too many sections."
-msgstr "El curso %(name)s tiene demasiados grupos."
-
 msgid ""
 "The course as the last pull of its repository left it, with the dates of "
 "its plan"
@@ -6378,27 +6217,6 @@ msgid ""
 msgstr ""
 "El curso como quedó en el último Pull del repositorio %(repo)s, con las "
 "fechas de su plan"
-
-#, python-format
-msgid ""
-"The course has another section with the number %(numbers)s in the same "
-"year, term, and campus code, maybe of another professor."
-msgid_plural ""
-"The course has other sections with the numbers %(numbers)s in the same "
-"year, term, and campus code, maybe of other professors."
-msgstr[0] ""
-"El curso tiene otro grupo con el número %(numbers)s en el mismo año, "
-"ciclo y código de recinto, quizá de otro docente."
-msgstr[1] ""
-"El curso tiene otros grupos con los números %(numbers)s en el mismo año, "
-"ciclo y código de recinto, quizá de otros docentes."
-
-msgid ""
-"The course has another section with this number in the same year, term, "
-"and campus code, maybe of another professor."
-msgstr ""
-"El curso tiene otro grupo con este número en el mismo año, ciclo y código"
-" de recinto, quizá de otro docente."
 
 msgid "The course has another section with this number."
 msgstr "El curso tiene otro grupo con este número."
@@ -6935,13 +6753,6 @@ msgstr ""
 
 msgid ""
 "The one with the contents and exercises that the students see, of your "
-"professor repositories with this course."
-msgstr ""
-"El que tiene los contenidos y ejercicios que ven los estudiantes, de sus "
-"repositorios de docente con este curso."
-
-msgid ""
-"The one with the contents and exercises that the students see, of your "
 "professor repositories with this course. Without one, the section only "
 "has the assessments that you grade by other means."
 msgstr ""
@@ -7392,15 +7203,6 @@ msgstr "El grupo aún no tiene estudiantes."
 msgid "The section has or had students, so its number does not change."
 msgstr "El grupo tiene o tuvo estudiantes, así que su número no cambia."
 
-msgid ""
-"The section has or had students, so its year, term, campus code, and "
-"number cannot change: they make its code, which names the folders of "
-"their solutions."
-msgstr ""
-"El grupo tiene o tuvo estudiantes, por lo que su año, ciclo, código de "
-"recinto y número no se pueden cambiar: forman su código, que da nombre a "
-"las carpetas de sus soluciones."
-
 msgid "The section is already archived"
 msgstr "El grupo ya está archivado"
 
@@ -7646,9 +7448,6 @@ msgstr "La unidad no ha publicado su oferta de cursos."
 msgid "The unit has not published its professors."
 msgstr "La unidad no ha publicado su cuerpo docente."
 
-msgid "The unit is already in the list."
-msgstr "La unidad ya está en la lista."
-
 msgid "The unit offers no degrees."
 msgstr "La unidad no ofrece carreras."
 
@@ -7656,9 +7455,6 @@ msgid "The unit that contains it. The units inside it move with it."
 msgstr ""
 "La unidad que la contiene. Las unidades que tiene dentro se mueven con "
 "ella."
-
-msgid "The units could not be searched. Try again later."
-msgstr "No se pudieron buscar las unidades. Intente de nuevo más tarde."
 
 #, python-format
 msgid "The units of an institution have at most %(levels)d levels."
@@ -7852,11 +7648,11 @@ msgstr ""
 
 #, python-format
 msgid ""
-"These sections were not copied, because a professor already offers others"
-" with their numbers in the term: %(sections)s."
+"These sections were not copied, because others of courses with the same "
+"name already have their numbers in the term: %(sections)s."
 msgstr ""
-"Estos grupos no se copiaron, porque un docente ya ofrece otros con sus "
-"números en el ciclo: %(sections)s."
+"Estos grupos no se copiaron, porque otros de cursos con el mismo nombre "
+"ya tienen sus números en el ciclo: %(sections)s."
 
 #, python-format
 msgid ""
@@ -7893,9 +7689,6 @@ msgstr "Este curso lo imparte %(unit)s, la única unidad que puede cambiarlo."
 
 msgid "This field is required."
 msgstr "Este campo es obligatorio."
-
-msgid "This institution was deleted. Choose another one."
-msgstr "Esta institución fue eliminada. Escoja otra."
 
 msgid "This page has no information yet."
 msgstr "Esta página aún no tiene información."
@@ -7984,6 +7777,16 @@ msgstr[1] ""
 " o tuvieron estudiantes, cuyo trabajo se guarda con el nombre %(old)s. "
 "Escoja un repositorio que use ese nombre."
 
+#, python-format
+msgid ""
+"This repository names the course %(name)s, which has another section with"
+" the same number in the same year, term, and campus code. Choose a "
+"repository that uses the name %(old)s."
+msgstr ""
+"Este repositorio llama %(name)s al curso, que ya tiene otro grupo con el "
+"mismo número en el mismo año, ciclo y código de sede. Escoja un "
+"repositorio que use el nombre %(old)s."
+
 msgid "This rubric or scale is read only: copy it to change it."
 msgstr "Esta rúbrica o escala es de solo lectura: cópiela para cambiarla."
 
@@ -7992,13 +7795,6 @@ msgstr "Este currículo está vacío."
 
 msgid "This scheme is read only: copy it to change it."
 msgstr "Este esquema es de solo lectura: cópielo para cambiarlo."
-
-msgid ""
-"This section can no longer be added to the offer, because something "
-"changed meanwhile. Reload the page."
-msgstr ""
-"Este grupo ya no se puede incorporar a la oferta, porque algo cambió "
-"mientras tanto. Recargue la página."
 
 msgid ""
 "This section has no contents in VygOJ, and its professor has not added "
@@ -8258,13 +8054,13 @@ msgstr "Usuario %(username)s suspendido."
 
 #, python-format
 msgid ""
-"User %(username)s was not deleted, because their courses have sections of"
-" other professors, which would be deleted too: %(sections)s. Suspend the "
-"user instead."
+"User %(username)s was not deleted, because sections of other professors "
+"show their courses, and would lose their contents: %(sections)s. Suspend "
+"the user instead."
 msgstr ""
-"No se eliminó al usuario %(username)s, porque sus cursos tienen grupos de"
-" otros docentes, que se eliminarían también: %(sections)s. En su lugar, "
-"suspenda al usuario."
+"El usuario %(username)s no se eliminó, porque hay grupos de otros "
+"docentes que muestran sus cursos y perderían los contenidos: "
+"%(sections)s. Mejor suspéndalo."
 
 msgid "User credentials"
 msgstr "Credenciales del usuario"
@@ -8704,10 +8500,6 @@ msgid_plural "Write at most %(num)d rows."
 msgstr[0] "Escriba a lo sumo %(num)d fila."
 msgstr[1] "Escriba a lo sumo %(num)d filas."
 
-#, python-format
-msgid "Write at most %(num)d section numbers."
-msgstr "Escriba a lo sumo %(num)d números de grupo."
-
 msgid "Write it in your preferences"
 msgstr "Escríbalo en sus preferencias"
 
@@ -8716,17 +8508,6 @@ msgstr "Escriba más letras para encontrar otras carreras."
 
 msgid "Write more letters to find other people."
 msgstr "Escriba más letras para encontrar a otras personas."
-
-msgid "Write more letters to find other units."
-msgstr "Escriba más letras para encontrar otras unidades."
-
-msgid "Write numbers of up to 3 digits separated by spaces, e.g. 003 005 006."
-msgstr ""
-"Escriba números de hasta 3 dígitos separados por espacios, p. ej. 003 005"
-" 006."
-
-msgid "Write one section number."
-msgstr "Escriba un solo número de grupo."
 
 msgid "Write scopes separated by spaces, including openid"
 msgstr "Escriba scopes separados por espacios, incluido openid"
@@ -8918,8 +8699,12 @@ msgstr ""
 "Usted no administra esta unidad, por lo que no puede pasarle un curso de "
 "%(unit)s."
 
-msgid "You do not teach any section yet: offer one of your prepared courses."
-msgstr "Aún no imparte ningún grupo: ofrezca uno de sus cursos preparados."
+msgid ""
+"You do not teach any section yet: the academic units assign them to you "
+"in their offers of courses."
+msgstr ""
+"Todavía no imparte ningún grupo: las unidades académicas se los asignan "
+"en sus ofertas de cursos."
 
 msgid ""
 "You entered another section of this course in another tab. Reload the "
@@ -9161,6 +8946,15 @@ msgid ""
 msgstr ""
 "Sus estudiantes tienen calificaciones en estos contenidos, que el nuevo "
 "repositorio no tiene. No contarán en el grupo, pero se conservan:"
+
+msgid ""
+"Your students see a prepared course in the sections that an academic unit"
+" assigns to you in its offer of courses: choose the repository in the "
+"settings of each one."
+msgstr ""
+"Sus estudiantes ven un curso preparado en los grupos que una unidad "
+"académica le asigna en su oferta de cursos: escoja el repositorio en la "
+"configuración de cada uno."
 
 #, python-format
 msgid "Yours: %(count)s"
@@ -11713,4 +11507,339 @@ msgstr ""
 #~ "opcionalmente acronym (siglas), code (código),"
 #~ " website (sitio web) y logo (la "
 #~ "dirección de una imagen)."
+
+#~ msgid ""
+#~ "%(coordinator)s coordinates the course, so "
+#~ "only they will change the settings "
+#~ "of the section."
+#~ msgstr ""
+#~ "%(coordinator)s coordina el curso, así "
+#~ "que será la única persona que "
+#~ "cambie la configuración del grupo."
+
+#~ msgid ""
+#~ "%(name)s already has a section "
+#~ "%(number)s in the offer. Change the "
+#~ "number of that one first."
+#~ msgstr ""
+#~ "%(name)s ya tiene un grupo %(number)s"
+#~ " en la oferta. Cambie primero el "
+#~ "número de ese grupo."
+
+#~ msgid ""
+#~ "%(unit)s offers this section of "
+#~ "%(course)s, so only it changes the "
+#~ "year, term, institution, units, campus, "
+#~ "number, and schedule of the section."
+#~ msgstr ""
+#~ "%(unit)s oferta este grupo de "
+#~ "%(course)s, por lo que solo ella "
+#~ "cambia el año, el ciclo, la "
+#~ "institución, las unidades, la sede, el"
+#~ " número y el horario del grupo."
+
+#~ msgid "(No institution)"
+#~ msgstr "(Sin institución)"
+
+#~ msgid "A section has at most %(max)s academic units."
+#~ msgstr "Un grupo tiene a lo sumo %(max)s unidades académicas."
+
+#~ msgid "A section number is repeated."
+#~ msgstr "Un número de grupo está repetido."
+
+#~ msgid "Add section %(number)s of %(name)s to the offer"
+#~ msgstr "Incorporar el grupo %(number)s de %(name)s a la oferta"
+
+#~ msgid ""
+#~ "Add section %(number)s of %(name)s to"
+#~ " the offer? It keeps its students,"
+#~ " grades, repository, and settings. From "
+#~ "then on, the unit decides its "
+#~ "number, schedule, and professors. The "
+#~ "section cannot leave the offer, and "
+#~ "its professors may archive it, but "
+#~ "not delete it."
+#~ msgstr ""
+#~ "¿Incorporar el grupo %(number)s de "
+#~ "%(name)s a la oferta? Conserva sus "
+#~ "estudiantes, calificaciones, repositorio y "
+#~ "configuración. A partir de entonces, la"
+#~ " unidad decide su número, horario y"
+#~ " docentes. El grupo no puede salir"
+#~ " de la oferta, y sus docentes "
+#~ "pueden archivarlo, pero no eliminarlo."
+
+#~ msgid "Add to the offer"
+#~ msgstr "Incorporar a la oferta"
+
+#~ msgid "An academic unit is repeated."
+#~ msgstr "Una unidad académica está repetida."
+
+#~ msgid ""
+#~ "An academic unit was deleted, or "
+#~ "it is not of the institution. "
+#~ "Choose the units again."
+#~ msgstr ""
+#~ "Una unidad académica fue eliminada, o"
+#~ " no es de la institución. Escoja "
+#~ "las unidades de nuevo."
+
+#~ msgid "An academic unit was deleted. Choose the units again."
+#~ msgstr "Una unidad académica fue eliminada. Escoja las unidades de nuevo."
+
+#~ msgid "Choose a unit in the list, or empty the text"
+#~ msgstr "Escoja una unidad de la lista, o borre el texto"
+
+#~ msgid "Choose at most %(max)d academic units."
+#~ msgstr "Escoja a lo sumo %(max)d unidades académicas."
+
+#~ msgid "Course %(name)s offered in section %(numbers)s."
+#~ msgid_plural "Course %(name)s offered in sections %(numbers)s."
+#~ msgstr[0] "Curso %(name)s ofrecido en el grupo %(numbers)s."
+#~ msgstr[1] "Curso %(name)s ofrecido en los grupos %(numbers)s."
+
+#~ msgid "From 001 to 999."
+#~ msgstr "De 001 a 999."
+
+#~ msgid ""
+#~ "From 001 to 999. Write several "
+#~ "numbers separated by spaces to offer "
+#~ "several sections at once, e.g. 003 "
+#~ "005 006."
+#~ msgstr ""
+#~ "De 001 a 999. Escriba varios "
+#~ "números separados por espacios para "
+#~ "ofrecer varios grupos a la vez, p."
+#~ " ej. 003 005 006."
+
+#~ msgid ""
+#~ "No unit of the institution has "
+#~ "this name or acronym. Ask its "
+#~ "administrators to add it."
+#~ msgstr ""
+#~ "Ninguna unidad de la institución tiene"
+#~ " este nombre o estas siglas. Pida "
+#~ "a los administradores que la agreguen."
+
+#~ msgid "Offer"
+#~ msgstr "Ofrecer"
+
+#~ msgid "Offer %(name)s in a new section"
+#~ msgstr "Ofrecer %(name)s en un grupo nuevo"
+
+#~ msgid "Offer %(name)s in new sections"
+#~ msgstr "Ofrecer %(name)s en grupos nuevos"
+
+#~ msgid ""
+#~ "Only the students with the course "
+#~ "in their study plan will enroll in"
+#~ " it by themselves, without a "
+#~ "password."
+#~ msgstr ""
+#~ "Solo los estudiantes con el curso "
+#~ "en su plan de estudios podrán "
+#~ "matricularlo por su cuenta, sin "
+#~ "contraseña."
+
+#~ msgid "Optional, e.g. for an indefinite section."
+#~ msgstr "Opcional, p. ej. para un grupo indefinido."
+
+#~ msgid "Optional."
+#~ msgstr "Opcional."
+
+#~ msgid ""
+#~ "Optional. From 00 to 99, e.g. 11"
+#~ " for Sede Rodrigo Facio. With the "
+#~ "year, term, and number, it makes "
+#~ "the code of the section, which "
+#~ "names the folders of the solutions "
+#~ "of its students."
+#~ msgstr ""
+#~ "Opcional. De 00 a 99, p. ej. "
+#~ "11 para la Sede Rodrigo Facio. Con"
+#~ " el año, el ciclo y el número"
+#~ " forma el código del grupo, que "
+#~ "nombra las carpetas de las soluciones"
+#~ " de sus estudiantes."
+
+#~ msgid "Optional. Its calendar tells the weeks without lessons."
+#~ msgstr "Opcional. Su calendario indica las semanas sin lecciones."
+
+#~ msgid ""
+#~ "Optional. The units of the institution"
+#~ " that offer the section, e.g. a "
+#~ "school or its programs. Write the "
+#~ "name or acronym of each one, and"
+#~ " choose it. The logo of the "
+#~ "first one represents the section. A "
+#~ "unit may add the section to its"
+#~ " offer of courses, and then it "
+#~ "manages the section."
+#~ msgstr ""
+#~ "Opcional. Las unidades de la institución"
+#~ " que imparten el grupo, por ejemplo"
+#~ " una escuela o sus carreras. Escriba"
+#~ " el nombre o las siglas de cada"
+#~ " una, y escójala. El logotipo de "
+#~ "la primera representa al grupo. Una "
+#~ "unidad puede incorporar el grupo a "
+#~ "su oferta de cursos, y entonces lo"
+#~ " administra."
+
+#~ msgid ""
+#~ "Professors offer these sections by "
+#~ "themselves, and chose this unit in "
+#~ "their settings. Add them to the "
+#~ "offer to manage them with the "
+#~ "others."
+#~ msgstr ""
+#~ "Los docentes ofrecen estos grupos por"
+#~ " su cuenta y escogieron esta unidad"
+#~ " en la configuración. Incorpórelos a "
+#~ "la oferta para administrarlos junto con"
+#~ " los demás."
+
+#~ msgid ""
+#~ "Publish the offer before you add "
+#~ "the sections of the professors, so "
+#~ "their students do not lose them."
+#~ msgstr ""
+#~ "Publique la oferta antes de incorporar"
+#~ " los grupos de los docentes, para "
+#~ "que sus estudiantes no los pierdan."
+
+#~ msgid "Publish the offer first, so their students do not lose them."
+#~ msgstr "Publique primero la oferta, para que sus estudiantes no los pierdan."
+
+#~ msgid "Section numbers"
+#~ msgstr "Números de grupo"
+
+#~ msgid "Section numbers go from 001 to 999."
+#~ msgstr "Los números de grupo van de 001 a 999."
+
+#~ msgid "Sections of the professors"
+#~ msgstr "Grupos de los docentes"
+
+#~ msgid "The course %(name)s has too many sections."
+#~ msgstr "El curso %(name)s tiene demasiados grupos."
+
+#~ msgid ""
+#~ "The course has another section with "
+#~ "the number %(numbers)s in the same "
+#~ "year, term, and campus code, maybe "
+#~ "of another professor."
+#~ msgid_plural ""
+#~ "The course has other sections with "
+#~ "the numbers %(numbers)s in the same "
+#~ "year, term, and campus code, maybe "
+#~ "of other professors."
+#~ msgstr[0] ""
+#~ "El curso tiene otro grupo con el"
+#~ " número %(numbers)s en el mismo año,"
+#~ " ciclo y código de recinto, quizá "
+#~ "de otro docente."
+#~ msgstr[1] ""
+#~ "El curso tiene otros grupos con "
+#~ "los números %(numbers)s en el mismo "
+#~ "año, ciclo y código de recinto, "
+#~ "quizá de otros docentes."
+
+#~ msgid ""
+#~ "The course has another section with "
+#~ "this number in the same year, "
+#~ "term, and campus code, maybe of "
+#~ "another professor."
+#~ msgstr ""
+#~ "El curso tiene otro grupo con este"
+#~ " número en el mismo año, ciclo "
+#~ "y código de recinto, quizá de otro"
+#~ " docente."
+
+#~ msgid ""
+#~ "The one with the contents and "
+#~ "exercises that the students see, of "
+#~ "your professor repositories with this "
+#~ "course."
+#~ msgstr ""
+#~ "El que tiene los contenidos y "
+#~ "ejercicios que ven los estudiantes, de"
+#~ " sus repositorios de docente con este"
+#~ " curso."
+
+#~ msgid ""
+#~ "The section has or had students, "
+#~ "so its year, term, campus code, "
+#~ "and number cannot change: they make "
+#~ "its code, which names the folders "
+#~ "of their solutions."
+#~ msgstr ""
+#~ "El grupo tiene o tuvo estudiantes, "
+#~ "por lo que su año, ciclo, código"
+#~ " de recinto y número no se "
+#~ "pueden cambiar: forman su código, que"
+#~ " da nombre a las carpetas de "
+#~ "sus soluciones."
+
+#~ msgid "The unit is already in the list."
+#~ msgstr "La unidad ya está en la lista."
+
+#~ msgid "The units could not be searched. Try again later."
+#~ msgstr "No se pudieron buscar las unidades. Intente de nuevo más tarde."
+
+#~ msgid ""
+#~ "These sections were not copied, because"
+#~ " a professor already offers others "
+#~ "with their numbers in the term: "
+#~ "%(sections)s."
+#~ msgstr ""
+#~ "Estos grupos no se copiaron, porque "
+#~ "un docente ya ofrece otros con sus"
+#~ " números en el ciclo: %(sections)s."
+
+#~ msgid "This institution was deleted. Choose another one."
+#~ msgstr "Esta institución fue eliminada. Escoja otra."
+
+#~ msgid ""
+#~ "This section can no longer be "
+#~ "added to the offer, because something"
+#~ " changed meanwhile. Reload the page."
+#~ msgstr ""
+#~ "Este grupo ya no se puede "
+#~ "incorporar a la oferta, porque algo "
+#~ "cambió mientras tanto. Recargue la "
+#~ "página."
+
+#~ msgid ""
+#~ "User %(username)s was not deleted, "
+#~ "because their courses have sections of"
+#~ " other professors, which would be "
+#~ "deleted too: %(sections)s. Suspend the "
+#~ "user instead."
+#~ msgstr ""
+#~ "No se eliminó al usuario %(username)s,"
+#~ " porque sus cursos tienen grupos de"
+#~ " otros docentes, que se eliminarían "
+#~ "también: %(sections)s. En su lugar, "
+#~ "suspenda al usuario."
+
+#~ msgid "Write at most %(num)d section numbers."
+#~ msgstr "Escriba a lo sumo %(num)d números de grupo."
+
+#~ msgid "Write more letters to find other units."
+#~ msgstr "Escriba más letras para encontrar otras unidades."
+
+#~ msgid "Write numbers of up to 3 digits separated by spaces, e.g. 003 005 006."
+#~ msgstr ""
+#~ "Escriba números de hasta 3 dígitos "
+#~ "separados por espacios, p. ej. 003 "
+#~ "005 006."
+
+#~ msgid "Write one section number."
+#~ msgstr "Escriba un solo número de grupo."
+
+#~ msgid "You do not teach any section yet: offer one of your prepared courses."
+#~ msgstr "Aún no imparte ningún grupo: ofrezca uno de sus cursos preparados."
+
+#~ msgid "Ask for an institution"
+#~ msgstr "Solicitar una institución"
 

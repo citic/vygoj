@@ -174,18 +174,18 @@ def test_withdrawals(client, student, professor, section_id, backend):
     assert stored() == grades != {}
 
 def test_deleted_professors(client, student, course_repo, admin, section_id):
-    """ The sections that a professor offers by themself are deleted with them, but not the grades
-    of their students, who took the course anyway. The ones of a deleted student are """
+    """ The section of a deleted professor stays in its offer, with the grades of its students. The
+    ones of a deleted student are deleted """
     add_progress(student)
     with app.app_context():
         assert store_grades(section_id)
     grade = stored()[student.id, section_id]
     client.login(admin)
     assert client.post(f'/admin/users/{course_repo.professor.id}/delete').status_code == 302
-    assert stored() == { (student.id, support.TERM_CODE): grade }
+    # The section has no contents until another professor chooses a repo, so its grade stays
     with app.app_context():
-        assert rebuild() == (0, [])
-    assert len(stored()) == 1
+        assert db.session.execute(db.select(CourseGrade.section_id, CourseGrade.grade)).all() == [
+            (section_id, grade)]
     assert client.post(f'/admin/users/{student.id}/delete').status_code == 302
     assert not stored()
 
@@ -205,13 +205,13 @@ def test_sections_that_lose_their_repo(shown, student, professor, admin):
         assert db.session.execute(db.select(CourseGrade.section_id, CourseGrade.grade)).all() == [
             (1, grade)]
 
-def test_deleted_sections(client, student, professor, both_sections, backend):
+def test_deleted_sections(client, student, admin, both_sections, backend):
     """ A section is deleted with its grades, since its work is also in the other section """
     assert backend
     client.login(student)
     run(client)
     assert len(stored()) == 2
-    client.login(professor)
+    client.login(admin)
     assert client.post(f'/section/{both_sections[1]}/delete').status_code == 302
     assert stored().keys() == { (student.id, both_sections[0]) }
 

@@ -17,6 +17,7 @@ from courses.class_list import (MAX_CODE_LENGTH, ClassListError, ListedStudent,
     read_class_list)
 from courses.course_section import CourseSection, Enrollment, section_code
 from courses.section_invitation import SectionInvitation
+from courses.section_roster import has_student_work
 from db import db
 from sso import UserIdentity
 from users import Progress, User, title_name
@@ -371,7 +372,8 @@ def test_withdraw_a_student(client, professor, make_user, section_id, log_events
     assert client.get(f'/section/{section_id}/student/{student.id}').status_code == 404
     assert log_events('section_student')[0]['data'] == { 'section_id': section_id,
         'action': 'withdraw', 'student_user_id': student.id }
-    assert 'The section has or had students' in client.get(f'/section/{section_id}').text
+    with app.app_context():
+        assert has_student_work(CourseSection.find(section_id))
     client.login(student)
     assert client.get('/course/CI0112').status_code != 200
     client.login(professor)
@@ -381,12 +383,17 @@ def test_withdraw_a_student(client, professor, make_user, section_id, log_events
     assert support.count(app, Progress) == 1
 
 def test_section_without_work_is_not_locked(client, professor, student, section_id):
-    """ The code of a section whose only student did nothing changes after they are withdrawn """
+    """ The code of a section whose only student did nothing may change after they are withdrawn
+    """
+    def is_locked() -> bool:
+        """ Return whether the code of the section names the work of its students """
+        with app.app_context():
+            return has_student_work(CourseSection.find(section_id))
     support.enroll(app, student, section_id)
     client.login(professor)
-    assert 'The section has or had students' in client.get(f'/section/{section_id}').text
+    assert is_locked()
     client.post(f'/section/{section_id}/student/{student.id}/withdraw')
-    assert 'The section has or had students' not in client.get(f'/section/{section_id}').text
+    assert not is_locked()
 
 def test_withdraw_an_invitation(client, professor, section_id):
     """ The invitation with a mistyped email is deleted, only from its section """
@@ -495,9 +502,11 @@ def test_overlapping_invitations_stay_pending(client, provider, professor, secti
     assert [row[0] for row in rows(Enrollment)] == [next_id, other_id]
     assert not rows(SectionInvitation)
 
-def test_enrolled_by_themselves_meanwhile(client, provider, professor, section_id):
+def test_enrolled_by_themselves_meanwhile(client, provider, professor, course_repo):
     """ A user who enrolled in the section with a pending invitation is listed once, and the next
     login deletes it """
+    assert course_repo
+    section_id = support.add_section(app, self_enroll=True, manual_enroll=True, **NOW)
     sso_login(client, provider, claims())
     invite(section_id)
     enroll(client, section_id)

@@ -1,10 +1,9 @@
 """ The repo whose course a section shows (#176), which its professors, or who coordinates its
 course, choose in its settings (courses/section_form.py) among their own ones that have the course,
-by its code. A section of an offer may have none: its students have no contents nor concepts, but
-its professors grade the tasks that they add to its assessment scheme. The grades of the students
-are kept by the name of the course and the code of the section, so the ones of what another repo
-does not have stay stored, and count again if the previous repo comes back. See "Repository of a
-section" in design/readme.adoc """
+by its code, or none: its students have no contents nor concepts, but its professors grade the tasks
+that they add to its assessment scheme. The grades of the students are kept by the name of the
+course and the code of the section, so the ones of what another repo does not have stay stored, and
+count again if the previous repo comes back. See "Repository of a section" in design/readme.adoc """
 import typing
 
 import flask
@@ -16,8 +15,8 @@ from courses.assessment_form import course_counts
 from courses.concept_assessment import ConceptAssessment
 from courses.course_contents import list_materials
 from courses.course_controller import CourseController
-from courses.course_section import (MAX_SECTIONS_PER_COURSE, CourseSection, section_code,
-    section_numbers)
+from courses.course_section import (CourseSection, section_code, section_numbers,
+    taken_numbers)
 from courses.material_dates import material_label
 from courses.material_points import drafts_of, language_conflicts_of, problem_values
 from courses.repo_course import RepoCourse, reported_names
@@ -36,9 +35,7 @@ def available_courses(section: CourseSection, user_id: int) -> list:
     section (RepoCourse): the ones of their own repos with the code of its course, however they
     write it, e.g. CI0112 for CI-0112, the ones with its name first, and before them the one that
     it shows now, if it is of somebody else """
-    codes = { bare_code(section.course_name) }
-    if section.offered_course is not None:
-        codes.add(bare_code(section.offered_course.code))
+    codes = { bare_code(section.course_name), bare_code(section.offered_course.code) }
     courses = sorted((course for course in RepoCourse.prepared_by(user_id)
         if bare_code(course.name) in codes), key=lambda course: course.name != section.course_name)
     if section.course is not None and section.course not in courses:
@@ -59,9 +56,6 @@ def repo_error(sections: list, course: RepoCourse | None) -> str | None:
     if db.session.scalar(db.select(RepoCourse.id).filter_by(id=course.id, hidden=False)
             .with_for_update(read=True)) is None:
         return gettext('The repository does not have this course anymore. Choose another one.')
-    own_count = sum(section.offer_id is None for section in sections)
-    if own_count and CourseSection.count(course.id) + own_count > MAX_SECTIONS_PER_COURSE:
-        return gettext('The course %(name)s has too many sections.', name=course.name)
     renamed = [section for section in sections if section.course_name != course.name
         and has_student_work(section)]
     if renamed:
@@ -71,7 +65,17 @@ def repo_error(sections: list, course: RepoCourse | None) -> str | None:
             ' %(numbers)s have or had students, whose work is stored with the name %(old)s. Choose'
             ' a repository that uses that name.', len(renamed), name=course.name,
             numbers=section_numbers(renamed), old=renamed[0].course_name)
+    if any(taken_numbers(course.name, section, [section.number]) for section in sections
+            if section.course_name != course.name):
+        return name_error(course, sections[0].course_name)
     return None
+
+def name_error(course: RepoCourse, old_name: str) -> str:
+    """ Return the error of a repo whose name of the course, unlike the old one, gives a section the
+    code of another one, e.g. of another institution """
+    return gettext('This repository names the course %(name)s, which has another section with the'
+        ' same number in the same year, term, and campus code. Choose a repository that uses the'
+        ' name %(old)s.', name=course.name, old=old_name)
 
 def first_weights(course: RepoCourse, is_self_taught: bool = False) -> tuple:
     """ Return the weights that the assessment scheme of a section starts with when it shows the
@@ -122,7 +126,7 @@ def graded_names(section: CourseSection) -> tuple:
         for column in (Progress.evaluation, ConceptAssessment.concept_code))
 
 def join_team(section: CourseSection):
-    """ Give a new section of an offer, not stored yet, the settings that the sections of its course
+    """ Give a new section, not stored yet, the settings that the sections of its course
     share in the term, if somebody coordinates it and configured another one, their repo, if its
     owner shares it, and their assessment, if the coordinator applied it. They only confirm the
     period of the new one, which may start later than the others """
@@ -139,7 +143,7 @@ def join_team(section: CourseSection):
         show_repo(section, model.course, model.commit)
 
 def suggest_modality(section: CourseSection):
-    """ Give a stored section of an offer the modality that it starts with, after the unit changed
+    """ Give a stored section the modality that it starts with, after the unit changed
     its professors, unless somebody configured it or a section of its team, which share it """
     # The caller commits the changes of the section, and handles their errors
     with db.session.no_autoflush:

@@ -680,10 +680,12 @@ def test_search_of_units(client, units, director, plan_id):
         assert response.status_code == 200 and response.json['more'] is False
         return [unit['id'] for unit in response.json['units']]
     assert find('fisica') == find('fs') == find('EF') == [units['EF']]
+    assert find('FÍSICA escuela') == [units['EF']]
     assert find('escuela elec') == [units['EIE']] and find('costa') == [units['UCR']]
     # A whole prefix goes before a part of a name
     assert find('cie') == [units['EF'], units['FC']]
     assert not find('') and not find('ma') and not find('nacional')
+    assert not find('%') and not find('\0') and not find('x' * 5000)
     page = client.get(f'/unit/{units["ECCI"]}?plan={plan_id}').text
     prefixes = json.loads(html.unescape(re.search(r"data-prefixes='([^']*)'", page)[1]))
     assert prefixes == { prefix: { 'id': units['EF'], 'name': 'Escuela de Física (EF)' }

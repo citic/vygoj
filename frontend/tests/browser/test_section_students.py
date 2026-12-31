@@ -143,7 +143,7 @@ def test_add_button_and_unsaved_settings(page: Page, professor, course_repo): # 
     page.fill('#students_emails', '  ')
     expect(page.locator(ADD)).to_be_disabled()
     page.click('#settings_tab')
-    page.fill('#section_form [name=campus]', 'Sede Central')
+    page.fill('#section_form [name=cost]', '25')
     page.click('#students_tab')
     page.fill('#students_emails', 'ana@example.com')
     page.click(ADD)

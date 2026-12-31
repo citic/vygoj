@@ -152,13 +152,12 @@ def test_page_of_a_new_section(teaching, units, people):
     assert 'Check these settings and save them.' in page and 'data-unconfigured' in page
     assert re.search(r'id="?settings_tab"?[^>]*aria-selected="?true', page)
     assert 'exercises_tab' not in page and 'concepts_tab' not in page
-    assert START.isoformat() in page and 'Tue 17:00-18:50' in page and 'data-new' not in page
-    assert 'offers this section of CI-0112' in page and 'data-fixed' in page
-    # What a unit without campus leaves empty has no example, which would look like a value
-    with app.app_context():
-        OfferedSection.find(1).campus = ''
-        db.session.commit()
-    assert 'placeholder="Sede Rodrigo Facio"' not in teaching.get('/section/1').text
+    assert START.isoformat() in page and 'Tue 17:00-18:50' in page
+    assert 'Escuela de Computación (ECCI) offers this section of CI-0112' in page
+    note = page.partition('class=offered_note')[2].partition('</dl>')[0]
+    assert [re.sub('<[^>]*>', '', text) for text in re.findall('<dd[^>]*>(.*?)</dd>', note)] == [
+        f'{YEAR}-I', '001', 'ECCI, UCR, Rodrigo Facio', SCHEDULE_TEXT]
+    assert not re.search(r'name="?(year|term|number|campus|campus_code|institution_id)\b', page)
 
 def test_students_wait_for_the_settings(client, people):
     """ Nobody enrolls by themselves until a professor saves the settings of the section, but the
@@ -447,7 +446,7 @@ def exists(user) -> bool:
 @pytest.mark.parametrize('names', [('prof', 'ann'), ('ann',), ()])
 def test_owner_of_the_course_of_others_is_not_deleted(client, configured, admin, names):
     """ The user whose course other professors teach with, or will, is not deleted, since their
-    section, with its students, would be deleted too """
+    section, with its students, would lose its contents """
     set_professors(1, *(configured[name] for name in names))
     client.login(admin)
     assert client.post(f'/admin/users/{configured["prof"].id}/delete').status_code == 302
@@ -473,12 +472,9 @@ def test_delete_the_only_professor(client, configured, admin):
 
 def test_delete_a_professor_of_the_course_of_another(client, configured, admin):
     """ The section of a deleted professor with the course of another one waits in its offer for a
-    professor, and one that no unit offers passes to the owner of the course, with its scheme """
-    free_id = support.add_section(app, year=YEAR, term='II')
-    for section_id in (1, free_id):
-        set_professors(section_id, configured['ann'])
+    professor, and keeps the repo """
+    set_professors(1, configured['ann'])
     client.login(admin)
     assert client.post(f'/admin/users/{configured["ann"].id}/delete').status_code == 302
-    assert not exists(configured['ann']) and section_ids() == [1, free_id]
-    assert stored()['professors'] == []
-    assert stored(free_id)['professors'] == [configured['prof'].id]
+    assert not exists(configured['ann']) and section_ids() == [1]
+    assert (stored()['professors'], stored()['repo']) == ([], 'courses')

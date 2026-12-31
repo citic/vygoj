@@ -145,8 +145,8 @@ def test_buttons_wait_for_the_scripts(manager, units):
     table = page[page.index('degree_list'):page.index('</table>', page.index('degree_list'))]
     buttons = [button for button in re.findall('<button[^>]*>', table)
         if 'aria-expanded' not in button]
-    # The last ones add a plan to the service courses and to the free ones
-    assert len(buttons) == 9 and all(' hidden' in button for button in buttons)
+    # The last ones add a plan to the service, complementary, and free courses
+    assert len(buttons) == 10 and all(' hidden' in button for button in buttons)
 
 def test_delete(manager, units, log_events):
     """ A plan is deleted alone, and a degree with its plans, each one logged """

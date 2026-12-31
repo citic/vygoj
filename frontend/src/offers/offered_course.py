@@ -50,9 +50,8 @@ class OfferedSection:
 
     @staticmethod
     def find(section_id: int) -> CourseSection | None:
-        """ Return the section of an offer of the given id, also of one in preparation, or None """
-        section = db.session.get(CourseSection, section_id) if is_id(section_id) else None
-        return section if section is not None and section.offer_id is not None else None
+        """ Return the section of the given id, also of an offer in preparation, or None """
+        return db.session.get(CourseSection, section_id) if is_id(section_id) else None
 
     @staticmethod
     def values(section: CourseSection) -> dict:
@@ -109,8 +108,8 @@ def new_section(offer: PlanOffer, course_id: int) -> CourseSection:
 def taken_in_term(offer: PlanOffer, courses: list) -> dict:
     """ Return the numbers that a new section of each course (InstitutionCourse) cannot have in the
     offer, as {course id: set}: the ones of every section of the course in its term and campus,
-    also of the other kinds, which the offer does not show, and of the ones that professors offer
-    out of the units, since they would have the same code """
+    also of the other kinds, which the offer does not show, and of the ones of other institutions
+    whose course has the same name, since they would have the same code """
     ids, names = [course.id for course in courses], collections.defaultdict(list)
     for course in courses:
         names[course.section_name()].append(course.id)
@@ -142,8 +141,7 @@ def offer_sections(offer: PlanOffer, course_ids) -> list:
     shared = db.and_(CourseSection.offered_course_id.in_(course_ids),
         in_term_of(CourseSection, offer))
     return db.session.scalars(section_query()
-        .where(CourseSection.offer_id.is_not(None),
-            db.or_(CourseSection.offer_id == offer.id, shared))).all()
+        .where(db.or_(CourseSection.offer_id == offer.id, shared))).all()
 
 def section_query() -> db.Select:
     """ Return the query of the sections with what the offers show of them, by their numbers """

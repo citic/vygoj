@@ -45,9 +45,17 @@ def enrolled_sections(user) -> list:
             .order_by(Enrollment.section_id)).all()
 
 def enrolled_card(client) -> str:
-    """ Return the text of the list of the courses where the logged user is enrolled """
-    text = re.sub(r'<[^>]*>', ' ', support.course_lists(client.get('/'))['enrolled_courses'])
-    return ' '.join(text.split())
+    """ Return the text of the lists of the courses where the logged user is enrolled, also in the
+    free ones """
+    lists = support.course_lists(client.get('/'))
+    text = lists['enrolled_courses'] + lists.get('free_courses', '')
+    return ' '.join(re.sub(r'<[^>]*>', ' ', text).split())
+
+def may_enroll(client, section_id: int = None) -> bool:
+    """ Return whether the home page offers the logged user to enroll in the free section, or in
+    any one """
+    url = '/enroll' if section_id is None else f'/section/{section_id}/enroll'
+    return url in support.course_lists(client.get('/')).get('free_courses', '')
 
 # Periods ------------------------------------------------------------------------------------------
 
@@ -81,7 +89,7 @@ def test_current_section(periods, current):
 def test_enroll_again(client, student, course_repo, log_events):
     """ A student whose section ended enrolls by themselves in another one, though the old one is
     not archived yet, and sees the version of the new one, without their old grades """
-    old = support.add_section(app, **LAST)
+    old = support.add_section(app, self_enroll=True, **LAST)
     support.enroll(app, student, old)
     with app.app_context():
         db.session.add(Progress(user_id=student.id, course=COURSE, section_code='2025b00001',
@@ -90,33 +98,32 @@ def test_enroll_again(client, student, course_repo, log_events):
     catalog = json.loads(support.SAMPLE_FILES['vygoj.json'])
     catalog['progra1']['contents'][0]['contents'][0]['title'] = 'Sum of this term'
     course_repo.commit({ 'vygoj.json': json.dumps(catalog) })
-    new = support.add_section(app, **NOW)
+    new = support.add_section(app, self_enroll=True, **NOW)
     client.login(student)
     assert 'Sum of this term' not in client.get(f'/course/{COURSE}').text
     assert 'Section 001 (2025-II)' in enrolled_card(client)
-    available = support.course_lists(client.get('/'))['available_courses']
-    assert f'/section/{new}/enroll' in available
-    assert enroll(client, new).location.endswith('/#enrolled_courses')
+    assert may_enroll(client, new)
+    assert enroll(client, new).location.endswith('/#free_courses')
     assert enrolled_sections(student) == [old, new]
     assert 'Sum of this term' in client.get(f'/course/{COURSE}').text
     assert [event['section_code'] for event in log_events('visit')
         if event['course'] == COURSE] == ['2025b00001', '2026a00001']
     card = enrolled_card(client)
     assert 'Section 001 (2026-I)' in card and '2025-II' not in card and '0%' in card
-    assert not support.course_lists(client.get('/'))['available_courses']
+    assert not may_enroll(client)
 
 @pytest.mark.parametrize('dates', [{}, { 'end_date': day(5) }, { 'start_date': day(-300) }],
     ids=['undated', 'ends', 'starts'])
 def test_two_sections_at_once(client, student, course_repo, dates):
     """ A student does not enroll in a section that overlaps with another one of the course where
-    they are enrolled, which the page names, nor sees it in the available courses """
+    they are enrolled, which the page names, nor may enroll in it from the home page """
     assert course_repo
-    first = support.add_section(app, number=900, **dates)
-    second = support.add_section(app, **NOW)
+    first = support.add_section(app, self_enroll=True, number=900, **dates)
+    second = support.add_section(app, self_enroll=True, **NOW)
     support.enroll(app, student, first)
     client.login(student)
-    assert not support.course_lists(client.get('/'))['available_courses']
-    assert enroll(client, second).location.endswith('/#enrolled_courses')
+    assert not may_enroll(client)
+    assert enroll(client, second).location.endswith('/#free_courses')
     assert enrolled_sections(student) == [first]
     assert any('section 2026b00900 of CI0112, whose dates overlap' in message
         and '2026a00001' in message for _, message in client.flashes())

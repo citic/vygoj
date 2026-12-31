@@ -1,10 +1,10 @@
 import ServerSearch from './server-search.js';
 
 // A text field that asks the server for the items that have what the user writes, and lists them
-// below it, to choose one: the head of an academic unit (admin/head-search.js), and the units that
-// offer a section (section/section-units.js), which extend it. It is a combobox with a list, as the
-// ARIA Authoring Practices describe: the focus stays in the field, and the arrow keys walk the
-// list. The rules of its list are the ones of .search_field in form.css
+// below it, to choose one: the head of an academic unit (admin/head-search.js), and the fields of
+// several items (chosen-field.js), which extend it. It is a combobox with a list, as the ARIA
+// Authoring Practices describe: the focus stays in the field, and the arrow keys walk the list. The
+// rules of its list are the ones of .search_field in form.css
 export default class SearchField extends ServerSearch {
   // The list, HTMLUListElement
   list;

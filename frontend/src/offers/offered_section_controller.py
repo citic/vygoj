@@ -1,4 +1,4 @@
-""" The requests that add, take, change, and delete the sections of an offer of courses
+""" The requests that add, change, and delete the sections of an offer of courses
 (offers/plan_offer.py), for administrators and who heads the unit that offers them, or a unit that
 contains it. They come from the courses of an offer, which may show sections of another one, and
 answer them again, in the emphasis of the plan that their URL chooses (?emphasis=<id>). See
@@ -22,7 +22,6 @@ from offers.offered_course import (OfferedSection, new_section, offered_courses,
     taught_courses)
 from offers.offered_section_form import OfferedSectionForm
 from offers.plan_offer import MAX_OFFER_SECTIONS, PlanOffer
-from offers.section_adoption import adopt, adoptable_sections
 from units.unit_change import ask, changed_values, find_for_change, refuse, refuse_form
 from units.unit_viewer import UnitViewer
 
@@ -48,38 +47,6 @@ class OfferedSectionController:
             .where(CourseSection.offer_id == offer.id))
         return gettext('An offer has at most %(count)d sections.', count=MAX_OFFER_SECTIONS) \
             if count >= MAX_OFFER_SECTIONS else None
-
-    @staticmethod
-    def adopt_section(offer_id: int, section_id: int):
-        """ Take into the offer the section of the given id, which a professor offers by themselves
-        (adoptable_sections()), and answer the courses of the offer. Only a published offer takes
-        it, because the students of a section of an offer in preparation do not find it """
-        find_for_change(PlanOffer, offer_id)
-        # Its professor may be changing its unit, or a student enrolling, so read it after them
-        CourseSection.lock(section_id)
-        db.session.expire_all()
-        offer = PlanOffer.find(offer_id)
-        # A wrong one stops the request before the change
-        chosen_emphasis(offer.plan)
-        if not offer.is_published():
-            return refuse({ 'section': gettext('Publish the offer before you add the sections of'
-                ' the professors, so their students do not lose them.') })
-        adoptable = next((adoptable for adoptable in adoptable_sections(offer)
-            if adoptable.section.id == section_id), None)
-        if adoptable is None:
-            return refuse({ 'section': gettext('This section can no longer be added to the offer,'
-                ' because something changed meanwhile. Reload the page.') })
-        if error := OfferedSectionController.limit_error(offer):
-            return refuse({ 'section': error })
-        section, code = adoptable.section, adoptable.course.code
-        number = section.padded_number()
-        adopt(adoptable, offer)
-        if not commit_unique():
-            # The repo of the professor names the course in another way, so nothing stopped it
-            return refuse({ 'section': gettext('%(name)s already has a section %(number)s in the'
-                ' offer. Change the number of that one first.', name=code, number=number) })
-        OfferedSection.log(section, 'adopt', offer_id=offer.id, **OfferedSection.values(section))
-        return OfferedSectionController.answer(offer)
 
     @staticmethod
     def edit_section(offer_id: int, section_id: int):

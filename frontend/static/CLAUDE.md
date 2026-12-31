@@ -90,13 +90,11 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   (`someAttempted()`), their text rounded half up (to two decimals for the totals and averages
   of the page of a section), and `weightedProgress()`, the progress weighed by the weights of the
   materials, for the course page, the problem page, and the page of a section.
-- `js/section/`: the page of a section (`section.html`): `section.js`, its form (also the one of a
-  new section, `data-new`, and of the one of an offer that no professor saved yet,
-  `data-unconfigured`, which does not take the values of the last new section; the professors of a
-  coordinated course only write its password, and who coordinates it does not have that field), with
-  `lesson-calendar.js` (`LessonCalendar`), the weeks that
-  the estimate of its end date skips and the holidays of its institution, and `section-units.js`
-  (`SectionUnits`), the `ChosenField` that finds the academic units that offer it and lists the chosen ones,
+- `js/section/`: the page of a section (`section.html`): `section.js`, the form of its settings (also
+  of a section that no professor saved yet, `data-unconfigured`, whose end and archive dates it
+  estimates at once; the professors of a coordinated course only write its password, and who
+  coordinates it does not have that field), with `lesson-calendar.js` (`LessonCalendar`), the weeks
+  that the estimate of its end date skips and the holidays of its institution,
   `assessment.js`, the form of its assessment schemes (`section_assessment.html`), a
   fieldset for the scheme of the section and one for each nested scheme of its tree: the (+) and (−)
   buttons of the rows of their components, and the one that duplicates a row, which it numbers and
@@ -233,7 +231,7 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   `ProfessorSearch`, `CourseSearch`, and `TeachingUnit` (below) extend it: extend it too for another
   field of this kind. `js/chosen-field.js`: `ChosenField`, the one where the user chooses several
   items, shown as a list with buttons that remove them and sent in hidden fields, which
-  `SectionUnits`, `SectionProfessors`, and `ReservedDegrees` extend.
+  `SectionProfessors` and `ReservedDegrees` extend.
 - `js/admin/monitor.js`: the monitor of the backends (`monitor.html`), which replaces its elements
   that change (the ones with `data-fresh` of `monitor_state.html`) at the rate of its field, and
   `PastDays`, the button that shows the days before today of a backend. `js/admin/day-charts.js`

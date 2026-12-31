@@ -86,8 +86,7 @@ def test_any_professor_changes_the_section(client, people, log_events):
     page = client.get('/section/2').text
     assert 'all of them with the same permissions: Prof, Amy Mora.' in page
     assert 'the same permissions' not in client.get('/section/1').text
-    assert client.post('/section/2', data={ **SECTION, 'number': '2',
-        'campus_code': '' }).status_code == 302
+    assert client.post('/section/2', data=SECTION).status_code == 302
     text = html.unescape(update(client, 2).text)
     assert 'Section 002 of CI0112 updated.' in text
     # The drafts are only for the owner of the repo
@@ -101,17 +100,6 @@ def test_any_professor_changes_the_section(client, people, log_events):
     assert log_events('section_update')[0]['user'] == 'amy'
     client.login(people['prof'])
     assert 'a problem that is a draft' in update(client, 3).text
-
-def test_professor_who_offers_a_course(client, people):
-    """ Who offers a course is the professor of its new sections, and only its owner offers it """
-    client.login(people['prof'])
-    data = { **SECTION, 'number': '7 8', 'save': 'Offer' }
-    assert client.post(f'{COURSE_URL}/section/new', data=data).status_code == 302
-    with app.app_context():
-        assert [section(section_id).professor_ids for section_id in (4, 5)] \
-            == [[people['prof'].id]] * 2
-    client.login(people['amy'])
-    assert client.get(f'{COURSE_URL}/section/new').status_code == 403
 
 def test_who_is_not_a_professor_anymore(client, people):
     """ Who loses the role loses the sections, though they stay among their professors """
@@ -286,16 +274,16 @@ def test_pages_of_their_students(client, people):
 # Home page, schemes, and unit ---------------------------------------------------------------------
 
 def test_home_page(client, people, course_repo):
-    """ The home page has the sections of each professor. Only the owner of the repo offers more,
-    and sees the card of the last pull """
+    """ The home page has the sections of each professor. Only the owner of the repo sees the card
+    of the last pull """
     course_repo.commit({ 'vygoj.json': json.dumps({ 'progra1': {
         **support.SAMPLE_CATALOG['progra1'], 'title': 'The last title' } }) })
-    for name, numbers, title, offers in (('amy', ['001', '002'], 'Programming I', False),
-            ('prof', ['002', '003'], 'The last title', True)):
+    for name, numbers, title in (('amy', ['001', '002'], 'Programming I'),
+            ('prof', ['002', '003'], 'The last title')):
         client.login(people[name])
         page = support.course_lists(client.get('/'))['taught_courses']
         assert re.findall(r'aria-label="Edit section (\d+)"', page) == numbers
-        assert title in page and ('/section/new' in page) == offers
+        assert title in page
     client.login(people['bob'])
     assert 'You do not teach any section yet' in client.get('/').text
 

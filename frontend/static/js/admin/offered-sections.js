@@ -57,8 +57,6 @@ export default class OfferedSections extends EditableTree {
         this.addSection(button);
       } else if (button?.matches('.delete_section')) {
         this.ask(button, button.dataset.deleteUrl, button.dataset.deleteQuestion);
-      } else if (button?.matches('.adopt_section')) {
-        this.ask(button, button.dataset.url, button.dataset.question);
       }
     });
     // The change events of the tab controls do not bubble
@@ -76,7 +74,7 @@ export default class OfferedSections extends EditableTree {
     super.setup();
     const list = this.section.querySelector(this.list);
     if (list.querySelector('.views')) {
-      list.querySelectorAll('.views, .delete_section, .adopt_section').forEach((element) => {
+      list.querySelectorAll('.views, .delete_section').forEach((element) => {
         element.hidden = false;
       });
       this.grid.setup();

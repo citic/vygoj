@@ -122,16 +122,6 @@ def test_students_of_another_institution(client, school, make_user):
     client.login(eva)
     assert school and offered(client) == { 'free_courses': [FREE] }
 
-def test_sections_of_professors(client, school, course_repo):
-    """ A section that a professor offers by themself does not follow the plans: its settings tell
-    who enrolls """
-    assert course_repo
-    section_id = support.add_section(app, start_date=TODAY - DAY, self_enroll=True)
-    client.login(school['zoe'])
-    assert offered(client)['available_courses'] == [section_id]
-    assert client.post(f'/section/{section_id}/enroll').status_code == 302
-    assert enrolled(school['zoe']) == [section_id]
-
 def test_enrolled_students_stay(client, school):
     """ The students whom a professor added stay, though their plan does not have the course. Once
     they withdraw, only the professor may add them again """
@@ -216,22 +206,6 @@ def test_settings_by_plan(client, school, professor):
         with app.app_context():
             section = db.session.get(CourseSection, section_id)
             assert (section.self_enroll, section.password) == stored
-
-def test_adopted_section_loses_its_password(client, school, admin, course_repo):
-    """ A section that a unit takes into the offer of a career no longer lets everybody enroll """
-    assert course_repo
-    section_id = support.add_section(app, year=TODAY.year, term='I', number=7, password='secret',
-        self_enroll=True, unit_ids=[school['unit']], start_date=TODAY - DAY)
-    client.login(admin)
-    page = html.unescape(client.get(f'/unit/{school["unit"]}?offer=1').text)
-    assert 'enroll in it by themselves, without a password' in page
-    assert client.post(f'/admin/offers/1/sections/{section_id}/adopt').status_code == 200
-    with app.app_context():
-        section = db.session.get(CourseSection, section_id)
-        assert (section.kind, section.self_enroll, section.password) == ('regular', False, None)
-    client.login(school['zoe'])
-    client.post(f'/section/{section_id}/enroll', data={ 'password': 'secret' })
-    assert not enrolled(school['zoe'])
 
 # Degree of the complementary courses --------------------------------------------------------------
 

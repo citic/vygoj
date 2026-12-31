@@ -27,9 +27,7 @@
         <p class="offered_note">{{ _('%(unit)s offers this section, so only who manages the unit deletes it. You may archive it.', unit=section.unit.full_name()) }}</p>
 {%- elif work.is_empty() %}
         <p>{{ _('Nobody has worked in this section, so it can be deleted. This cannot be undone.') }}</p>
-{%-   if section.offer_id %}
         <p class="offered_note">{{ _('The section leaves the offer of %(unit)s too.', unit=section.unit.short_name()) }}</p>
-{%-   endif %}
 {%-   set lost_schemes = work.lost_schemes() %}
 {%-   if work.enrolled or work.invited or lost_schemes %}
         <ul class="message_log">

@@ -4,7 +4,6 @@ write in its page (units/calendar_controller.py). Every unit of the institution 
 calendar. The calendars of the sections skip the weeks with few lessons left
 (courses/section_calendar.py). See "Calendar of an institution" in design/readme.adoc """
 
-import collections
 import datetime
 
 from db import db
@@ -98,13 +97,3 @@ class InstitutionCalendar:
         for item in self.breaks:
             item.institution_id = institution.id
             db.session.add(item)
-
-def institution_calendars() -> dict:
-    """ Return the calendars of all the institutions, as {id of the institution: calendar} """
-    breaks = collections.defaultdict(list)
-    for item in db.session.scalars(db.select(LessonBreak)):
-        breaks[item.institution_id].append(item)
-    institutions = db.session.execute(db.select(AcademicUnit.id, AcademicUnit.skips_holy_week)
-        .where(AcademicUnit.parent_id.is_(None)))
-    return { institution_id: InstitutionCalendar(skips_holy_week, breaks[institution_id])
-        for institution_id, skips_holy_week in institutions }

@@ -17,9 +17,9 @@
             they coordinate, only for who coordinates or coordinated one, the study plans, the
             courses where the user is enrolled, the complementary and the free ones, where they are
             enrolled or may enroll, and the other open sections, the ones of the courses of their
-            study plans and the ones that professors offer by themselves. The first tab with
-            courses is selected, or the one of the URL or the last one that the user chose
-            (courses.js). The search at the right of the tabs filters the selected list #}
+            study plans. The first tab with courses is selected, or the one of the URL or the last
+            one that the user chose (courses.js). The search at the right of the tabs filters the
+            selected list #}
         <details id="course_lists" class="course_lists" open>
           <summary><h2>{{ _('Courses') }}</h2></summary>
           <tab-control>
@@ -47,22 +47,23 @@
             </div>
 {{- macros.course_search() }}
 {%- if it.prepared_courses is not none %}
-            {#- The courses of the repos of the professor: only they see them. Offer opens the form
-                of a new section of the course, so a course may be offered in many sections #}
-{%- call(entry) macros.course_panel('prepared_courses', it.prepared_courses, it.selected_list == 'prepared_courses', _('No prepared courses yet: clone a professor repository with courses.'), it.courses_per_page) %}
+            {#- The courses of the repos of the professor: only they see them. They choose them in
+                the settings of the sections that the units assign to them, as the note tells #}
+{%- set prepared_note %}
+{{- _('Your students see a prepared course in the sections that an academic unit assigns to you in its offer of courses: choose the repository in the settings of each one.') }} {{ _('If no unit offers your courses, you may offer them in an institution of your own.') }} <a href="{{ url_for('get_institutions') }}">{{ _('Request an institution') }}</a>
+{%- endset %}
+{%- call(entry) macros.course_panel('prepared_courses', it.prepared_courses, it.selected_list == 'prepared_courses', _('No prepared courses yet: clone a professor repository with courses.'), it.courses_per_page, note=prepared_note) %}
 {%- call macros.course_entry(entry) %}
-{{- macros.course_offer(entry) }}
                         <a class="enter button outline" href="{{ with_version(entry.course.build_url(), entry.version) }}">{{ _('Enter') }}<span class="symbol material-symbols-outlined" aria-hidden="true">chevron_right</span></a>
 {%- endcall %}
 {%- endcall %}
-            {#- The sections that the professor teaches, in the card of their course, also the ones
-                that the units assigned to them, with Offer for more sections if the repo of the
-                course is theirs and still has it. Each section shows the commit of its course when
-                it was offered or updated: Update (confirm.js asks for confirmation) makes it show
-                the last pull, with the other ones of its team if the professor coordinates it. Edit
-                opens the Settings tab of the page of the section, which the rest of the row opens
-                in its first tab, and Delete the page that deletes or archives it, which asks first.
-                If somebody else coordinates the course, only they update and archive it, and the
+            {#- The sections that the units assigned to the professor, in the card of their course.
+                Each one shows the commit that its repo had when the professor chose it or updated
+                the section: Update (confirm.js asks for confirmation) makes it show the last pull,
+                with the other ones of its team if the professor coordinates it. Edit opens the
+                Settings tab of the page of the section, which the rest of the row opens in its
+                first tab, and Delete the page that deletes or archives it, which asks first. If
+                somebody else coordinates the course, only they update and archive it, and the
                 professor only sees its settings #}
 {%- macro section_actions(entry, row) %}
 {%- set section = row.section %}
@@ -79,16 +80,13 @@
                               <a class="delete button small quiet danger material-symbols-outlined" href="{{ url_for('get_section_removal', section_id=section.id) }}" title="{{ _('Delete or archive') }}" aria-label="{{ _('Delete or archive section %(number)s', number=section.padded_number()) }}">delete</a>
 {%- endif %}
 {%- endmacro %}
-{%- call(entry) macros.course_panel('taught_courses', it.taught_courses, it.selected_list == 'taught_courses', _('You do not teach any section yet: offer one of your prepared courses.'), it.courses_per_page) %}
+{%- call(entry) macros.course_panel('taught_courses', it.taught_courses, it.selected_list == 'taught_courses', _('You do not teach any section yet: the academic units assign them to you in their offers of courses.'), it.courses_per_page) %}
 {%- set sections %}
 {%- call(row) macros.section_table(entry, 'taught', it.sections_per_page, taught=true) %}
 {{- section_actions(entry, row) }}
 {%- endcall %}
 {%- endset %}
 {%- call macros.course_entry(entry, sections=sections) %}
-{%-   if entry.is_owned and not entry.repo_course.hidden %}
-{{- macros.course_offer(entry) }}
-{%-   endif %}
                         <a class="enter button outline" href="{{ with_version(entry.course.build_url(), entry.version) }}">{{ _('Enter') }}<span class="symbol material-symbols-outlined" aria-hidden="true">chevron_right</span></a>
 {%- endcall %}
 {%- endcall %}

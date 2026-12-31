@@ -30,7 +30,7 @@ def fixture_unit_id(professor, course_repo) -> int:
 @pytest.mark.usefixtures('unit_id')
 def test_configure_section(page: Page, professor):
     """ The section opens in its settings, with the dates of the offer, and the end estimated from
-    them. The fields that the unit decided cannot be changed. The professor chooses their repo, and
+    them. The settings only tell what the unit decided. The professor chooses their repo, and
     then the section shows the students, as any other """
     log_in(page, professor)
     page.goto('/#taught_courses')
@@ -41,9 +41,10 @@ def test_configure_section(page: Page, professor):
     expect(page.locator('.unconfigured_note')).to_be_visible()
     expect(page.locator('#start_date')).to_have_value(f'{support.NEXT_YEAR}-03-08')
     expect(page.locator('#end_date')).not_to_have_value('')
-    for name in ('#year', '#number', '#campus', '#institution_id'):
-        expect(page.locator(name)).not_to_be_editable()
-    expect(page.locator('.section_units .chosen button:visible')).to_have_count(0)
+    note = page.locator('#settings .offered_note')
+    expect(note.locator('.number')).to_have_text('001')
+    expect(note.locator('.schedule')).to_have_text(SCHEDULE_TEXT)
+    expect(page.locator(':is(#year, #number, #campus, #institution_id)')).to_have_count(0)
     expect(page.locator('#course_id option')).to_have_text(['(No repository)', 'prof/courses'])
     page.fill('#weeks', '15')
     page.select_option('#course_id', label='prof/courses')
@@ -54,11 +55,12 @@ def test_configure_section(page: Page, professor):
         section = db.session.scalars(db.select(CourseSection)).one()
         assert (section.weeks, section.number, section.offer_id) == (15, 1, 1)
         assert section.course.name == 'CI0112' and section.end_date is not None
-    # The section keeps the fields of the unit in its settings
+    # The section tells what the unit decided in its settings
     page.goto('/section/1#settings')
     expect(page.locator('.unconfigured_note')).to_have_count(0)
     expect(page.locator('#weeks')).to_have_value('15')
-    expect(page.locator('#year')).not_to_be_editable()
+    expect(note.locator('.schedule')).to_have_text(SCHEDULE_TEXT)
+    expect(page.locator('#year')).to_have_count(0)
 
 @pytest.mark.usefixtures('unit_id')
 def test_assessments_without_repo(page: Page, professor):

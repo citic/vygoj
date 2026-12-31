@@ -42,7 +42,7 @@ def fixture_section_id(client, professor, student, course_repo, start) -> int:
     """ A section with a student who has a grade, whose professor is logged in. Its course opens its
     unit in the week 3 and closes it in the week 4, and its problem echo on the Wednesday """
     commit_dates(course_repo, DATES)
-    section_id = support.add_section(app, start_date=start)
+    section_id = support.add_section(app, self_enroll=True, start_date=start)
     support.enroll(app, student, section_id)
     store_grade(student, 'sum', 0)
     client.login(professor)
@@ -50,8 +50,8 @@ def fixture_section_id(client, professor, student, course_repo, start) -> int:
 
 def save(client, section_id: int, start: datetime.date | None, **fields):
     """ Send the form of the section, as its page does, with the start date and the fields """
-    return client.post(f'/section/{section_id}', data={ **SECTION, 'campus_code': '',
-        'start_date': start or '', 'end_date': '', 'archive_date': '', **fields })
+    return client.post(f'/section/{section_id}', data={ **SECTION, 'start_date': start or '',
+        'end_date': '', 'archive_date': '', **fields })
 
 def stored(section_id: int) -> CourseSection:
     """ Return the section of the database, detached from its session """
@@ -107,8 +107,7 @@ def test_dates_are_confirmed_first(client, section_id, start, log_events):
     assert section.start_date == start + WEEK and section.password == '<secret> 1'
     assert [event['data']['changes'] for event in log_events('section_edit')] == [{
         'start_date': [start.isoformat(), (start + WEEK).isoformat()],
-        'campus': ['', 'Sede Rodrigo Facio'], 'manual_enroll': [False, True],
-        'password': [False, True] }]
+        'manual_enroll': [False, True], 'password': [False, True] }]
 
 def test_cancel_the_confirmation(client, section_id, start):
     """ Cancel stores nothing, and goes back to the Settings tab """
@@ -226,22 +225,16 @@ def test_deadlines_by_hand_stay(client, section_id, start):
         '1.3 Picture': [last, last + WEEK], '1.4 cursors': [last, last + WEEK] }
 
 def test_another_institution(client, section_id, start):
-    """ An institution with another calendar moves the dates too, but not the units of it that
-    offer the section """
-    support.add_unit(app, 'Universidad de Costa Rica')
-    support.add_unit(app, 'Escuela de Computación', 1)
+    """ The form does not change the institution of the section, whatever a request sends, so its
+    calendar does not move the dates """
+    other_id = support.add_unit(app, 'Universidad de Costa Rica')
     with app.app_context():
-        db.session.add(LessonBreak(institution_id=1, name='Strike', first_day=start + WEEK,
+        db.session.add(LessonBreak(institution_id=other_id, name='Strike', first_day=start + WEEK,
             last_day=start + 2 * WEEK - DAY, yearly=False))
         db.session.commit()
-    page = save(client, section_id, start, institution_id='1')
-    last = start + 4 * WEEK - DAY
-    assert changed_dates(page)['1 Introduction'] == [last, last + WEEK]
-    assert stored(section_id).institution_id is None
-    assert client.post(f'/section/{section_id}', data=hidden_fields(page)).status_code == 302
-    assert stored(section_id).institution_id == 1
-    assert save(client, section_id, start, institution_id='1', unit_ids='2').status_code == 302
-    assert stored(section_id).unit_ids == [2]
+    institution_id = stored(section_id).institution_id
+    assert save(client, section_id, start, institution_id=other_id).status_code == 302
+    assert stored(section_id).institution_id == institution_id != other_id
 
 def test_course_that_cannot_be_read(client, section_id, start, monkeypatch):
     """ The professor confirms the dates that cannot be compared too """

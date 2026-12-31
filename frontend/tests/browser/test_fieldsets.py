@@ -107,7 +107,7 @@ def test_typing_does_not_expand_other_fieldsets(page: Page, professor, course_re
     page.goto(f'/section/{section_id}#settings')
     page.fill('#start_date', '')
     toggle_of(page, 'period').click()
-    page.fill('#campus', 'Rodrigo Facio')
+    page.fill('#cost', '25')
     expect(page.locator('#section_form [type="submit"]')).to_be_disabled()
     expect(page.locator('#start_date')).to_be_hidden()
     toggle_of(page, 'assistants').click()

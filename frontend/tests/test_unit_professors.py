@@ -43,10 +43,11 @@ def shown(response) -> dict:
     """ Return the professors of the tables of the page or fragment, in order, as
     {name: (base unit, status)} """
     assert response.status_code == 200
-    names, units, statuses = (support.cells(response, *cell)
-        for cell in (('name', 'th'), ('base_unit',), ('status',)))
+    rows = [row for row in re.findall(r'<tr.*?</tr>', response.text, re.DOTALL)
+        if re.search(r'class="?base_unit', row) and '<td' in row]
     # The page of the unit has other tables, whose rows have names too
-    return dict(zip(names[-len(units):] if units else [], zip(units, statuses)))
+    return { support.cells_of(row, 'name', 'th')[0]: (support.cells_of(row, 'base_unit')[0],
+        support.cells_of(row, 'status')[0]) for row in rows }
 
 def fields_with_errors(response) -> list:
     """ Return the names of the fields that a refused form has errors in """
@@ -269,7 +270,7 @@ def test_professors_without_sections(manager, units, professor, course_repo):
     assert active() == ['UCR', 'FI', 'ECCI']
 
 def test_section_of_the_institution(manager, units, professor, course_repo):
-    """ A section that no unit offers is only of its institution """
+    """ A section that the institution itself offers is of none of its units """
     assert course_repo
     for name in ('UCR', 'ECCI'):
         support.add_professor(app, units[name], professor)

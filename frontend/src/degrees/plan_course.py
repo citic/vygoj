@@ -2,8 +2,8 @@
 terms when a student who is never behind takes them. The plans of an institution share its courses
 (InstitutionCourse), with their codes, names, and the academic units that teach them, and each plan
 has the credits, term, requisites, and emphases that the course has in it (PlanCourse), so a new
-plan never changes the previous ones. These courses are not the ones that professors offer in the
-judge (courses/repo_course.py). See "Curriculum of a study plan" in design/readme.adoc """
+plan never changes the previous ones. These courses are not the ones that professors prepare for
+the judge (courses/repo_course.py). See "Curriculum of a study plan" in design/readme.adoc """
 import dataclasses
 import re
 import unicodedata

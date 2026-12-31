@@ -139,43 +139,52 @@ def test_images_of_each_repo(client, professor, other, course_repo, other_repo):
             assert client.get(f'{url}?commit={builder.head()}').data == data
         client.logout()
 
-def test_offer_the_course_of_a_repo(client, professor, other, course_repo, second_repo):
-    """ A professor offers the course of the repo of the URL, only of theirs, and the last one by
-    default """
-    client.login(professor)
-    for number, query, expected in (('1', f'?repo={course_repo.repo_id}', course_repo),
-            ('2', f'?repo={second_repo.repo_id}', second_repo), ('3', '', second_repo)):
-        response = client.post(f'{COURSE_URL}/section/new{query}', data={ **SECTION,
-            'number': number })
-        assert response.status_code == 302, query
-        with app.app_context():
-            section = db.session.scalar(db.select(CourseSection).filter_by(number=int(number)))
-            assert (section.course.repo_id, section.commit) == (expected.repo_id, expected.head())
-    assert client.get(f'{COURSE_URL}/section/new?repo=999').status_code == 404
-    client.logout()
-    client.login(other)
-    assert client.get(f'{COURSE_URL}/section/new').status_code == 403
-
-def test_sections_of_two_repos_never_share_their_code(client, professor, other, course_repo,
+def test_choose_the_repo_of_a_section(client, professor, other, course_repo, second_repo, # pylint: disable=too-many-arguments,too-many-positional-arguments
         other_repo):
-    """ The work of the students is kept by the name of the course and the code of their section,
-    so the sections of two repos cannot have the same one, neither in the database """
+    """ The professor of a section chooses which repo of theirs it shows, never the one of another
+    professor """
+    support.add_section(app, repo_id=course_repo.repo_id)
     client.login(professor)
-    assert client.post(f'{COURSE_URL}/section/new', data=SECTION).status_code == 302
+    course_ids = { }
+    with app.app_context():
+        for builder in (course_repo, second_repo, other_repo):
+            course_ids[builder] = db.session.scalar(
+                db.select(RepoCourse.id).filter_by(repo_id=builder.repo_id))
+    def shown() -> tuple:
+        """ Return the repo and the commit that the section shows """
+        with app.app_context():
+            section = db.session.get(CourseSection, 1)
+            return section.course.repo_id, section.commit
+    for builder, status, expected in ((second_repo, 302, second_repo),
+            (other_repo, 200, second_repo), (course_repo, 302, course_repo)):
+        response = client.post('/section/1', data={ **SECTION, 'course_id': course_ids[builder] })
+        assert response.status_code == status
+        assert shown() == (expected.repo_id, expected.head())
     client.logout()
     client.login(other)
-    response = client.post(f'{COURSE_URL}/section/new', data=SECTION)
-    assert 'The course has another section with the number 001' in response.text
-    assert 'maybe of another professor' in response.text
-    assert client.post(f'{COURSE_URL}/section/new', data={ **SECTION,
-        'number': '2' }).status_code == 302
+    assert client.post('/section/1', data={ **SECTION,
+        'course_id': course_ids[other_repo] }).status_code == 403
+
+def test_sections_of_two_repos_never_share_their_code(client, professor, course_repo, make_repo):
+    """ The work of the students is kept by the name of the course and the code of their section,
+    so a section never takes a repo that names the course as another one with its number """
+    renamed = json.loads(support.SAMPLE_FILES['vygoj.json'])
+    renamed['progra1']['name'] = 'CI-0112'
+    other = make_repo(professor, { **support.SAMPLE_FILES, 'vygoj.json': json.dumps(renamed) },
+        'renamed')
+    una = support.add_unit(app, 'Universidad Nacional')
+    support.add_section(app, repo_id=course_repo.repo_id)
+    support.add_section(app, 'CI-0112', institution_id=una)
+    client.login(professor)
+    with app.app_context():
+        course_id = db.session.scalar(db.select(RepoCourse.id).filter_by(repo_id=other.repo_id))
+    page = html.unescape(client.post('/section/1', data={ **SECTION,
+        'course_id': course_id }).text)
+    assert 'This repository names the course CI-0112, which has another section' in page
     with app.app_context():
         rows = db.session.scalars(db.select(CourseSection).order_by(CourseSection.id)).all()
         assert [(section_code(row), row.course.repo_id, row.course_name) for row in rows] == [
-            ('2026b11001', course_repo.repo_id, 'CI0112'),
-            ('2026b11002', other_repo.repo_id, 'CI0112')]
-    response = client.post('/section/2', data={ **SECTION, 'number': '1' })
-    assert 'The course has another section with this number' in response.text
+            ('2026b00001', course_repo.repo_id, 'CI0112'), ('2026b00001', other.repo_id, 'CI-0112')]
 
 def test_sections_keep_the_name_of_their_course(course_repo, other_repo):
     """ A section takes the name of its course with it, which its code is unique in """
@@ -211,11 +220,11 @@ def test_students_take_the_course_once(client, student, course_repo, other_repo)
     first = support.add_section(app, repo_id=course_repo.repo_id, number=1, **term)
     same = support.add_section(app, repo_id=other_repo.repo_id, number=2, **term)
     client.login(student)
-    assert support.course_lists(client.get('/'))['available_courses'].count('/enroll') == 2
+    assert support.course_lists(client.get('/'))['free_courses'].count('/enroll') == 2
     enroll(client, first)
     enroll(client, same)
     assert enrolled_sections(student) == [first]
-    assert '/enroll' not in support.course_lists(client.get('/'))['available_courses']
+    assert '/enroll' not in support.course_lists(client.get('/'))['free_courses']
     with app.app_context():
         section = db.session.get(CourseSection, first)
         section.start_date, section.end_date = (today - datetime.timedelta(days=200),

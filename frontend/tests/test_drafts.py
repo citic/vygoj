@@ -10,7 +10,7 @@ import pytest
 
 import conftest
 import support
-from test_courses import offer, store_grade
+from test_courses import SECTION, store_grade
 from test_problems import age_runs, fetch, run, runs
 from courses.material_points import material_value
 
@@ -151,17 +151,21 @@ def test_review_of_a_draft(client, student, professor, course_repo, backend):
     assert '1.3 Picture' not in client.get(f'{url}/echo').text
 
 def test_drafts_of_a_section(client, professor, course_repo):
-    """ The professor who offers a course, or updates a section, is told the drafts of the version
-    that it takes, without a confirmation, and nothing if it has none """
+    """ The professor who chooses the repo of a section, or updates it, is told the drafts of the
+    version that it takes, without a confirmation, and nothing if it has none """
     def warnings() -> list:
         """ Return the warnings of the next page, which shows them """
         messages = [text for category, text in client.flashes() if category == 'warning']
         client.get('/')
         return messages
     client.login(professor)
-    assert offer(client, number='1').status_code == 302 and not warnings()
-    course_repo.commit(DRAFT_ECHO)
-    assert offer(client, number='2').status_code == 302
+    for section_id, files in ((1, {}), (2, DRAFT_ECHO)):
+        course_repo.commit({ 'new.txt': str(section_id), **files })
+        assert not warnings()
+        support.add_section(app, number=section_id)
+        support.take_repo(app, section_id)
+        assert client.post(f'/section/{section_id}', data={ **SECTION,
+            'course_id': '1' }).status_code == 302
     assert warnings() == ['This version of CI0112 has a problem that is a draft, which the students'
         ' do not see: echo.']
     course_repo.commit(DRAFT_PICTURE)

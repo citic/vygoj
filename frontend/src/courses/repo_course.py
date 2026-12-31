@@ -1,13 +1,13 @@
 """ Courses of the professor repos in the database. A course is in version control: its contents are
 in the clone of a professor repo (repos/professor_repo.py). The database has a row for each course
 found in the configuration file of a repo, with the repo that has it and its state, and the
-professor offers it in one or more sections (groups, courses/course_section.py):
+professor shows it in one or more sections of theirs (groups, courses/course_section.py):
 
 - Prepared: found in the configuration file of the main branch of its repo by its last clone or
   pull. Only the professor who owns the repo sees it in the home page, enters it to review it,
-  and offers it in sections, as many as they want.
+  and chooses it in the settings of the sections of the course that the units assign to them.
 - Hidden: a course that is not in the configuration file of its repo anymore, but has sections.
-  Its sections keep showing the commit where they were offered, until a pull finds it again.
+  Its sections keep showing the commit that they had, until a pull finds it again.
 
 Several repos may have a course of the same name (#176), e.g. the ones of the professors who
 coordinate it in different terms: they are the same course for its students, because routes
@@ -57,24 +57,24 @@ def is_course_name(name) -> bool:
     return isinstance(name, str) and NAME_PATTERN.fullmatch(name) is not None
 
 class RepoCourse(db.Model):
-    """ A course of the main branch of a professor repo, which the professor offers in sections """
+    """ A course of the main branch of a professor repo, which the professor shows in sections """
     __tablename__ = 'repo_courses'
     __table_args__ = (db.UniqueConstraint('repo_id', 'name'),)
     id = db.Column(db.Integer, primary_key=True)
     # Name of the course in vygoj.json, e.g. 'CI0112'. It never changes: another name is another
     # course. The sections copy it (course_name of CourseSection)
     name = db.Column(db.String(64), nullable=False, index=True)
-    # The repo that has the course. Deleting the repo (or its user) deletes the course, with its
-    # sections and their enrollments
+    # The repo that has the course. Deleting the repo (or its user) deletes the course, after its
+    # sections lose it (admin.py)
     repo_id = db.Column(db.Integer, db.ForeignKey('professor_repos.id', ondelete='CASCADE'),
         nullable=False)
     # Commit of the clone when the course was last found, so the workers of gunicorn notice that a
-    # pull changed it and load it again. New sections show this commit
+    # pull changed it and load it again. The sections that choose the course show this commit
     commit = db.Column(db.String(64), nullable=False)
     # A course with sections that its repo does not have anymore
     hidden = db.Column(db.Boolean, nullable=False, default=False)
     repo = db.relationship('ProfessorRepo')
-    # The database deletes the sections with the course
+    # A course is not deleted while a section shows it (CourseSection.course_id)
     sections = db.relationship('CourseSection', back_populates='course', passive_deletes=True)
 
     @staticmethod
@@ -296,8 +296,8 @@ def sync_courses(repo: ProfessorRepo, names: list, commit: str):
     for name, course in courses.items():
         if name not in names:
             # A section that chooses the course meanwhile (repo_error() of section_repository.py)
-            # ends first, or finds that the repo does not have it: deleting the course would delete
-            # the section with its students
+            # ends first, or finds that the repo does not have it: a course with sections is not
+            # deleted
             db.session.refresh(course, with_for_update=True)
             if course.sections:
                 course.hidden = True

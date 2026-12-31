@@ -369,10 +369,10 @@ def test_choice_of_a_scheme_keeps_grades(client, projects_page):
         data={ 'scheme_id': nested }).status_code == 400
 
 def test_deletion_of_the_professor(shared_scheme, admin, professor):
-    """ Deleting the professor deletes their sections and the schemes that they share, also the
-    ones that break down components of other schemes and that other sections use """
+    """ Deleting the professor keeps their sections, whose units need them, with the schemes that
+    they share, also the ones that break down components of other schemes """
     client, *_ = shared_scheme
+    counts = [support.count(app, model) for model in (AssessmentScheme, CourseSection)]
     client.login(admin)
     assert client.post(f'/admin/users/{professor.id}/delete').status_code == 302
-    assert support.count(app, AssessmentScheme) == 0
-    assert support.count(app, CourseSection) == 0
+    assert [support.count(app, model) for model in (AssessmentScheme, CourseSection)] == counts

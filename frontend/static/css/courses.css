@@ -397,10 +397,9 @@
   }
 }
 
-/* Form of a section (section.html): the version of the course that a new one shows, and the hints
-   and errors below the fields */
+/* Forms of a section (section.html): the notes above them, and the hints and errors below the
+   fields */
 .section_form {
-  & .version,
   & .locked_note,
   & .professors_note {
     color: var(--muted-text);
@@ -419,8 +418,19 @@
       margin: 0;
     }
 
-    & .schedule {
-      margin-top: 0.25rem;
+    & dl {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 0.25rem 1rem;
+      margin: 0.5rem 0 0;
+    }
+
+    & dt {
+      color: var(--muted-text);
+    }
+
+    & dd {
+      margin: 0;
       font-weight: 600;
     }
   }
@@ -1223,8 +1233,8 @@
     background-color: var(--success);
   }
 
-  /* Actions at the end: Offer or Withdraw, quiet icons over the link of Enter, and Enter, a light
-     button with the arrow of the pages, on the surface of the page over the banner */
+  /* Actions at the end: Withdraw, a quiet icon over the link of Enter, and Enter, a light button
+     with the arrow of the pages, on the surface of the page over the banner */
   & > header > .actions {
     grid-area: actions;
     display: flex;
@@ -1237,7 +1247,7 @@
     display: none;
   }
 
-  & :is(.offer, .leave) {
+  & .leave {
     position: relative;
     z-index: 1;
     margin: 0;
@@ -1311,11 +1321,10 @@
     }
 
     /* The actions over a banner stand out from any picture on solid surfaces that a shadow lifts.
-       In the light scheme, Offer and Withdraw are white with a border of the color of their icons,
-       which marks them on white parts too. The dark scheme keeps the buttons of the cards, which
-       stand out from dark banners. The rule of Enter is below, with the one of the header of the
-       course */
-    &:has(> .banner:not([hidden])) :is(.offer, .leave button) {
+       In the light scheme, Withdraw is white with a border of the color of its icon, which marks
+       it on white parts too. The dark scheme keeps the buttons of the cards, which stand out from
+       dark banners. The rule of Enter is below, with the one of the header of the course */
+    &:has(> .banner:not([hidden])) .leave button {
       padding: 0.25rem;
       background-color: Canvas;
       box-shadow:
@@ -1323,7 +1332,7 @@
         0 2px 6px light-dark(rgb(0 0 0 / 25%), transparent);
     }
 
-    &:has(> .banner:not([hidden])) :is(.offer, .leave button):is(:hover, :focus-visible):not([disabled]) {
+    &:has(> .banner:not([hidden])) .leave button:is(:hover, :focus-visible):not([disabled]) {
       background-color: color-mix(in srgb, var(--effect) 15%, Canvas);
     }
   }

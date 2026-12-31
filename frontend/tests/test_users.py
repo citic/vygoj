@@ -122,7 +122,7 @@ def test_long_usernames_and_passwords(client, student):
 # Visitors -----------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize('url', ['/course/CI0112', '/course/NOPE', '/problem/CI0112/sum',
-    '/problem/NOPE/none', '/course/CI0112/section/new', '/section/1', '/section/999'])
+    '/problem/NOPE/none', '/section/1', '/section/999'])
 def test_visitors_go_to_the_login(client, course_repo, url):
     """ A visitor who opens a page of a course goes to the login, which brings them back to it,
     whether the course exists or not, so visitors do not learn which courses exist (#184) """

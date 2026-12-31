@@ -59,9 +59,9 @@ class OfferedSectionForm(flask_wtf.FlaskForm):
 
     def check(self, section: CourseSection):
         """ Add an error to the form if another section of the course has the number in the term,
-        also one that a professor offers out of the units, if the section has students, whose
-        solutions its number names, if its professors are not users with that role, or if it cannot
-        be reserved for its degrees. The ones that the section has may stay """
+        also one of another institution whose course has the same name, if the section has students,
+        whose solutions its number names, if its professors are not users with that role, or if it
+        cannot be reserved for its degrees. The ones that the section has may stay """
         same_number = db.select(CourseSection.id).where(
             CourseSection.offered_course_id == section.offered_course_id,
             CourseSection.year == section.year, CourseSection.term == section.term,
@@ -109,8 +109,8 @@ class OfferedSectionForm(flask_wtf.FlaskForm):
 def form_values(section: CourseSection) -> dict:
     """ Return the fields of the form of the section for its script, but the professors and the
     degrees that it is reserved for, which the script shows by their names
-    (offers/professor_search.py, offers/degree_search.py). Nobody told the level of virtuality of
-    a section that a professor made by themselves """
+    (offers/professor_search.py, offers/degree_search.py). A section without a level of virtuality
+    suggests the usual one """
     return { 'number': section.padded_number(),
         'virtuality': section.virtuality or OfferedSectionForm.DEFAULT_VIRTUALITY,
         'schedule': section.schedule(), 'room': section.room }
