@@ -1,9 +1,9 @@
 """ The courses of an offer (offers/plan_offer.py) with their sections: the ones that the unit
 teaches in the study plan, and the ones that left it but have sections. A course that several plans
 share has its sections once, so the offers of those plans in the term show the same ones, but the
-sections of free courses (#253) and the other ones are never in the same offer. The offer also shows
-the courses of the plan that other units teach, with the sections that these published (#252), which
-it never changes. See "Sections of an offer" in design/readme.adoc """
+sections of the complementary, free, and other courses (SectionAudience.kind) are never in the same
+offer. The offer also shows the courses of the plan that other units teach, with the sections that
+these published (#252), which it never changes. See "Sections of an offer" in design/readme.adoc """
 import collections
 import dataclasses
 
@@ -16,7 +16,7 @@ from courses.course_section import MAX_NUMBER, MIN_NUMBER, CourseSection
 from courses.offered_section import SectionProfessor, in_term_of
 from db import db, is_id
 from degrees.curriculum import Curriculum
-from degrees.degree import FREE_LEVEL, Degree, StudyPlan
+from degrees.degree import EXTRACURRICULAR_LEVELS, Degree, StudyPlan
 from degrees.plan_course import ELECTIVES, InstitutionCourse, PlanCourse, term_name
 from offers.plan_offer import PlanOffer
 from offers.teaching_team import TeachingTeam, find_teams
@@ -61,7 +61,8 @@ class OfferedSection:
         return { 'number': section.number, 'professor_user_ids': section.professor_ids,
             'lessons': [[day, start.isoformat('minutes'), end.isoformat('minutes')]
                 for day, start, end in section.lesson_times],
-            'room': section.room, 'virtuality': section.virtuality }
+            'room': section.room, 'virtuality': section.virtuality,
+            'reserved_degree_ids': [degree.id for degree in section.reserved_degrees] }
 
     @staticmethod
     def log(section: CourseSection, action: str, **data):
@@ -97,8 +98,9 @@ def new_section(offer: PlanOffer, course_id: int) -> CourseSection:
     unit, (campus, campus_code) = offer.unit, offer.unit.own_campus()
     return CourseSection(offer_id=offer.id, offered_course_id=course_id, configured=False,
         course_name=db.session.get(InstitutionCourse, course_id).section_name(),
-        is_free=offer.is_free, year=offer.year, term=offer.term, campus=campus,
-        campus_code=campus_code,
+        # The study plans tell who enrolls by themselves in a regular section
+        kind=offer.kind, self_enroll=offer.is_extracurricular,
+        year=offer.year, term=offer.term, campus=campus, campus_code=campus_code,
         institution_id=unit.institution().id, modality='regular',
         # An institution that offers degrees by itself is not one of its units
         unit_ids=[unit.id] if unit.parent_id is not None else [],
@@ -107,8 +109,8 @@ def new_section(offer: PlanOffer, course_id: int) -> CourseSection:
 def taken_in_term(offer: PlanOffer, courses: list) -> dict:
     """ Return the numbers that a new section of each course (InstitutionCourse) cannot have in the
     offer, as {course id: set}: the ones of every section of the course in its term and campus,
-    also of the free courses, or of the others, which the offer does not show, and of the ones that
-    professors offer out of the units, since they would have the same code """
+    also of the other kinds, which the offer does not show, and of the ones that professors offer
+    out of the units, since they would have the same code """
     ids, names = [course.id for course in courses], collections.defaultdict(list)
     for course in courses:
         names[course.section_name()].append(course.id)
@@ -126,16 +128,17 @@ def taken_in_term(offer: PlanOffer, courses: list) -> dict:
 def next_numbers(offer: PlanOffer, courses: list) -> dict:
     """ Return the number that the form of a new section of each course (InstitutionCourse)
     suggests, as {course id: number}, None without any: the first one that nobody has from 001 up,
-    or, in the offers of free courses, from 999 down, so both kinds do not meet """
+    or, in the offers of complementary and free courses, from 999 down, so they do not meet the
+    regular ones """
     numbers = range(MIN_NUMBER, MAX_NUMBER + 1)
-    if offer.is_free:
+    if offer.is_extracurricular:
         numbers = numbers[::-1]
     return { course_id: next((number for number in numbers if number not in taken), None)
         for course_id, taken in taken_in_term(offer, courses).items() }
 
 def offer_sections(offer: PlanOffer, course_ids) -> list:
     """ Return the sections of the offer, and the ones of the courses of the given ids that other
-    offers of its kind, of free courses or not, have in its term, by their numbers """
+    offers of its kind have in its term, by their numbers """
     shared = db.and_(CourseSection.offered_course_id.in_(course_ids),
         in_term_of(CourseSection, offer))
     return db.session.scalars(section_query()
@@ -146,8 +149,8 @@ def section_query() -> db.Select:
     """ Return the query of the sections with what the offers show of them, by their numbers """
     return db.select(CourseSection).options(joinedload(CourseSection.offer),
         joinedload(CourseSection.offered_course), joinedload(CourseSection.course),
-        selectinload(CourseSection.lessons), selectinload(CourseSection.professor_links)
-            .joinedload(SectionProfessor.user)) \
+        selectinload(CourseSection.lessons), selectinload(CourseSection.reserved_degrees),
+        selectinload(CourseSection.professor_links).joinedload(SectionProfessor.user)) \
         .order_by(CourseSection.number, CourseSection.campus_code, CourseSection.id)
 
 def offered_courses(offer: PlanOffer) -> list:
@@ -191,7 +194,8 @@ def own_teams(offer: PlanOffer) -> list:
         PlanOffer.plan_id == PlanCourse.plan_id, PlanOffer.id != offer.id,
         PlanOffer.year == offer.year, PlanOffer.term == offer.term,
         StudyPlan.id == PlanOffer.plan_id, Degree.id == StudyPlan.degree_id,
-        (Degree.level == FREE_LEVEL).is_(offer.is_free))
+        Degree.level == offer.kind if offer.is_extracurricular
+            else Degree.level.not_in(EXTRACURRICULAR_LEVELS))
     in_section = db.exists().where(CourseSection.offered_course_id == TeachingTeam.course_id,
         CourseSection.offer_id != offer.id, in_term_of(CourseSection, offer))
     team_ids = [offered.team.id for offered in offered_courses(offer) if offered.team]

@@ -131,7 +131,7 @@ def test_edit_and_copy(manager, people, page):
     one while it has sections """
     support.add_offer(app, 2, year=0, term='', duration='indefinite')
     support.add_offered_section(app, 1, 'PY-1', [people['ann']], number=999)
-    support.add_team(app, 'PY-1', people['ann'], year=0, term='', is_free=True)
+    support.add_team(app, 'PY-1', people['ann'], year=0, term='', kind='free')
     term = { 'year': '2027', 'term': 'I', 'duration': 'monthly' }
     assert list(manager.post('/admin/offers/1', data=term).json['errors']) == ['term']
     values = suggested(page(), '/admin/offers/1/copy')
@@ -141,7 +141,7 @@ def test_edit_and_copy(manager, people, page):
     assert teams() == [('UCR-PY1-0000x-free', 'ann'), ('UCR-PY1-2027a-free', 'ann')]
     with app.app_context():
         copy = db.session.get(CourseSection, 2)
-        assert (copy.number, copy.is_free, copy.duration, copy.period()) == (999, True, 'monthly',
+        assert (copy.number, copy.kind, copy.duration, copy.period()) == (999, 'free', 'monthly',
             '2027-I')
     # Without sections, it goes to another term with its teams
     manager.post('/admin/offers/2/sections/2/delete')
@@ -172,7 +172,7 @@ def test_numbers(manager, people, page, course_repo):
     assert shown_numbers(response) == ['999']
     with app.app_context():
         section = db.session.get(CourseSection, 4)
-        assert section.is_free and section_code(section) == '0000x00999' and not section.period()
+        assert (section.kind, section_code(section), section.period()) == ('free', '0000x00999', '')
 
 def test_offers_are_apart(people, page):
     """ The offers of a term show the sections of a shared course of their own kind, also in the
@@ -194,7 +194,7 @@ def test_delete(manager, people):
         support.add_offer(app, plan_id)
         support.add_offered_section(app, plan_id, 'CI-0112', number=plan_id)
     support.add_team(app, 'CI-0112', people['ann'], year=2027)
-    support.add_team(app, 'CI-0112', people['bob'], year=2027, is_free=True)
+    support.add_team(app, 'CI-0112', people['bob'], year=2027, kind='free')
     assert teams() == [('UCR-CI0112-2027a', 'ann'), ('UCR-CI0112-2027a-free', 'bob')]
     assert manager.post('/admin/offers/2/delete').status_code == 302
     assert teams() == [('UCR-CI0112-2027a', 'ann')] and len(offers()) == 1
@@ -251,7 +251,7 @@ def test_professor_of_a_permanent_section(client, people, units):
     support.add_professor(app, units['ECCI'], people['ann'])
     support.add_offer(app, 2, year=0, term='', duration='indefinite')
     support.add_offered_section(app, 1, 'PY-1', [people['ann']], number=999)
-    support.add_team(app, 'PY-1', people['bob'], year=0, term='', is_free=True)
+    support.add_team(app, 'PY-1', people['bob'], year=0, term='', kind='free')
     page = client.get(f'/unit/{units["ECCI"]}').text
     assert 'Ann Mora' in page
     client.login(people['bob'])
@@ -263,7 +263,7 @@ def test_professor_of_a_permanent_section(client, people, units):
     with app.app_context():
         section = db.session.get(CourseSection, 1)
         assert section.configured and (section.year, section.term, section.weeks) == (0, '', None)
-        assert section.is_free and section.is_open()
+        assert section.kind == 'free' and section.is_open()
     client.login(people['student'])
     assert client.post('/section/1/enroll').status_code == 302
     with app.app_context():

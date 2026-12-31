@@ -293,7 +293,7 @@ def test_free_courses(client, school, make_user):
         assert lists['free_courses'].index('PY1') < lists['free_courses'].index('GO1')
         assert 'PY1' not in lists['enrolled_courses']
         assert ('CI0112' in lists['enrolled_courses']) == bool(enrolled)
-        assert ('only enrolled in open courses' in lists['enrolled_courses']) != bool(enrolled)
+        assert ('any course of a degree' in lists['enrolled_courses']) != bool(enrolled)
         assert client.post('/section/1/leave').location.endswith('/#free_courses')
         assert support.course_lists(client.get('/'))['free_courses'].count('/enroll') == 2
 

@@ -24,9 +24,9 @@ EVENTS = { Degree: ('degree', 'degree_id'), StudyPlan: ('study_plan', 'plan_id')
 def degree_tab(viewer: UnitViewer) -> dict:
     """ Return what the tab of the degrees of a unit shows (degree_macros.html) to the user or
     visitor: each degree with the plans that they see, as [(degree, [(plan, state)])], and the forms
-    only for who changes them, who also see the ones of the service and free courses before they
-    are stored (degrees/unit_degree.py). The forms are empty: the script fills them with the values
-    of the row that the user edits """
+    only for who changes them, who also see the ones of the service, complementary, and free
+    courses before they are stored (degrees/unit_degree.py). The forms are empty: the script fills
+    them with the values of the row that the user edits """
     unit = viewer.unit
     degrees = with_unit_degrees(unit) if viewer.can_edit else degrees_of(unit)
     tab = { 'unit': unit, 'can_edit': viewer.can_edit, 'levels': DEGREE_LEVELS,
@@ -34,7 +34,7 @@ def degree_tab(viewer: UnitViewer) -> dict:
             for plan, state in degree.plan_rows() if viewer.sees_plan(plan)])
             for degree in degrees] }
     if viewer.can_edit:
-        # What the form of a new plan of the service and free courses suggests, by their levels
+        # What the form of a new plan of the courses out of the careers suggests, by their levels
         tab.update(next_plans={ degree.level: next_plan(degree) for degree in degrees
                 if not degree.is_career },
             course_counts=course_counts(unit), offered_plans=set(offers_of(unit)),
@@ -76,8 +76,8 @@ class DegreeController:
 
     @staticmethod
     def add_unit_plan(unit_id: int, level: str):
-        """ Add a study plan to the service or free courses of the unit of the given id, by the
-        level of their degree (UNIT_LEVELS), which is stored with the first one """
+        """ Add a study plan to the service, complementary, or free courses of the unit of the
+        given id, by the level of their degree (UNIT_LEVELS), which is stored with the first one """
         unit, _ = find_for_change(AcademicUnit, unit_id)
         degree = unit_degree(unit, level)
         if degree.id is None:
@@ -113,8 +113,8 @@ class DegreeController:
 
     @staticmethod
     def delete_plan(plan_id: int):
-        """ Delete the study plan of the given id, and the degree of the service or free courses
-        with the last one of them """
+        """ Delete the study plan of the given id, and the degree of the service, complementary, or
+        free courses with the last one of them """
         plan, _ = find_for_change(StudyPlan, plan_id)
         return DegreeController.delete(DegreeController.with_unit_degree(plan), plan.unit,
             gettext('Plan %(plan)s of %(degree)s deleted.', plan=plan.code,
@@ -148,8 +148,8 @@ class DegreeController:
 
     @staticmethod
     def with_unit_degree(item: Degree | StudyPlan) -> list:
-        """ Return the degree or plan, and, after the only plan of the service or free courses of a
-        unit, their degree, which is stored and deleted with it """
+        """ Return the degree or plan, and, after the only plan of the service, complementary, or
+        free courses of a unit, their degree, which is stored and deleted with it """
         if isinstance(item, StudyPlan) and item.keeps_degree():
             return [item, item.degree]
         return [item]

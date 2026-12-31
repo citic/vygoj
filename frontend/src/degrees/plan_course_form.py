@@ -129,7 +129,7 @@ class PlanCourseForm(flask_wtf.FlaskForm):
 
     def check_code(self, plan: StudyPlan, item: PlanCourse):
         """ Add an error to the code if the requisites of the other courses cannot have it, or if it
-        is the one of a slot among service or free courses, which nobody has to complete """
+        is the one of a slot out of the plan of a career, which nobody has to complete """
         code = self.code.data
         if not plan.is_career and is_slot(code):
             self.code.errors.append(gettext('This plan has only courses, whose codes do not end'

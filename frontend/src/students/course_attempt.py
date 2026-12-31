@@ -9,6 +9,7 @@ import datetime
 from courses.course_grade import CourseGrade
 from courses.course_section import CourseSection, Enrollment, section_code
 from courses.material_points import GRADE_LEVELS
+from courses.section_audience import REGULAR
 from db import db
 from degrees.plan_course import bare_code
 
@@ -81,14 +82,15 @@ def course_index(courses: list) -> dict:
 def attempts_of(user_ids, institution_id: int, options: tuple = ()) -> list:
     """ Return the attempts of the users, given their ids or a query of them, in the courses of the
     institution of the given id, from the first one that started to the last. The sections that they
-    withdrew from, and the ones of the free courses, which are of no study plan, are left out. The
+    withdrew from, and the ones of the complementary and free courses, which are of no study plan,
+    are left out. The
     options of the query load what the caller needs of all the sections at once """
     enrolled = db.session.execute(db.select(Enrollment.user_id, CourseGrade.grade, CourseSection)
         .join(CourseSection, CourseSection.id == Enrollment.section_id)
         .outerjoin(CourseGrade, db.and_(CourseGrade.section_id == Enrollment.section_id,
             CourseGrade.user_id == Enrollment.user_id))
         .where(Enrollment.user_id.in_(user_ids), Enrollment.is_active(),
-            CourseSection.institution_id == institution_id, CourseSection.is_free.is_(False))
+            CourseSection.institution_id == institution_id, CourseSection.kind == REGULAR)
         .options(*options))
     deleted = db.session.scalars(db.select(CourseGrade).where(CourseGrade.user_id.in_(user_ids),
         CourseGrade.section_id.is_(None), CourseGrade.institution_id == institution_id))

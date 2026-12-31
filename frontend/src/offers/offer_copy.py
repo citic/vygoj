@@ -58,7 +58,7 @@ class OfferCopy:
         for team in self.teams:
             if team.coordinator_id in professor_ids:
                 db.session.add(TeachingTeam(course_id=team.course_id, year=self.offer.year,
-                    term=self.offer.term, is_free=self.offer.is_free,
+                    term=self.offer.term, kind=self.offer.kind,
                     coordinator_id=team.coordinator_id))
         copied = []
         for section in self.sections:
@@ -71,6 +71,8 @@ class OfferCopy:
             copy.room, copy.lesson_times = section.room, section.lesson_times
             copy.professor_ids = [user_id for user_id in section.professor_ids
                 if user_id in professor_ids]
+            # Also for the degrees that no longer have the course, so the copy is not for everybody
+            copy.reserved_degrees = list(section.reserved_degrees)
             copy.modality = copy.first_modality()
             db.session.add(copy)
         self.sections = copied

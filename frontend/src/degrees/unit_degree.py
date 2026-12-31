@@ -1,20 +1,21 @@
 """ The degrees that every academic unit has without adding them, for the courses that it teaches
 out of its careers: the service courses (cursos de servicio, #252), which the careers of other units
-have in their study plans, and the free courses (cursos libres, #253), the ones that people who are
-in no degree take. They are degrees as the others, so their courses have study plans, offers, and
-teams, but each one is stored with its first study plan, and deleted with the last one, and until
-then only who manages the unit sees it. See "Service courses" and "Free courses" in
-design/readme.adoc """
+have in their study plans, the complementary courses (cursos complementarios, #260), which are of no
+career, and any student of the institution may take, and the free courses (cursos libres, #253),
+which are the same, but also for people who are in no degree. They are degrees as the others, so
+their courses have study plans, offers, and teams, but each one is stored with its first study plan,
+and deleted with the last one, and until then only who manages the unit sees it. See
+"Service courses", "Free courses", and "Complementary courses" in design/readme.adoc """
 import itertools
 
 from courses.section_calendar import today
 from db import db
-from degrees.degree import (FREE_LEVEL, MAX_CODE_LENGTH, SERVICE_LEVEL, Degree, degree_order,
-    degrees_of, unit_degree_title)
+from degrees.degree import (COMPLEMENTARY_LEVEL, FREE_LEVEL, MAX_CODE_LENGTH, SERVICE_LEVEL, Degree,
+    degree_order, degrees_of, unit_degree_title)
 from units.academic_unit import AcademicUnit
 
 # What the code of each degree has after the one of its unit, e.g. 420798 for the unit 4207
-UNIT_SUFFIXES = { SERVICE_LEVEL: '98', FREE_LEVEL: '99' }
+UNIT_SUFFIXES = { SERVICE_LEVEL: '98', COMPLEMENTARY_LEVEL: '97', FREE_LEVEL: '99' }
 # Digits that the code of a plan has after the one of the degree, e.g. 42079801
 PLAN_DIGITS = 2
 

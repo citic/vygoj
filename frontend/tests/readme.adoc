@@ -203,6 +203,12 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | `test_service_courses.py`
 | The service courses of the academic units (#252): the degree that every unit has for them, stored with its first plan, its code, its plans with levels and only with courses of the unit, also in the import, their offers of a term, whose sections, numbers, and coordinators are the ones of the careers that share a course, and their schedule without neighbors, as the one of the free courses. Also the plans of the careers, which take the courses of other units only if they are service ones, also from a file, the list of the careers that have each course, and the courses of other units in the offer of a career: the sections that those units published, which everybody sees and nobody changes there.
 
+| `test_admission.py`
+| Who enrolls by themselves in the open sections (#260): the students of a study plan, of two, of another institution, and of none, in the sections of each kind, with the lists of the home page and the answers to who cannot, the students who are enrolled when their plan does not have the course, the note of the courses that the user does not find, the requisites that they lack, the settings of the sections without password, the one that a unit takes from a professor, and the degree of the complementary courses.
+
+| `test_reserved_sections.py`
+| The sections that are reserved for some careers (#260): who enrolls in them and who only sees them, the students whom the professor adds, the search of the careers, what the form of a section stores and refuses, the careers that lose the course or are deleted, and the copy and the import of the sections with their reservations.
+
 | `test_offers.py`
 | The offers of courses of the study plans (#249): the forms that add, change, copy, publish, and delete them, with their errors and limits, the next term that they suggest, the sections that a copy takes, also of the courses that several plans share, the courses that an offer has, who sees the ones in preparation and who changes them, and the events of the log.
 
@@ -521,6 +527,9 @@ The tests of the client are in `browser/` (<<browser>>):
 
 | `browser/test_degrees.py`
 | The degrees in the page of a unit (#246): its tabs, the forms that float over the table, with the values of their rows, the keyboard, the focus, the errors of the server and of the network, and a phone, the degrees that fold, which the browser remembers, the confirmations, the free courses, whose degree comes and goes with its plans, and the page of the head of the unit.
+
+| `browser/test_reserved_sections.py`
+| The careers that a section is reserved for (#260): the field that finds them, the list below it, whose trash cans take them away, the text that finds none, the form in a phone, and the button that does not let the students of other careers enroll.
 
 | `browser/test_offers.py`
 | The offers of courses in the page of a unit (#249): the form that floats over the table, with the values of the rows, the focus, and the errors of the server, the permanent offer of the free courses with its first section, the copy of an offer, the confirmations that publish and delete an offer, the courses of the chosen one, whose title follows its row, the plans that fold, and the table and its forms in a phone.

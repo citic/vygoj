@@ -56,6 +56,9 @@
 {%- if section.has_schedule %}
           <p class="schedule">{{ macros.section_schedule(section) }}</p>
 {%- endif %}
+{%- if section.reserved_degrees %}
+          <p class="reserved">{{ macros.reserved_text(section) }}</p>
+{%- endif %}
         </div>
 {%- endmacro %}
 
@@ -64,11 +67,19 @@
 {%- macro team_note(team) %}
 {%- if team.coordinates %}
         <div class="team_note">
-{%-   if team.shown_sections|length > 1 %}
+{%-   if team.shown_sections|length > 1 and it.form.by_plan %}
+          <p>{{ _('You coordinate %(name)s in %(period)s: these settings are the ones of all its sections, %(numbers)s. Only their periods may differ.', name=it.course_name, period=it.section.team_period(), numbers=it.team_numbers) }}</p>
+{%-   elif it.form.by_plan %}
+          <p>{{ _('You coordinate %(name)s in %(period)s, so only you change these settings. The sections that the course gets later will share them, but their periods.', name=it.course_name, period=it.section.team_period()) }}</p>
+{%-   elif team.shown_sections|length > 1 %}
           <p>{{ _('You coordinate %(name)s in %(period)s: these settings are the ones of all its sections, %(numbers)s. Only their periods may differ, and each one has its own password, which its professors choose, or you if it has none.', name=it.course_name, period=it.section.team_period(), numbers=it.team_numbers) }}</p>
 {%-   else %}
           <p>{{ _('You coordinate %(name)s in %(period)s, so only you change these settings. The sections that the course gets later will share them, but their periods and passwords.', name=it.course_name, period=it.section.team_period()) }}</p>
 {%-   endif %}
+        </div>
+{%- elif team.coordinator and it.form.by_plan %}
+        <div class="team_note">
+          <p>{{ _('%(coordinator)s coordinates %(name)s in %(period)s, and changes these settings, which all its sections share. Ask them for any change.', coordinator=team.coordinator.fullname or team.coordinator.username, name=it.course_name, period=it.section.team_period()) }}</p>
         </div>
 {%- elif team.coordinator %}
         <div class="team_note">
@@ -151,11 +162,17 @@
 {%-   endif %}
 {%- endif %}
           </fieldset>
-          {#- At least one method of enrollment is required (data-required) #}
-          <fieldset class="enrollment" data-required>
+          {#- At least one method of enrollment is required (data-required), but in a section whose
+              students enroll by their study plans, which only has the manual one #}
+          <fieldset class="enrollment"{% if not it.form.by_plan %} data-required{% endif %}>
             {{ macros.fieldset_legend(_('Enrollment')) }}
+{%- if it.form.by_plan %}
+            <p class="by_plan">{% if it.section.reserved_degrees %}{{ _('The section is reserved for %(degrees)s: only its students enroll by themselves, if their study plan has the course.', degrees=it.section.reserved_names()) }}{% else %}{{ _('The students enroll by themselves if their study plan has the course, without a password.') }}{% endif %}</p>
+{%- else %}
             <p class="check">{{ it.form.self_enroll() }} {{ it.form.self_enroll.label }}</p>
-{%- if it.form.password %}
+{%- endif %}
+{%- if it.form.by_plan %}
+{%- elif it.form.password %}
             {#- The password with two icon buttons of section.js: show or hide it, and copy it. The
                 field has the stored password, which the professor changes, or removes by emptying it #}
             {{ it.form.password.label }}
@@ -189,7 +206,9 @@
             {{ macros.form_field(it.form.currency) }}
           </fieldset>
           <p class="actions">
+{%- if not it.form.read_only or it.form.password %}
             {{ it.form.save(class="button confirm", value=_('Save') if it.section else _('Offer')) }}
+{%- endif %}
             <a class="cancel button outline reject" href="{{ url_for('get_index') }}" data-confirm="{{ _('Leave the form? The changes will be lost.') }}">{{ _('Cancel') }}</a>
           </p>
         </form>

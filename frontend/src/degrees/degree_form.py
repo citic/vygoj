@@ -45,8 +45,8 @@ class DegreeForm(flask_wtf.FlaskForm):
             self.code.errors.append(gettext('Another degree of the institution has this code.'))
 
 class UnitDegreeForm(DegreeForm):
-    """ The data of the degree of the service or free courses of a unit, whose level never changes
-    (degrees/unit_degree.py) """
+    """ The data of the degree of the service, complementary, or free courses of a unit, whose
+    level never changes (degrees/unit_degree.py) """
     code = code_field('unit_degree_code')
     level = None
     title = title_field('unit_degree_title')

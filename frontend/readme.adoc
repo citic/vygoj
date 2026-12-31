@@ -485,7 +485,7 @@ Each unit has these actions:
 
 | Add (+) | Adds a unit inside it
 | Degrees (mortarboard) | Opens the careers that the unit offers, with their study plans (<<degrees>>)
-| Edit (pencil) | Changes its name, its acronym, its _Code_ in the institution (e.g. `4207`), which starts the ones of the degrees of its service courses (<<service_courses>>) and of its open ones (<<free_courses>>), its _Course prefixes_, the letters that start the codes of the courses that it teaches (e.g. `MA`, or `EG, SR`), which the curricula use (<<curriculum>>), its _Campus_ and the code of it, which the sections that it offers will take (a unit without them is in the campus of the nearest unit that contains it), the unit that contains it (_Inside_), its head, its website, and its logo. A unit moves with the ones inside it, always in its institution
+| Edit (pencil) | Changes its name, its acronym, its _Code_ in the institution (e.g. `4207`), which starts the ones of the degrees of its service courses (<<service_courses>>), complementary ones (<<complementary_courses>>), and open ones (<<free_courses>>), its _Course prefixes_, the letters that start the codes of the courses that it teaches (e.g. `MA`, or `EG, SR`), which the curricula use (<<curriculum>>), its _Campus_ and the code of it, which the sections that it offers will take (a unit without them is in the campus of the nearest unit that contains it), the unit that contains it (_Inside_), its head, its website, and its logo. A unit moves with the ones inside it, always in its institution
 | Delete (trash can) | Deletes the unit with the ones inside it, after a confirmation that tells how many they are. If any of them offers sections or degrees, teaches courses of a study plan, or has professors, it cannot be deleted: its button is disabled, and tells why
 |===
 
@@ -570,12 +570,17 @@ An academic unit also teaches courses for the degrees of other units, e.g. a sch
 * Only who manages the unit that teaches a course changes its name, and the new one appears in the study plans of all the units that have it.
 * The plan only has courses that the unit, or a unit inside it, teaches. It has neither emphases nor courses that each student chooses in a group (`OPT-`), because nobody has to complete it, and the page does not sum its credits.
 
-The rest is the same: a plan is duplicated, its courses are imported from a file, and they are offered each term in the _Course offer_ tab (<<offers>>). A course may also be in a degree of the unit, e.g. _Programming I_, which the students of another degree take as an elective. Then its sections, and who coordinates it, are the same ones in the offers of both plans: add each section once, in any of them.
+The rest is the same: a plan is duplicated, its courses are imported from a file, and they are offered each term in the _Course offer_ tab (<<offers>>). A course may also be in a degree of the unit, e.g. _Programming I_, which the students of another degree take as an elective. Then its sections, and who coordinates it, are the same ones in the offers of both plans: add each section once, in any of them. If the academic unit of a degree pays for a section, reserve it for its students (<<offers>>).
+
+[[complementary_courses]]
+===== Complementary courses
+
+An academic unit may also offer courses to any student of the institution, whatever their degree, e.g. a workshop of public speaking. They are the _complementary courses_ of the unit (_cursos complementarios_), in another degree that nobody added, _Complementary courses_, whose code ends with `97`, e.g. `420797`. They work as the open courses (<<free_courses>>), also their offers and the sections without a professor, but only the students of the institution enroll in them by themselves: the ones whom an academic unit added to the students of a degree (<<plan_students>>). The home page has them in a tab of their own, _Complementary courses_.
 
 [[free_courses]]
 ===== Open courses
 
-An academic unit may also offer courses to people who are not enrolled in any degree, e.g. _Introduction to Python_. They are the _open courses_ of the unit (_cursos libres_), in another degree that nobody added, _Open courses_, after the one of the service courses. It works as that one (<<service_courses>>), and its code ends with `99`, e.g. `420799`.
+An academic unit may also offer courses to people who are not enrolled in any degree, e.g. _Introduction to Python_. They are the _open courses_ of the unit (_cursos libres_), in another degree that nobody added, _Open courses_, after the one of the complementary courses. It works as that one (<<service_courses>>), and its code ends with `99`, e.g. `420799`.
 
 * The (+) button of that degree adds its first study plan, and its curriculum has _levels_ too: _Introduction to Python_ in the level I, and _Advanced Python_, which requires it, in the level II.
 * The credits are 0 unless you write them, and the page does not show them if no course has them.
@@ -680,16 +685,30 @@ The _Weekly schedule_, below the plan, shows the lessons of all the sections of 
 
 The colors only inform the student: they do not stop them from enrolling. VygOJ knows only the courses that they took in it. A course that they passed in another way still shows as one that they have not taken.
 
+[[plan_enrollment]]
+==== Who enrolls in each section
+
+In the sections that the academic units offer (<<offers>>), the study plan of each student tells what they may enroll in by themselves, so these sections have no password. A student finds in their home page:
+
+* The courses of their study plan, in _Available courses_, also the electives and the ones that other units teach. Who is in two degrees finds the courses of both. If they lack a requisite of a course, the section tells it, but they may enroll.
+* The complementary courses of their institution (<<complementary_courses>>), and the open courses, which anybody may take (<<free_courses>>).
+
+The other courses are not in the list, and a note at its end tells how many of them have open sections. If one of your degree is missing, ask your academic unit: the study plan may not have it, or you may not be in the students of the degree yet (<<plan_students>>). A course that fills a group of the plan (e.g. `OPT-`) needs to be in the plan as an elective.
+
+A section may be reserved for some degrees, usually because their academic unit pays for it. The students of the other degrees with the course see it, with the degrees that it is for, but cannot enroll in it.
+
+The professor of a section with _Manual enrollment by the professor_ may add any student, whatever their study plan (<<section_students>>). The sections that professors offer by themselves, out of the offers of the units, do not follow the study plans: anybody enrolls in them, with their password if they have one (<<professor_repos>>).
+
 [[offers]]
 ==== Offers of courses
 
 The _Course offer_ tab of the page of a unit has the courses that it teaches each term, for the students of each of its study plans. Administrators make the offers, and so do the head of the unit and the heads of the units that contain it. The table has the study plans that are not in preparation, each one with its offers, the last one first:
 
-* The (+) button of a plan adds the offer of a term, with its year and term. The day when the lessons start and their number of weeks are optional. A plan has one offer in each term. The one of the open courses may also have offers without a term (<<free_courses>>).
+* The (+) button of a plan adds the offer of a term, with its year and term. The day when the lessons start and their number of weeks are optional. A plan has one offer in each term. The ones of the complementary and open courses may also have offers without a term (<<free_courses>>).
 * The term of an offer, e.g. `2027-I`, opens below the table the courses of the plan that the unit, or the units inside it, teach. The courses of other units, e.g. the ones of mathematics, are in the offers of those units. When these publish them, their sections in the same term and campus also appear here, after the others, with a link to the offer of the unit that teaches them. You cannot change them here. The courses that it teaches for the degrees of other units are in the offers of its service courses (<<service_courses>>).
 * A new offer is _In preparation_: only who manages the unit and its professors see it. The button with an arrow up publishes it, and then everybody sees it, also without an account in VygOJ. A published offer has in its place the button that takes it back to its preparation.
 * The pencil changes an offer, and the trash can deletes it with its sections, after a confirmation. While some of its sections have or had students, the offer can neither be deleted nor taken back to its preparation: VygOJ tells you which ones. An offer that has sections keeps its year and term.
-* The button with two sheets duplicates an offer in another term, with its sections, their professors, schedules, rooms, and levels of virtuality, e.g. to prepare the offer of a term from the one of the previous year. The copy is in preparation, and changes apart. If another plan shares some of its courses, and these already have sections in that term, they keep them, and VygOJ tells you which ones. It also takes who coordinates each course. The professors who no longer are ones in VygOJ are not copied, nor the sections whose number another one of the course has in the term, because a professor offers it by themselves: VygOJ names them.
+* The button with two sheets duplicates an offer in another term, with its sections, their professors, schedules, rooms, levels of virtuality, and the degrees that they are reserved for, e.g. to prepare the offer of a term from the one of the previous year. The copy is in preparation, and changes apart. If another plan shares some of its courses, and these already have sections in that term, they keep them, and VygOJ tells you which ones. It also takes who coordinates each course. The professors who no longer are ones in VygOJ are not copied, nor the sections whose number another one of the course has in the term, because a professor offers it by themselves: VygOJ names them.
 
 Below the table, the chosen offer has the sections (groups) of each course, which the title of the course folds:
 
@@ -698,6 +717,7 @@ Below the table, the chosen offer has the sections (groups) of each course, whic
 * _Coordinator_: who coordinates all the sections of the course in the term, whatever unit or campus offers them. Press the name, or _not assigned_, in the row of the course, write a part of the name or the email of a professor, and choose them. They may teach none of the sections. To leave the course without coordinator, mark _Remove the coordination_. Everybody sees who coordinates each course. Since then, only they change the settings of its sections and how they are graded, all at once, while the professors of each section go on with its students and their grades (<<coordinated_courses>>). Without a coordinator, the professors of each section configure it.
 * _Schedule_: write the days and hours of the lessons, e.g. `Mon 9:00-12:00, Thu 10:00-12:00`. The days may be whole names, their first letters, or, as in Costa Rica, the letters `L K M J V S D`, where `K` is Tuesday, and the days with the same hours may go together: `K-V 17-18:50` is a lesson on Tuesday and another one on Friday, not the days between them. The page shows the schedule in the language of each user.
 * _Room_ is a text, e.g. `Lab 102`, and the _Level of virtuality_ tells the students how much of the course is in person. VygOJ does nothing else with them.
+* _Reserved for the degrees_, optional: the degrees whose students are the only ones who enroll in the section by themselves, e.g. because their academic unit pays for it. Write a part of the name or the code of a degree, and choose it: it goes below the text, with a trash can that takes the reservation away. The list has the degrees with the course in their study plan, and a section is reserved for up to 10. Without them, the section is for all the students with the course in their plan (<<plan_enrollment>>). Everybody sees the reservation. The complementary and open courses have none.
 * The section takes the institution and the campus of the unit, and the dates of the offer.
 * A course that is in two study plans has the same sections in the offers of both in the term. If one of the offers is deleted, they stay in the other one.
 * A course that leaves the plan stays in the offer while it has sections, but gets no new ones.
@@ -708,7 +728,7 @@ The buttons above the courses choose between two views of the same sections:
 * _Curriculum_ shows them in the curriculum of the study plan (<<curriculum>>), in the emphasis that you choose. Each course that the unit teaches has small tabs: _C_ is the course, and each number is one of its sections, whose box shows its professors, schedule, room, and level of virtuality. The last number, in gray, adds that section at once. Press the box of a section to change it, with the same form as in the table, or to delete it. The box of the course has its coordinator, which you change in the same way as in the table.
 
 [[adopted_sections]]
-Professors may also offer sections by themselves, without waiting for the unit (<<professor_repos>>). _Sections of the professors_, above the courses, lists the ones that the offer may take, and _Add to the offer_ takes one, after a confirmation. The section keeps its students, grades, repository, and settings, and from then on the unit manages it with the others: it decides the number, until the section has students, the schedule, the room, and the professors. The section cannot leave the offer, and its professors may archive it, but not delete it. The list has the sections that meet all of this:
+Professors may also offer sections by themselves, without waiting for the unit (<<professor_repos>>). _Sections of the professors_, above the courses, lists the ones that the offer may take, and _Add to the offer_ takes one, after a confirmation. The section keeps its students, grades, repository, and settings, but the password of the sections of a degree, whose students enroll by their study plans (<<plan_enrollment>>), and from then on the unit manages it with the others: it decides the number, until the section has students, the schedule, the room, and the professors. The section cannot leave the offer, and its professors may archive it, but not delete it. The list has the sections that meet all of this:
 
 * Their professors chose the unit in the _Academic units_ of their settings. If a section is missing, ask them to do it.
 * The unit teaches their course in the study plan, with the same code, with or without hyphens. If the course is missing, add it to the curriculum of the plan first.
@@ -721,16 +741,17 @@ If you have the sections in a spreadsheet, save it as CSV or TSV, and choose the
 * `professors`, optional: their names, in any order, usernames, or emails, with semicolons between them.
 * `schedule` and `room`, optional, as in the form of a section. If you open the file with a spreadsheet, check that it did not turn a room as `3-5` into a date.
 * `virtuality`, optional: the level of virtuality, e.g. _Slightly virtual_. Without it, a new section is in person.
+* `reserved`, optional: the codes of the degrees that the section is reserved for, with semicolons between them.
 * `name`, optional: the name of the course, only to read the file more easily.
 
 _Review_ shows the sections that the offer would get, or the errors of the file by their lines, and nothing is stored until you press _Import_. Check there the account that VygOJ found for each professor. A professor without an account is left out, and so are the courses that the unit does not teach in the plan, and the page lists them.
 
-You may import a file again when the schedules change, or when more professors have an account. The sections that the offer already has take the schedule, room, and level of virtuality of the file, and _Review_ shows their previous ones. Empty cells change nothing. The import never deletes the sections that are not in the file, nor removes professors: it adds the ones of the file, and _Review_ tells the ones that are _Not in the file_, so you remove them with the pencil of the section if they no longer teach it.
+You may import a file again when the schedules change, or when more professors have an account. The sections that the offer already has take the schedule, room, level of virtuality, and reservation of the file, and _Review_ shows their previous ones. Empty cells change nothing. The import never deletes the sections that are not in the file, nor removes professors: it adds the ones of the file, and _Review_ tells the ones that are _Not in the file_, so you remove them with the pencil of the section if they no longer teach it.
 
 The _Weekly schedule_, at the bottom of the window, shows the lessons of the section that you press, in the table or in the curriculum, or the ones of all the sections if you press a course. In a phone it is below the courses. Its buttons show more lessons with them:
 
 * _Same course_: the other sections of the course.
-* _Neighbor courses_: the courses of the same term of the study plan, which a student who is up to date takes together, also the ones of other units. The service and open courses have none, since nobody takes a whole level at once.
+* _Neighbor courses_: the courses of the same term of the study plan, which a student who is up to date takes together, also the ones of other units. The service, complementary, and open courses have none, since nobody takes a whole level at once.
 * _Corequisites_: the corequisites of the course, and the courses that have it as a corequisite.
 
 The lessons of these courses that are at the same time as the ones of the section are in red, with the word _Clash_. If the section clashes with all the sections of a neighbor course, a warning tells it to who manages the unit, because no student could take both courses. The button of the corner puts the days in the columns and the hours in the rows, or the other way around. The title of the schedule folds it, to leave more room for the courses.
@@ -1000,15 +1021,15 @@ The _Delete_ icon (a trash can) of a section in _My taught sections_ opens a pag
 An academic unit may assign sections to you in its offer of courses (<<offers>>). When it publishes the offer, they are in _My taught sections_ in your home page, with their schedule and room. You do not have to offer them: open the page of the section, check its _Settings_, which start with the dates of the offer, and save them. Until then, your students cannot enroll by themselves, though you may add them:
 
 * The unit decides the year, term, institution, units, campus, number, schedule, room, and level of virtuality, also later, so you see them but cannot change them. If something is wrong, ask the unit.
-* You decide the dates, the modality, the repository, how the students enroll, and the cost, as in any other section. They see the schedule and the room in their home page and in the header of the course.
+* You decide the dates, the modality, the repository, and the cost, as in any other section. The students enroll by themselves if their study plan has the course, without a password (<<plan_enrollment>>), and you may also add them. In the complementary and open courses, you decide how they enroll. They see the schedule and the room in their home page and in the header of the course.
 * The repository is optional (<<section_repository>>). A section with _(No repository)_ has no exercises nor concepts, but it serves to record the assessments that you make by other means, e.g. the exams and quizzes of a course that is not about programming. Add them in the _Assessment_ tab, with their weights, and grade them in the _Others_ tab. Your students see their grades in the page of the course. You may choose a repository later.
 * If the section has several professors, any of them configures it (<<section_professors>>).
-* If somebody else coordinates the course, they configure the section instead of you, and you only choose its enrollment password (<<coordinated_courses>>).
+* If somebody else coordinates the course, they configure the section instead of you (<<coordinated_courses>>), and you only choose its enrollment password in a complementary or open course.
 * A unit may also add to its offer a section that you offered by yourself, if you chose the unit in its _Academic units_ (<<adopted_sections>>). It is the same section, with your repository, settings, students, and grades, but from then on the unit decides what this list tells. If you do not want it, remove the unit from the settings before.
 * You cannot delete the section, only archive it. If the unit assigns it to another professor instead of you, the section goes on with them, with its students and grades, and you do not see it anymore. Your repository and your other sections do not change.
 
 [[coordinated_courses]]
-An academic unit may name who coordinates a course in a term (<<offers>>), so all its sections, of any campus or unit, follow the same guidelines. The open sections of the course (<<free_courses>>) have a coordinator of their own. If you coordinate one, your home page has the list _Courses I coordinate_, with all the sections of the course and their professors. Open any of them, though you do not teach it, and change its _Settings_ once for all:
+An academic unit may name who coordinates a course in a term (<<offers>>), so all its sections, of any campus or unit, follow the same guidelines. The complementary and the open sections of the course (<<free_courses>>) have coordinators of their own. If you coordinate one, your home page has the list _Courses I coordinate_, with all the sections of the course and their professors. Open any of them, though you do not teach it, and change its _Settings_ once for all:
 
 * The modality, the repository, how the students enroll, and the cost are the same in all the sections. You choose one of your own repositories: to use the one of a colleague, they give you access to it in the Git service, and you add it to your repositories.
 * The dates may be different, e.g. in the sections that start two weeks later for late enrollments. When you save the dates of a section, the ones with the same dates change too, unless you uncheck _Also change the period_. The others wait until you save their own: the list tells how many sections are left to configure.
@@ -1018,7 +1039,7 @@ An academic unit may name who coordinates a course in a term (<<offers>>), so al
 * The sections that the unit adds later take the same settings and the same assessment, and you only check their dates.
 
 [[self_taught_sections]]
-The open sections _Without a professor_ (<<free_courses>>) are for the people who learn by themselves, and you answer for them if you coordinate their course:
+The complementary and open sections _Without a professor_ (<<free_courses>>) are for the people who learn by themselves, and you answer for them if you coordinate their course:
 
 * Choose a repository with the contents and exercises, because nobody else gives them anything to do. The modality that VygOJ suggests is _Self-paced_, and the exercises are 100% of the grade, since nobody assesses the concepts nor grades other tasks. If you apply an assessment with concepts or tasks to all the sections, the students of these ones only get a grade from the exercises.
 * The students only enroll by themselves, with the password that you choose, if any.
@@ -1030,7 +1051,7 @@ The _Assessment_ tab of the same page tells how the students of all the sections
 * No section loses grades. If one already graded tasks of a component that your assessment does not have, or assessed concepts with another rubric, VygOJ changes nothing and tells which sections. Then open the page of the section with grades, and apply its assessment to all the others.
 * Give a name to the assessment to use it again: who configures the course in another term finds it in the _Assessment scheme_ list, also if somebody else coordinates it then. It shows read only while sections that you do not configure use it: _Copy_ makes one that you may change.
 
-The professors of each section see the settings and the assessment without changing them, but the enrollment password, which each section has its own. They go on teaching as before: their students, assistants, deadlines, and the grades of each student. If the unit names somebody else in the same term, the new coordinator takes your place; you keep the sections of the past terms that you coordinated.
+The professors of each section see the settings and the assessment without changing them, but the enrollment password in the complementary and open courses, which each section has its own. They go on teaching as before: their students, assistants, deadlines, and the grades of each student. If the unit names somebody else in the same term, the new coordinator takes your place; you keep the sections of the past terms that you coordinated.
 
 If your unit names a coordinator after you configured your section, nothing changes in it until they save the settings or apply an assessment. If the unit later leaves the course without coordinator, your section keeps the assessment that all of them shared, read only: _Copy_ makes one of your own, unless it has grades of tasks already, which would be lost. Then ask the unit to name another coordinator for the change.
 
@@ -1074,8 +1095,9 @@ The home page shows the courses in the _Courses_ section, in lists, each one in 
 | My taught sections | Only for professors: the sections that they teach, also the ones that an academic unit assigned to them (<<assigned_sections>>), with their students, and the icons _Update_ (two arrows), _Edit_ (a pencil), and _Delete_ (a trash can), which deletes or archives the section (<<section_closing>>). A click on any other part of the row of a section opens its page, with the progress of its students. _Offer_ (the plus icon) offers the course in more sections
 | Courses I coordinate | Only for who coordinates a course: all its sections, with who teaches each one, and the icons that update, edit, and archive them (<<coordinated_courses>>)
 | My enrolled courses | The courses where the user is enrolled, with their section and grade, both sections of who takes an open one and the one of a term at once, each one with its grade and its _Enter_ icon, and the next section, from its start date, of who will take a course again. The _Withdraw_ icon (a trash can) withdraws who enrolled by themselves (<<withdrawals>>)
+| Complementary courses | The courses for any student of the institution (<<complementary_courses>>): the ones where the user is enrolled, and the ones where they may enroll
 | Open courses | The courses for people who may be in no degree (<<free_courses>>): the ones where the user is enrolled, and the ones where they may enroll
-| Available courses | The other sections where the user may enroll by themselves, from their start date until their end date, with the icon _Enroll_ (a person with a check). Who repeats a course enrolls again in another section, but nobody is in two sections of a course at once: the sections whose dates overlap, from their start date to their end date, with the one of the user are not listed. Only a section of indefinite duration and one with another duration may be taken at once. A section without an end date never ends
+| Available courses | The other sections where the user may enroll by themselves, the ones of the courses of their study plans and the ones that professors offer (<<plan_enrollment>>), from their start date until their end date, with the icon _Enroll_ (a person with a check). Who repeats a course enrolls again in another section, but nobody is in two sections of a course at once: the sections whose dates overlap, from their start date to their end date, with the one of the user are not listed. Only a section of indefinite duration and one with another duration may be taken at once. A section without an end date never ends
 |===
 
 Each course of the configuration file may have an `image`, shown at the left of its title, and a `banner`, a wide image shown at the right of its card in the home page, where it fades into the card, and behind the summary of the course page. Their paths are relative to the root of the repository, e.g. `"image": "img/progra1.svg"`. A simple picture of 64 × 60 pixels with rounded corners works best as the image, since the cards show it small, and a banner of 1200 × 300 pixels with its motif at the right, away from its top and bottom edges, since its left part fades and wide cards may cut those edges. SVG files keep them sharp at any size.

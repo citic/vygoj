@@ -96,7 +96,7 @@ def test_add_section(manager, people, units, log_events):
     assert [event['data'] for event in log_events('offered_section')] == [{ 'action': 'add',
         'section_id': 1, 'offer_id': 1, 'course_code': 'CI-0112', 'number': 1,
         'professor_user_ids': professors, 'lessons': [[2, '17:00', '18:50'], [5, '17:00', '18:50']],
-        'room': 'Aula 102', 'virtuality': 'low' }]
+        'room': 'Aula 102', 'virtuality': 'low', 'reserved_degree_ids': [] }]
 
 def test_edit_section(manager, people, log_events):
     """ Only what changed is logged. The professors stay in the order of the form """
@@ -180,7 +180,7 @@ def test_delete_section(manager, log_events):
     assert [event['data'] for event in log_events('offered_section')] == [{ 'action': 'delete',
         'section_id': 1, 'offer_id': 1, 'course_code': 'CI-0112', 'number': 1,
         'professor_user_ids': [], 'lessons': [[1, '09:00', '12:00']], 'room': '',
-        'virtuality': 'in_person' }]
+        'virtuality': 'in_person', 'reserved_degree_ids': [] }]
 
 # Offers -------------------------------------------------------------------------------------------
 

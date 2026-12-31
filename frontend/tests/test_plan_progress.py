@@ -126,7 +126,7 @@ def test_sections_that_do_not_count(client, school):
     with app.app_context():
         db.session.execute(db.update(Enrollment).where(Enrollment.section_id == withdrawn)
             .values(withdrawn_at=now()))
-        db.session.get(CourseSection, free).is_free = True
+        db.session.get(CourseSection, free).kind = 'free'
         db.session.get(CourseSection, foreign).institution_id = other_id
         db.session.commit()
     assert not grades(client, school)

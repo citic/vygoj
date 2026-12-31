@@ -325,7 +325,9 @@ def test_choose_a_repo_with_a_scheme(graded, client, course_repo):
         ['exercises', 'concepts', 'others']
 
 def test_enroll_without_repo(client, teaching, student):
-    """ Students enroll by themselves in a section without a repo once it is configured """
+    """ The students of the plan enroll by themselves in a section without a repo once it is
+    configured """
+    support.add_plan_student(app, 1, 'B1', 'Sam', user=student)
     with app.app_context():
         date = today().isoformat()
     assert teaching.post('/section/1', data={ **FORM, 'start_date': date }).status_code == 302

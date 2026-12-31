@@ -902,8 +902,19 @@
     font-variant-numeric: tabular-nums;
   }
 
-  & :is(.weeks, .archive, .opens, .open_course, .version code) {
+  & :is(.weeks, .archive, .opens, .course_kind, .reserved, .version code) {
     color: var(--muted-text);
+  }
+
+  /* What stops a student, or warns them, after the period: the careers of the section, and the
+     requisites that they lack */
+  & :is(.reserved, .lacking) {
+    margin-inline-start: 0.25rem;
+    white-space: normal;
+  }
+
+  & .lacking {
+    color: light-dark(var(--reject-bg), var(--warning));
   }
 
   & .archive {
@@ -964,6 +975,12 @@
       padding: 0.375rem 0.5rem;
       border-bottom: 1px solid color-mix(in srgb, var(--toolbar-border) 70%, transparent);
       vertical-align: middle;
+    }
+
+    /* In lines of their own below the period */
+    & :is(.reserved, .lacking) {
+      display: block;
+      margin: 0;
     }
 
     & :is(th, td):first-child {

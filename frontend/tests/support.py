@@ -510,7 +510,8 @@ def add_offered_section(app: flask.Flask, offer_id: int, code: str, professors: 
         course = InstitutionCourse.with_code(institution.id, code)
         section = CourseSection(offer_id=offer.id, offered_course_id=course.id,
             course_name=course.section_name(), configured=False, institution_id=institution.id,
-            unit_ids=[unit.id], is_free=offer.is_free, **{ 'year': offer.year,
+            unit_ids=[unit.id], kind=offer.kind, **{ 'self_enroll': offer.is_extracurricular,
+            'year': offer.year,
             'term': offer.term, 'campus': campus, 'campus_code': campus_code, 'number': 1,
             'modality': 'regular', 'currency': 'USD', 'virtuality': 'in_person',
             **offer.section_dates(), **fields })
@@ -530,9 +531,9 @@ def section_values(app: flask.Flask, *names) -> list:
 
 def add_team(app: flask.Flask, code: str, coordinator: TestUser | None, **period):
     """ Make the user coordinate the course of the given code in the period, the term I of NEXT_YEAR
-    by default (year, term, and is_free, for the free courses), instead of who did, as the form of
-    the unit does, or nobody (None) """
-    period = { 'year': NEXT_YEAR, 'term': 'I', 'is_free': False, **period }
+    by default (year, term, and kind, e.g. free), instead of who did, as the form of the
+    unit does, or nobody (None) """
+    period = { 'year': NEXT_YEAR, 'term': 'I', 'kind': 'regular', **period }
     with app.app_context():
         course_id = db.session.scalar(db.select(InstitutionCourse.id).filter_by(code=code))
         team = db.session.scalar(db.select(TeachingTeam).filter_by(course_id=course_id,
@@ -552,6 +553,15 @@ def add_team_sections(app: flask.Flask, coordinator: TestUser, ann: TestUser, bo
         add_offered_section(app, 1, 'CI-0112', [professor], number=number,
             start_date=start + datetime.timedelta(weeks=weeks))
     add_team(app, 'CI-0112', coordinator)
+
+def open_team_sections(app: flask.Flask):
+    """ Make the sections of add_team_sections() complementary, with their team, so they may have
+    self-enrollment and passwords, which the ones of the careers do not """
+    with app.app_context():
+        db.session.execute(db.update(CourseSection).where(CourseSection.offer_id.is_not(None))
+            .values(kind='complementary'))
+        db.session.execute(db.update(TeachingTeam).values(kind='complementary'))
+        db.session.commit()
 
 def add_plan_courses(app: flask.Flask, plan_id: int, courses: list):
     """ Add courses to the study plan of the given id, as tuples (code, name, credits, term) or
@@ -746,7 +756,7 @@ def count_queries(app: flask.Flask, request) -> int:
 
 # Lists of courses of the home page, in the order of the page
 COURSE_LISTS = ('prepared_courses', 'taught_courses', 'coordinated_courses', 'enrolled_courses',
-    'free_courses', 'available_courses')
+    'complementary_courses', 'free_courses', 'available_courses')
 
 def course_lists(response) -> dict:
     """ Return the HTML of each list of courses of the home page (the panel of its tab), as

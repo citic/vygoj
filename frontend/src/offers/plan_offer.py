@@ -1,7 +1,8 @@
 """ The offers of courses of the academic units (#249): the sections that a unit opens in a term for
-the students of one of its study plans, or for anybody if they are free courses (#253). Who heads
-the unit makes the offer little by little, so it is in preparation, and only the unit sees it, until
-they publish it. See "Offers of courses" in design/readme.adoc """
+the students of one of its study plans, for the ones of its institution if they are complementary
+courses (#260), or for anybody if they are free courses (#253). Who heads the unit makes the offer
+little by little, so it is in preparation, and only the unit sees it, until they publish it.
+See "Offers of courses" in design/readme.adoc """
 import datetime
 
 from flask_babel import gettext, lazy_gettext
@@ -20,7 +21,7 @@ MAX_OFFERS = 100
 # Most sections of an offer
 MAX_OFFER_SECTIONS = 1000
 # Durations of the sections of an offer of a degree, the ones of DURATIONS that last a term. The
-# free courses may have any of them
+# complementary and free courses may have any of them
 OFFER_DURATIONS = { value: name for value, name in DURATIONS.items() if value != INDEFINITE }
 # States of the offers, as {value: name}
 OFFER_STATES = {
@@ -29,8 +30,8 @@ OFFER_STATES = {
 }
 
 class PlanOffer(db.Model):
-    """ The offer of a study plan in a term. The one of a plan of free courses (#253) may also be of
-    a year, or permanent, without both """
+    """ The offer of a study plan in a term. The one of a plan of complementary or free courses
+    (#253) may also be of a year, or permanent, without both """
     __tablename__ = 'plan_offers'
     __table_args__ = (
         db.UniqueConstraint('plan_id', 'year', 'term', name='plan_offers_term_key'),
@@ -66,9 +67,14 @@ class PlanOffer(db.Model):
         return self.plan.unit
 
     @property
-    def is_free(self) -> bool:
-        """ Whether its courses are the free ones of the unit """
-        return self.plan.is_free
+    def is_extracurricular(self) -> bool:
+        """ Whether its courses are the complementary or free ones of the unit """
+        return self.plan.is_extracurricular
+
+    @property
+    def kind(self) -> str:
+        """ The kind of its sections (SectionAudience.kind) """
+        return self.plan.kind
 
     def term_name(self) -> str:
         """ Return the year and term of the offer, as the ones of a section, e.g. 2027-I, or 2027
@@ -121,8 +127,9 @@ def offers_of(unit: AcademicUnit) -> dict:
 
 def first_values(plan: StudyPlan, offers: list) -> dict:
     """ Return what the form of a new offer of the plan suggests, given the ones that it has: the
-    permanent one of the free courses, which students join at any time, or else the next term """
-    if plan.is_free and all(offer.year for offer in offers):
+    permanent one of the complementary and free courses, which students join at any time, or else
+    the next term """
+    if plan.is_extracurricular and all(offer.year for offer in offers):
         return { 'year': None, 'term': '', 'duration': INDEFINITE }
     return next_term()
 

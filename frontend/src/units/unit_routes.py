@@ -12,6 +12,7 @@ from degrees.emphasis_controller import EmphasisController
 from degrees.plan_import_controller import PlanImportController
 from menus.unit_visit import UnitVisit
 from offers.coordinator_controller import CoordinatorController
+from offers.degree_search import find_reservable_degrees
 from offers.offer_controller import OfferController
 from offers.offered_section_controller import OfferedSectionController
 from offers.professor_search import find_professors as find_offer_professors
@@ -166,10 +167,11 @@ def add_plan(degree_id):
     degree """
     return DegreeController.add_plan(degree_id)
 
-@route('/admin/units/<int:unit_id>/<any(service, free):level>-plans/new', methods=['POST'])
+@route('/admin/units/<int:unit_id>/<any(service, complementary, free):level>-plans/new',
+    methods=['POST'])
 def add_unit_plan(unit_id, level):
     """ Administrator, or the head of the given unit or of one that contains it, adds a study plan
-    to its service courses or to its free ones """
+    to its service, complementary, or free courses """
     return DegreeController.add_unit_plan(unit_id, level)
 
 @route('/admin/plans/<int:plan_id>', methods=['POST'])
@@ -309,6 +311,12 @@ def find_section_professors(offer_id):
     """ Administrator, or the head of its unit or of one that contains it, looks for the professors
     of a section of an offer, and for who coordinates a course """
     return find_offer_professors(offer_id)
+
+@route('/admin/offers/<int:offer_id>/degrees')
+def find_section_degrees(offer_id):
+    """ Answer the degrees that a text finds, for the form of a section of an offer, which may be
+    reserved for the ones that have its course """
+    return find_reservable_degrees(offer_id)
 
 @route('/admin/offers/<int:offer_id>/courses/<int:course_id>/coordinator', methods=['POST'])
 def name_coordinator(offer_id, course_id):

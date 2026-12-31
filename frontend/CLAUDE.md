@@ -116,7 +116,7 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
 - `src/courses/`: package with the courses (imported as `courses.repo_course`...).
   - `home_page.py`: the home page (`get_index()`): the study plans of the student
     (`students/student_plan.py`), and the cards of the courses of each list (prepared, taught
-    sections, coordinated, enrolled, free, and available), `section_entries()`. It is apart from
+    sections, coordinated, enrolled, complementary, free, and available), `section_entries()`. It is apart from
     `course_controller.py`, which cannot import the stored grades (`course_grade.py`).
   - `course_controller.py`: `CourseController` lets only the professors, students, and administrators
     enter a course (`find_course()`) in the version that each one sees (the owner of its repo the
@@ -196,19 +196,27 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `delete_section()`, which every deletion of a section calls, and `delete_work()`, the rows kept
     by its code: a new table with rows by section code goes there too (see "Closing a section" in
     `design/readme.adoc`).
+  - `section_audience.py`: `SectionAudience`, the part of `CourseSection` about whom it is for (#260):
+    its `kind` (`regular`, `complementary`, or `free`, a copy of the one of its offer), the careers
+    that it is reserved for (`reserved_degrees`, the `section_degrees` table), and its list in the
+    home page (`home_list()`). Ask `is_extracurricular` for what the complementary and free
+    sections share, and `enrolls_by_plan` whether the study plans tell who enrolls, so the section
+    has neither self-enrollment nor password (see "Enrollment by study plan" and "Reserved
+    sections" in `design/readme.adoc`).
   - `offered_section.py`: `OfferedInTerm`, the part of `CourseSection` about the offer of an
     academic unit that made it (#249): its offer, course in the institution, virtuality, room,
     and lessons, and the professors of every section (`SectionProfessor`, #176), all with the same
     permissions, whoever owns the repo of the course. The sections of an offer in preparation do
     not exist out of it: `CourseSection.find()` never returns them, and a query of sections must
-    leave them out (`shown_condition()`). The free sections (`is_free`, #253) are never mixed with
-    the other ones of their course: find the sections or the team of a course in a term with
-    `in_term_of()`, never only by the year and term. A free section without professors is
+    leave them out (`shown_condition()`). The complementary and free sections (`kind`) are never
+    mixed with the other ones of their course: find the sections or the team of a course in a term
+    with `in_term_of()`, never only by the year and term. One of them without professors is
     `is_self_taught`: nobody assesses its students, and who coordinates its course configures it
     (see "Sections without a professor" in `design/readme.adoc`). The unit always decides their `UNIT_FIELDS`,
     read only in the form of the professor. They never leave the offer, which is not deleted nor
     unpublished while they have students (`is_used()` of `section_roster.py`), and students enroll
-    by themselves only once a professor saved their settings (`configured`).
+    by themselves only once a professor saved their settings (`configured`), and only if
+    `students/admission.py` lets them.
   - `section_repository.py`: the repo of a section (#176), which its professors choose among their
     own ones with the code of its course (`available_courses()`), or none in the sections of the
     offers: `course` and `commit` are None then, so never read `section.course` without asking,
@@ -319,7 +327,7 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     may use instead of its own, and why it cannot; and the number of tasks of the components of the
     catalog in the course (`course_counts()`, `catalog_counts()`).
   - `section_team.py`: `SectionTeam`, a section with the ones that share its settings, all the ones
-    of its course in the term and of its kind, free or not (`in_term_of()` of
+    of its course in the term and of its kind (`in_term_of()` of
     `offered_section.py`), if somebody coordinates it (#176), or only itself, and what the
     logged user may do with it: `teaches` (its professors, who see its students), `coordinates`,
     and `may_configure` (the coordinator, or its professors without one), which the settings, the
@@ -926,17 +934,19 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     a key of `DEGREE_LEVELS`, and title) and `StudyPlan` (`study_plans` table: code, title, and the
     year and term when it starts). `plan_rows()` tells the state of each plan
     (`PLAN_STATES`) by those starts: never store which one is in force.
-  - `unit_degree.py`: `unit_degree()`, the two degrees that every unit has without adding them
+  - `unit_degree.py`: `unit_degree()`, the three degrees that every unit has without adding them
     (`UNIT_LEVELS`): the one of its service courses (`service`, #252), the ones that it teaches for
-    the careers of other units, and the one of its free courses (`free`, #253), the ones of people
-    who are in no degree. Each one is stored with its first plan and deleted with the last one, so
+    the careers of other units, the one of its complementary courses (`complementary`, #260), the
+    ones of any student of the institution, and the one of its free courses (`free`, #253), the ones
+    of people who are in no degree. Each one is stored with its first plan and deleted with the last one, so
     it may have no id, and until then only who manages the unit sees it. Their plans have levels
-    instead of terms, and neither slots nor emphases: ask `is_career` for that, and `is_free` only
-    for what is of the free courses alone, as their offers. The sections of the service courses are
+    instead of terms, and neither slots nor emphases: ask `is_career` for that, and
+    `is_extracurricular` for what is only of the complementary and free courses, as their offers. The
+    sections of the service courses are
     as the ones of the careers, which share them. The page of the unit shows their titles without
     the name of the unit (`short_title()`). The texts in English say _open courses_, never _free_,
-    which would tell that they have no cost (see "Service courses" and "Free courses" in
-    `design/readme.adoc`).
+    which would tell that they have no cost (see "Service courses", "Complementary
+    courses", and "Free courses" in `design/readme.adoc`).
   - `degree_form.py`: `DegreeForm`, `UnitDegreeForm`, without level, and `PlanForm`, with the checks
     of their fields. The page of a unit has all its forms at once, so each field has an id of its
     own (`plan_code`).
@@ -953,7 +963,7 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     requisites, and emphases of a course in a plan, or a slot, whose code ends with a hyphen, e.g.
     `OPT-`, with its own unit; an elective has no term). `PlanCourse.unit` is the unit of the plan,
     and `teaching_unit` the one that teaches the course. Name the terms with `term_name()`, which
-    are levels in a plan of service or free courses. After a change that takes a course from a plan
+    are levels in a plan of service, complementary, or free courses. After a change that takes a course from a plan
     call `delete_unused_courses()`.
   - `plan_emphasis.py`: `PlanEmphasis` (`plan_emphases` table), an emphasis of a plan, and its form.
     A course without emphases is common to all of them, so delete the ones that are only in an
@@ -998,9 +1008,13 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     (`?students=<plan id>`, `templates/student_macros.html`), which does not exist for who does not
     manage the unit, and `StudentController`, the corrections and removals, logged as
     `plan_student`, with `StudentForm` (`student_form.py`).
+  - `admission.py`: `Admission`, who may enroll by themselves in the sections (#260): the SQL
+    condition of the ones that the user finds (`condition()`), and why they may not enroll in one
+    (`obstacle()`). Change both at once, and never enroll a user who asks for it without them. The
+    requisites only warn (see "Enrollment by study plan" in `design/readme.adoc`).
   - `course_attempt.py`: `CourseAttempt`, each time that a student took a course: an enrollment
     with its grade, or the grade of a deleted section. `attempts_of()` has the ones of some users in
-    an institution, without the withdrawn sections nor the free courses, `attempts_by_course()` the
+    an institution, without the withdrawn sections nor the complementary and free courses, `attempts_by_course()` the
     ones of the courses of a plan, and `state()` whether the student passed it. Read the grades of
     the courses with them, never from `CourseGrade` alone.
   - `plan_progress.py`: `plan_progress()`, the table of that tab with the last grade of each student
@@ -1024,7 +1038,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   `offers.plan_offer`...), see "Offers of courses" in `design/readme.adoc`.
   - `plan_offer.py`: `PlanOffer` (`plan_offers` table: the plan, year, term, and what its sections
     start with), in preparation until it is published, and `offers_of()`, the ones of a unit. A
-    plan with offers is never deleted. The ones of free courses (`is_free`, #253) may be of a year,
+    plan with offers is never deleted. The ones of complementary and free courses
+    (`is_extracurricular`) may be of a year,
     or permanent, without year nor term: write their terms with `term_name()`. `offer_form.py`:
     `OfferForm`, and `FreeOfferForm`, the one of these offers (`form_of()`). See "Offers of free
     courses" in `design/readme.adoc`.
@@ -1040,7 +1055,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     published, which the page only shows: never change them from the offer, nor give them to
     `offered_courses()`, which tells what the offer may change. `OfferedSection.find()` finds a section of an offer,
     `new_section()` makes one with what it takes from the unit and the offer, and `next_numbers()`
-    suggests its number, from 999 down in the offers of free courses.
+    suggests its number, from 999 down in the offers of
+    complementary and free courses.
   - `section_adoption.py`: `adoptable_sections()`, the sections that professors offer by themselves
     and that the unit may take into an offer (#253): only the ones whose professors chose the unit,
     in the year and term of the offer, since the code of a section never changes. `adopt()` puts one
@@ -1052,7 +1068,7 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     (`professor_search.py`). See "Sections of an offer" in `design/readme.adoc`.
   - `teaching_team.py`: `TeachingTeam` (`teaching_teams` table), who coordinates a course of an
     institution in a term (#176), whatever unit or campus offers its sections, another one for its
-    free sections (`is_free`), and `find_teams()`.
+    sections of each `kind`, and `find_teams()`.
     They change the settings and assessment of all those sections (`courses/section_team.py`,
     `courses/scheme_owner.py`), and see no students of the ones that they do not teach: keep it so.
     `coordinator_controller.py`: `CoordinatorController`, which names
@@ -1060,6 +1076,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     are of no offer: `own_teams()` and `move_teams()` (`offered_course.py`) find the ones to delete
     with an offer, or to take with it to another term. See "Teaching teams" in
     `design/readme.adoc`.
+  - `degree_search.py`: the careers that a section may be reserved for (`reservable_degrees()`), the
+    ones that have its course, and their search in its form (see "Reserved sections" in
+    `design/readme.adoc`).
   - `section_import.py`: `SectionImport`, the sections of a CSV or TSV file as the offer would have
     them, new or changed, checked with `OfferedSectionForm`, without the courses and professors that
     VygOJ does not have. It never deletes sections nor removes professors; `section_import_controller.py`: `SectionImportController`, which shows them first

@@ -1,10 +1,11 @@
 """ The sections that a teaching team configures together (#176): the ones of a course of an
-institution in a term, whatever unit or campus offers them, but the free ones (#253), which have a
-team of their own. Once somebody coordinates the course (offers/teaching_team.py), only they change
-the settings of its sections, their assessment (courses/scheme_owner.py), and their version, from
-any of them, and all of them change at once; the professors of each section only see it, and change
-its password. Without a coordinator, or out of the offers of the units, a section is configured
-alone by its professors. See "Settings of a team" in design/readme.adoc """
+institution in a term, whatever unit or campus offers them, but the complementary and free ones
+(#253), which have teams of their own. Once somebody coordinates the course
+(offers/teaching_team.py), only they change the settings of its sections, their assessment
+(courses/scheme_owner.py), and their version, from any of them, and all of them change at once; the
+professors of each section only see it, and change its password, if it may have one. Without a
+coordinator, or out of the offers of the units, a section is configured alone by its professors. See
+"Settings of a team" in design/readme.adoc """
 import collections
 import functools
 
@@ -46,7 +47,7 @@ class SectionTeam:
         if to_change and is_id(section_id):
             # Only the columns, so the section is read after the other requests
             row = db.session.execute(db.select(CourseSection.offered_course_id,
-                CourseSection.year, CourseSection.term, CourseSection.is_free)
+                CourseSection.year, CourseSection.term, CourseSection.kind)
                 .filter_by(id=section_id)).one_or_none()
             if row is not None and row.offered_course_id is None:
                 CourseSection.lock(section_id)
@@ -86,8 +87,10 @@ class SectionTeam:
     @property
     def sees_password(self) -> bool:
         """ Whether the logged user sees and chooses the enrollment password of the section: its
-        professors, or who coordinates its course if it has none """
-        return self.teaches or (self.coordinates and not self.section.professor_links)
+        professors, or who coordinates its course if it has none. Nobody does if the study plans
+        tell who enrolls in it """
+        return not self.section.enrolls_by_plan and (self.teaches
+            or (self.coordinates and not self.section.professor_links))
 
     @functools.cached_property
     def sections(self) -> list:
@@ -212,5 +215,5 @@ def add_teams(entries: list, user_id: int):
 
 def update_key(section: CourseSection) -> tuple:
     """ Return what the sections that are updated at once have in common """
-    return (section.offered_course_id, section.year, section.term, section.is_free,
+    return (section.offered_course_id, section.year, section.term, section.kind,
         section.course_id)

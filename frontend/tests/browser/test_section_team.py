@@ -65,15 +65,21 @@ def test_coordinator(page: Page, people, course_repo):
     assert 'Update the 3 sections' in questions[0] and stored('commit') == [commit] * 3
 
 def test_professor(page: Page, people):
-    """ The professor of a section only writes in the field of its password, which the form saves,
+    """ The professor of a section of a career changes nothing in its form, which has no Save. The
+    one of a complementary course only writes in the field of its password, which the form saves,
     and leaving it asks first only if the password changed """
+    editable = ('(fields) => fields.filter((field) => field.id !== "unit_ids"'
+        ' && !field.disabled && !field.readOnly).map((field) => field.id)')
     log_in(page, people['ann'])
     page.goto('/section/1#settings')
     expect(page.locator('#settings .team_note')).to_contain_text('coordinates CI0112')
     fields = page.locator('#section_form fieldset :is(input:not([type="hidden"]), select)')
-    assert fields.count() > 10
-    assert fields.evaluate_all('(fields) => fields.filter((field) => field.id !== "unit_ids"'
-        ' && !field.disabled && !field.readOnly).map((field) => field.id)') == ['password']
+    assert fields.count() > 10 and fields.evaluate_all(editable) == []
+    expect(page.locator(SAVE)).to_have_count(0)
+    support.open_team_sections(app)
+    page.reload()
+    expect(page.locator(SAVE)).to_be_visible()
+    assert fields.evaluate_all(editable) == ['password']
     questions = answer_confirmations(page)
     page.fill('#password', 'secret')
     page.click('#section_form .cancel')

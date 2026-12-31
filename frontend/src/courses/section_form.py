@@ -135,6 +135,9 @@ class SectionForm(flask_wtf.FlaskForm):
             *((str(unit.id), unit.full_name()) for unit in institutions())])
         # True in the form of a section that exists, which has one number
         self.single = False
+        # Whether the study plans tell who enrolls by themselves in the section, which has neither
+        # self-enrollment nor password (enrolls_by_plan)
+        self.by_plan = False
         # The names of the fields that cannot change, and whether that is because the section has
         # students, whose solutions its code names
         self.fixed = set()
@@ -187,8 +190,12 @@ class SectionForm(flask_wtf.FlaskForm):
         """ Make the form edit the settings that the section shares with its team: all of them are
         read only for its professors if somebody else coordinates the course, but its password,
         which only they see, or the coordinator if the section has no professors. The coordinator
-        chooses whether the sections with the same period change it too """
+        chooses whether the sections with the same period change it too. Nobody changes the
+        self-enrollment of a section whose students enroll by their study plans """
         self.team, self.read_only = team, not team.may_configure
+        self.by_plan = team.section.enrolls_by_plan
+        if self.by_plan:
+            self.fix({ 'self_enroll' })
         if self.read_only:
             self.fix({ *SECTION_FIELDS, 'course_id' } - self.fixed)
         if not team.sees_password:
@@ -263,7 +270,7 @@ class SectionForm(flask_wtf.FlaskForm):
     def check_enrollment(self) -> bool:
         """ Check that the section has a method of enrollment, and not only the manual one if no
         section of its team has a professor who adds the students. Errors go to the field """
-        if self.self_enroll.data:
+        if self.self_enroll.data or self.by_plan:
             return True
         if not self.manual_enroll.data:
             self.manual_enroll.errors.append(gettext('Choose at least one method of enrollment.'))

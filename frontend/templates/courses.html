@@ -15,8 +15,9 @@
             tab, the lists with the number of their courses: the
             courses of the repos of the professor, the sections that they teach, the courses that
             they coordinate, only for who coordinates or coordinated one, the study plans, the
-            courses where the user is enrolled, the free ones, where they are enrolled or may
-            enroll, and the other open sections where they may enroll. The first tab with
+            courses where the user is enrolled, the complementary and the free ones, where they are
+            enrolled or may enroll, and the other open sections, the ones of the courses of their
+            study plans and the ones that professors offer by themselves. The first tab with
             courses is selected, or the one of the URL or the last one that the user chose
             (courses.js). The search at the right of the tabs filters the selected list #}
         <details id="course_lists" class="course_lists" open>
@@ -34,10 +35,13 @@
 {{- plan_macros.plan_tab(plan, it.selected_list == plan.id) }}
 {%- endfor %}
 {{- macros.course_tab('enrolled_courses', _('My enrolled courses'), it.enrolled_courses, it.selected_list == 'enrolled_courses') }}
+{%- if it.complementary_courses %}
+{{- macros.course_tab('complementary_courses', _('Complementary courses'), it.complementary_courses, it.selected_list == 'complementary_courses') }}
+{%- endif %}
 {%- if it.free_courses %}
 {{- macros.course_tab('free_courses', _('Open courses'), it.free_courses, it.selected_list == 'free_courses') }}
 {%- endif %}
-{%- if it.available_courses %}
+{%- if it.available_courses or it.hidden_courses %}
 {{- macros.course_tab('available_courses', _('Available courses'), it.available_courses, it.selected_list == 'available_courses') }}
 {%- endif %}
             </div>
@@ -140,7 +144,8 @@
 {%- endcall %}
 {%- endmacro %}
             {#- Open sections of the courses where the user is not enrolled, in the card of their
-                course, each one with Enroll, and the field of its password if it has one #}
+                course, each one with Enroll, disabled in the ones reserved for other careers, and
+                the field of its password if it has one #}
 {%- macro available_card(entry) %}
 {%- set sections %}
 {%- call(row) macros.section_table(entry, 'available', it.sections_per_page) %}
@@ -151,7 +156,9 @@
                                 {#- courses.js hides it until the user presses Enroll the first time #}
                                 <input type="password" class="password" name="password" maxlength="256" required autocomplete="off" placeholder="{{ _('Password') }}" aria-label="{{ _('Enrollment password') }}">
 {%- endif %}
-{%- if section.has_started() %}
+{%- if row.is_reserved %}
+                                <button type="submit" class="small quiet confirm material-symbols-outlined" disabled title="{{ macros.reserved_text(section) }}" aria-label="{{ _('Enroll in section %(number)s', number=section.padded_number()) }}">how_to_reg</button>
+{%- elif section.has_started() %}
                                 <button type="submit" class="small quiet confirm material-symbols-outlined" title="{{ _('Enroll') }}" aria-label="{{ _('Enroll in section %(number)s', number=section.padded_number()) }}">how_to_reg</button>
 {%- else %}
                                 {#- Users enroll from the start date of the section #}
@@ -164,19 +171,27 @@
 {%- call macros.course_entry(entry, sections=sections) %}
 {%- endcall %}
 {%- endmacro %}
-{%- set none_yet = _('You are only enrolled in open courses.') if it.free_courses|selectattr('shown_section', 'defined')|list else _('You are not enrolled in any course yet: enroll in one of the available courses.') %}
+{%- set none_yet = _('You are not enrolled in any course of a degree.') if (it.complementary_courses + it.free_courses)|selectattr('shown_section', 'defined')|list else _('You are not enrolled in any course yet: enroll in one of the available courses.') %}
 {%- call(entry) macros.course_panel('enrolled_courses', it.enrolled_courses, it.selected_list == 'enrolled_courses', none_yet, it.courses_per_page) %}
 {{- enrolled_card(entry) }}
 {%- endcall %}
-{%- if it.free_courses %}
-            {#- The free courses, for people who may be in no degree: first the ones where the user
-                is enrolled, and then the ones where they may enroll #}
-{%- call(entry) macros.course_panel('free_courses', it.free_courses, it.selected_list == 'free_courses', '', it.courses_per_page) %}
+{%- for name in ['complementary_courses', 'free_courses'] if it[name] %}
+            {#- The complementary courses, for any student of the institution, and the free ones, for
+                people who may be in no degree: first the ones where the user is enrolled, and then
+                the ones where they may enroll #}
+{%- call(entry) macros.course_panel(name, it[name], it.selected_list == name, '', it.courses_per_page) %}
 {{- enrolled_card(entry) if entry.shown_section else available_card(entry) }}
 {%- endcall %}
+{%- endfor %}
+{%- if it.available_courses or it.hidden_courses %}
+{%- if not it.hidden_courses %}
+{%-   set hidden_note = '' %}
+{%- elif it.plans %}
+{%-   set hidden_note = ngettext('%(num)d more course has open sections, but it is not in your study plan, so you cannot enroll in it. If it is of your degree, ask your academic unit.', '%(num)d more courses have open sections, but they are not in your study plan, so you cannot enroll in them. If one is of your degree, ask your academic unit.', it.hidden_courses) %}
+{%- else %}
+{%-   set hidden_note = ngettext('%(num)d course has open sections only for the students of the degrees that have it. If you study one of them, ask your academic unit to add you to its students.', '%(num)d courses have open sections only for the students of the degrees that have them. If you study one of them, ask your academic unit to add you to its students.', it.hidden_courses) %}
 {%- endif %}
-{%- if it.available_courses %}
-{%- call(entry) macros.course_panel('available_courses', it.available_courses, it.selected_list == 'available_courses', '', it.courses_per_page) %}
+{%- call(entry) macros.course_panel('available_courses', it.available_courses, it.selected_list == 'available_courses', _('No course has open sections for you now.'), it.courses_per_page, hidden_note) %}
 {{- available_card(entry) }}
 {%- endcall %}
 {%- endif %}

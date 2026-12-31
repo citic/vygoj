@@ -88,15 +88,15 @@
               </ul>
 {%- if it.can_edit %}
 {%-   set values = {'term': term.number, 'unit_id': it.plan.unit.id, 'unit': it.plan.unit.full_name(), 'emphases': [emphasis_id] if emphasis_id else []} %}
-              <div class="add"><button type="button" class="open_form small quiet confirm material-symbols-outlined" data-form="course_form" data-url="{{ url_for('add_plan_course', plan_id=it.plan.id, emphasis=emphasis_id) }}" data-values='{{ (dict(values, credits=0) if it.plan.is_free else values)|tojson }}' title="{{ _('Add a course') }}" aria-label="{{ _('Add a course to %(term)s', term=term.name()) }}" hidden>add_circle</button></div>
+              <div class="add"><button type="button" class="open_form small quiet confirm material-symbols-outlined" data-form="course_form" data-url="{{ url_for('add_plan_course', plan_id=it.plan.id, emphasis=emphasis_id) }}" data-values='{{ (dict(values, credits=0) if it.plan.is_extracurricular else values)|tojson }}' title="{{ _('Add a course') }}" aria-label="{{ _('Add a course to %(term)s', term=term.name()) }}" hidden>add_circle</button></div>
 {%- endif %}
               <p class="term_credits">{% if term.shows_credits %}{{ ngettext('%(num)d credit', '%(num)d credits', term.credits) }}{% endif %}</p>
             </li>
 {%- endmacro %}
 
-{#- The emphases of the plan, none for the service and free courses, as links that show the curriculum in each one, after the one of the
-    courses that all of them share, with the buttons that change the one that shows and add another
-    one for who changes the plan #}
+{#- The emphases of the plan, none if it is of no career, as links that show the curriculum in each
+    one, after the one of the courses that all of them share, with the buttons that change the one
+    that shows and add another one for who changes the plan #}
 {%- macro emphasis_links(it) %}
 {%- macro add_button() %}<button type="button" class="open_form button outline confirm small" data-form="emphasis_form" data-url="{{ url_for('add_plan_emphasis', plan_id=it.plan.id) }}" hidden>+ {{ _('Add an emphasis') }}</button>{% endmacro %}
 {%- if not it.emphases %}
@@ -126,10 +126,10 @@
 {%- endmacro %}
 
 {#- The credits of the plan, and the ones of each unit that teaches its courses, which are the legend of
-    the colors of the boxes. The ones of service courses, which nobody takes all, and of free courses
-    without credits, are only the legend #}
+    the colors of the boxes. The ones of service courses, which nobody takes all, and of
+    complementary or free courses without credits, are only the legend #}
 {%- macro credits_legend(it) %}
-{%- set has_credits = it.plan.is_career or it.plan.is_free and it.credits %}
+{%- set has_credits = it.plan.is_career or it.plan.is_extracurricular and it.credits %}
 {%- if has_credits or it.unit_credits %}
             <ul class="unit_credits">
 {%-   if has_credits %}

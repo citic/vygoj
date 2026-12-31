@@ -11,6 +11,7 @@ from courses.repo_course import RepoCourse
 from courses.section_schedule import day_names
 from courses.section_team import add_teams, coordinated_sections
 from courses.student_sections import StudentSections
+from students.admission import RESERVED, Admission
 from students.student_plan import ATTEMPT_STATES, student_plans
 from users import Progress, User, has_role
 
@@ -21,7 +22,7 @@ SECTIONS_PER_PAGE = 10
 # The lists of courses, in the order of their tabs, which have the ones of the study plans between
 # both groups
 PROFESSOR_LISTS = ('prepared_courses', 'taught_courses', 'coordinated_courses')
-STUDENT_LISTS = ('enrolled_courses', 'free_courses', 'available_courses')
+STUDENT_LISTS = ('enrolled_courses', 'complementary_courses', 'free_courses', 'available_courses')
 
 def prepared_entries(repo_courses: list) -> list:
     """ Return the cards of the courses of the repos of a professor that can be loaded, as
@@ -79,18 +80,22 @@ def section_entries(sections: list, professor_id: int = None) -> list:
 def get_index():
     """ Get the home page of the logged user: the study plans where they are a student, the courses
     that they prepared and the sections that they teach (professors), the courses where they are
-    enrolled, and the open sections where they may enroll, with the free courses in a list of their
-    own """
+    enrolled, and the open sections where they may enroll, with the complementary and the free
+    courses in lists of their own """
     user = flask.session.get('user')
     user_id = User.logged_id()
     professor = bool(user_id) and has_role('professor')
     plans, lists = [], { name: [] for name in PROFESSOR_LISTS + STUDENT_LISTS }
+    hidden_courses = 0
     if user_id:
+        admission = Admission(user_id)
         students = StudentSections.of_user(user_id)
         plans = student_plans(user_id, students)
         if professor:
             lists.update(professor_lists(user_id))
-        lists.update(student_lists(user_id, students))
+        lists.update(student_lists(students, admission, plans))
+        # A professor who studies nothing misses no course
+        hidden_courses = admission.hidden_count() if plans or not professor else 0
     load_instructors([entry['course'] for entries in lists.values() for entry in entries])
     it = {
         'user': user if user_id else None,
@@ -105,8 +110,10 @@ def get_index():
         # The grade of the user in each of the courses where they are enrolled, in the section of
         # their grades, which the course page shows, as {name: grade_summary()}
         'grades': { entry['course'].name: course_grade(entry['course'])
-            for name in ('enrolled_courses', 'free_courses') for entry in lists[name]
+            for name in STUDENT_LISTS for entry in lists[name]
             if 'shown_section' in entry },
+        # How many courses the user does not find because they are not in their study plans
+        'hidden_courses': hidden_courses,
         # The id of the tab that is selected: the first one with courses. The script of the page
         # selects another one if the URL or the browser tells it
         'selected_list': [*(name for name in PROFESSOR_LISTS if lists[name]),
@@ -132,20 +139,34 @@ def professor_lists(user_id: int) -> dict:
     add_teams(lists['taught_courses'] + lists['coordinated_courses'], user_id)
     return lists
 
-def student_lists(user_id: int, students: list) -> dict:
+def student_lists(students: list, admission: Admission, plans: list) -> dict:
     """ Return the cards of the lists of a student, from their sections (StudentSections of each
-    course): the courses where they are enrolled, the ones with open sections where they may enroll,
-    and the free ones of both. Who takes a free section and another one of a course at once has it
-    with their other courses """
-    enrolled, free, sections = [], [], CourseSection.available_to(user_id)
+    course), what they may take, and their study plans (StudentPlan): the courses where they are
+    enrolled, the ones with open sections where they may enroll, and the complementary and the free
+    ones of both. Who takes sections of two kinds of a course at once has it with their other
+    courses """
+    enrolled, available = ({ name: [] for name in STUDENT_LISTS } for _ in range(2))
     for student in students:
-        is_free = all(section.is_free for section in student.at_once)
-        (free if is_free else enrolled).append(student)
-    return { 'enrolled_courses': enrolled_entries(enrolled),
-        'free_courses': enrolled_entries(free)
-            + section_entries([section for section in sections if section.is_free]),
-        'available_courses':
-            section_entries([section for section in sections if not section.is_free]) }
+        names = { section.home_list(is_enrolled=True) for section in student.at_once }
+        enrolled[names.pop() if len(names) == 1 else 'enrolled_courses'].append(student)
+    for section in CourseSection.available_to(admission.user_id, admission.condition()):
+        available[section.home_list(is_enrolled=False)].append(section)
+    return { name: enrolled_entries(enrolled[name])
+        + available_entries(available[name], admission, plans) for name in STUDENT_LISTS }
+
+def available_entries(sections: list, admission: Admission, plans: list) -> list:
+    """ Return the cards of the courses of the open sections, as section_entries(), each section
+    with whether it is reserved for other careers (is_reserved), and the codes of the requisites of
+    its course that the user lacks in the study plan of theirs that asks for the fewest (lacking),
+    which never stop them """
+    entries = section_entries(sections)
+    for row in (row for entry in entries for row in entry['sections']):
+        section = row['section']
+        lacking = [codes for plan in plans if section.enrolls_by_plan
+            and (codes := plan.lacking(section.offered_course_id)) is not None]
+        row['lacking'] = min(lacking, key=len, default=[])
+        row['is_reserved'] = admission.obstacle(section) == RESERVED
+    return entries
 
 def course_grade(course) -> dict:
     ''' Return the grade of the logged user in the course (vyg.Course), in the section of their

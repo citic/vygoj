@@ -10,6 +10,7 @@ import sqlalchemy
 from flask_babel import force_locale, gettext, lazy_gettext
 from sqlalchemy.orm import selectinload
 
+from courses.section_audience import COMPLEMENTARY, FREE, REGULAR
 from courses.section_calendar import today
 from data_table import fold
 from db import db, is_id
@@ -23,8 +24,12 @@ MAX_TITLE_LENGTH = 200
 MAX_DEGREES = 50
 MAX_PLANS = 30
 # Levels of the degrees that every unit has for its courses out of the careers
-# (degrees/unit_degree.py), which nobody chooses: the service courses and the free ones
-SERVICE_LEVEL, FREE_LEVEL = UNIT_LEVELS = ('service', 'free')
+# (degrees/unit_degree.py), which nobody chooses: the service courses, the complementary ones, and
+# the free ones. The last two name the kind of their sections too
+SERVICE_LEVEL, COMPLEMENTARY_LEVEL, FREE_LEVEL = UNIT_LEVELS = ('service', COMPLEMENTARY, FREE)
+# The levels of the ones that are of no career, so any student of the institution, or anybody, may
+# take them
+EXTRACURRICULAR_LEVELS = (COMPLEMENTARY_LEVEL, FREE_LEVEL)
 # Levels of the degrees, from the first one that a student gets, as {value: name}. The free courses
 # may have a cost, so their name does not say free
 DEGREE_LEVELS = {
@@ -33,6 +38,7 @@ DEGREE_LEVELS = {
     'master': lazy_gettext("Master's degree"),
     'doctorate': lazy_gettext('Doctorate'),
     SERVICE_LEVEL: lazy_gettext('Service courses'),
+    COMPLEMENTARY_LEVEL: lazy_gettext('Complementary courses'),
     FREE_LEVEL: lazy_gettext('Open courses'),
 }
 # Range of the years when the plans start. There are plans older than the judge
@@ -78,14 +84,21 @@ class Degree(db.Model):
 
     @property
     def is_career(self) -> bool:
-        """ Whether students complete it, instead of being the one of the service or free courses of
-        its unit (UNIT_LEVELS) """
+        """ Whether students complete it, instead of being the one of the service, complementary,
+        or free courses of its unit (UNIT_LEVELS) """
         return self.level not in UNIT_LEVELS
 
     @property
-    def is_free(self) -> bool:
-        """ Whether it is the degree of the free courses of its unit """
-        return self.level == FREE_LEVEL
+    def is_extracurricular(self) -> bool:
+        """ Whether it is the degree of the complementary or free courses of its unit, which are of
+        no career """
+        return self.level in EXTRACURRICULAR_LEVELS
+
+    @property
+    def kind(self) -> str:
+        """ The kind of the sections of its courses (SectionAudience.kind). The service courses are
+        in the plans of the careers, so theirs are the same ones """
+        return self.level if self.is_extracurricular else REGULAR
 
     @property
     def is_service(self) -> bool:
@@ -98,8 +111,9 @@ class Degree(db.Model):
         return f'{self.code} {self.title}'
 
     def short_title(self) -> str:
-        """ Return the title for the page of the unit, where the ones of the service and free
-        courses do not repeat the name of the unit, unless somebody wrote another one """
+        """ Return the title for the page of the unit, where the ones of the service,
+        complementary, and free courses do not repeat the name of the unit, unless somebody wrote
+        another one """
         if not self.is_career and self.title in unit_degree_titles(self.unit, self.level):
             return str(DEGREE_LEVELS[self.level])
         return self.title
@@ -171,14 +185,19 @@ class StudyPlan(db.Model):
 
     @property
     def is_career(self) -> bool:
-        """ Whether students complete it. The plans of the service and free courses have levels
-        instead of terms, and neither slots nor emphases """
+        """ Whether students complete it. The plans of the service, complementary, and free
+        courses have levels instead of terms, and neither slots nor emphases """
         return self.degree.is_career
 
     @property
-    def is_free(self) -> bool:
-        """ Whether its courses are the free ones of its unit """
-        return self.degree.is_free
+    def is_extracurricular(self) -> bool:
+        """ Whether its courses are the complementary or free ones of its unit """
+        return self.degree.is_extracurricular
+
+    @property
+    def kind(self) -> str:
+        """ The kind of the sections of its courses (SectionAudience.kind) """
+        return self.degree.kind
 
     @property
     def is_service(self) -> bool:
@@ -186,8 +205,8 @@ class StudyPlan(db.Model):
         return self.degree.is_service
 
     def keeps_degree(self) -> bool:
-        """ Return whether it is the only plan of the service or free courses of its unit, whose
-        degree is stored, and deleted, with it """
+        """ Return whether it is the only plan of the service, complementary, or free courses of
+        its unit, whose degree is stored, and deleted, with it """
         return not self.is_career and len(self.degree.plans) == 1
 
     def start_date(self) -> datetime.date | None:
@@ -212,9 +231,10 @@ class StudyPlan(db.Model):
 
 def unit_degree_title(unit: AcademicUnit, level: str) -> str:
     """ Return the title of a new degree of the unit of the given level, one of UNIT_LEVELS """
-    title = gettext('Open courses of %(unit)s', unit=unit.name) if level == FREE_LEVEL \
-        else gettext('Service courses of %(unit)s', unit=unit.name)
-    return title[:MAX_TITLE_LENGTH]
+    titles = { SERVICE_LEVEL: gettext('Service courses of %(unit)s', unit=unit.name),
+        COMPLEMENTARY_LEVEL: gettext('Complementary courses of %(unit)s', unit=unit.name),
+        FREE_LEVEL: gettext('Open courses of %(unit)s', unit=unit.name) }
+    return titles[level][:MAX_TITLE_LENGTH]
 
 def unit_degree_titles(unit: AcademicUnit, level: str) -> set:
     """ Return that title in each language, since the database has it in the one of who added it """
@@ -226,9 +246,10 @@ def unit_degree_titles(unit: AcademicUnit, level: str) -> set:
 
 db.Index('degrees_code_key', Degree.institution_id,
     db.func.lower(Degree.code), unique=True)
-# A unit has one degree of service courses, and one of free courses, at most
+# A unit has at most one degree of each of these levels
 db.Index('degrees_unit_level_key', Degree.unit_id, Degree.level, unique=True,
-    postgresql_where=sqlalchemy.text(f"level IN ('{SERVICE_LEVEL}', '{FREE_LEVEL}')"))
+    postgresql_where=sqlalchemy.text(
+        f"level IN ({', '.join(repr(level) for level in UNIT_LEVELS)})"))
 db.Index('study_plans_code_key', StudyPlan.degree_id, db.func.lower(StudyPlan.code), unique=True)
 
 def degrees_of(unit: AcademicUnit) -> list:

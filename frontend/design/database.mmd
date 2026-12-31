@@ -37,6 +37,8 @@ erDiagram
     institution_courses |o--o{ course_sections : "is offered in"
     course_sections ||--o{ section_lessons : "has"
     course_sections ||--o{ section_professors : "is taught by"
+    course_sections ||--o{ section_degrees : "is reserved for"
+    degrees ||--o{ section_degrees : "pays for sections"
     users ||--o{ section_professors : "teaches"
     institution_courses ||--o{ teaching_teams : "has in each term"
     users |o--o{ teaching_teams : "coordinates"
@@ -300,6 +302,7 @@ erDiagram
         string course_name "of the repo or of the offer, unique with the code of the section"
         int offer_id FK "of the unit that offers it, empty if none"
         int offered_course_id FK "empty without offer"
+        string kind "regular, complementary, or free"
         string virtuality "virtual, high, blended, low, in_person, or empty"
         string room
         string duration
@@ -335,11 +338,16 @@ erDiagram
         int user_id PK, FK
         int position "from 0"
     }
+    section_degrees {
+        int section_id PK, FK
+        int degree_id PK, FK
+    }
     teaching_teams {
         int id PK
         int course_id FK
-        int year "unique with the term in the course"
+        int year "unique with the term and the kind in the course"
         string term "I, II, or III"
+        string kind "regular, complementary, or free"
         int coordinator_id FK "null without one"
     }
     section_units {

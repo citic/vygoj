@@ -13,7 +13,7 @@
 
 {#- The id of the template of the form of the offers of a study plan #}
 {%- macro form_id(plan) -%}
-{{ 'free_offer_form' if plan.is_free else 'offer_form' }}
+{{ 'free_offer_form' if plan.is_extracurricular else 'offer_form' }}
 {%- endmacro %}
 
 {#- The row of a study plan, whose title folds the ones of its offers #}
@@ -95,8 +95,8 @@
           </div>
 {%- endmacro %}
 
-{#- The form of an offer, and the one of an offer of free courses, which may have neither year nor
-    term, which the buttons of the table open #}
+{#- The form of an offer, and the one of an offer of complementary or free courses, which may have
+    neither year nor term, which the buttons of the table open #}
 {%- macro offer_forms(tab) %}
 {{- offer_form('offer_form', tab.form) }}
 {{- offer_form('free_offer_form', tab.free_form, {'placeholder': _('Permanent'), 'title': _('An offer without a year is permanent, and one without a term is of the whole year')}) }}

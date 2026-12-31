@@ -16,6 +16,7 @@ from courses.section_work import delete_section
 from db import commit_unique, db
 from degrees.curriculum import chosen_emphasis
 from degrees.plan_course import delete_unused_courses
+from offers.degree_search import find_degrees
 from offers.offer_controller import offer_view
 from offers.offered_course import (OfferedSection, new_section, offered_courses,
     taught_courses)
@@ -129,6 +130,7 @@ class OfferedSectionController:
         section.number, section.virtuality = form.number.data, form.virtuality.data
         section.room, section.lesson_times = form.room.data, form.lesson_times
         section.professor_ids = form.professor_ids.data
+        section.reserved_degrees = find_degrees(form.degree_ids.data)
         if is_new:
             # The coordinator of the course may be configuring the others
             lock_teams([section.offered_course_id], section)

@@ -103,9 +103,20 @@ class StudentPlan:
         attempts = [self.attempt_view(attempt) for attempt in self.of_course(item)]
         if attempts or item.course is None:
             return CourseBox(attempts[-1]['state'] if attempts else '', attempts, [])
-        lacking = [*lacking_codes(item.requisites, self.has_passed),
-            *lacking_codes(item.corequisites, self.may_take)]
-        return CourseBox(LOCKED if lacking else READY, [], list(dict.fromkeys(lacking)))
+        lacking = self.lacking_of(item)
+        return CourseBox(LOCKED if lacking else READY, [], lacking)
+
+    def lacking_of(self, item: PlanCourse) -> list:
+        """ Return the codes of the requisites and corequisites of the course of the plan that the
+        student lacks """
+        return list(dict.fromkeys([*lacking_codes(item.requisites, self.has_passed),
+            *lacking_codes(item.corequisites, self.may_take)]))
+
+    def lacking(self, course_id: int) -> list | None:
+        """ Return the codes that the student lacks to take the course of the institution of the
+        given id (lacking_of()), or None if the plan does not have it """
+        return next((self.lacking_of(item) for item in self.items.values()
+            if item.course_id == course_id), None)
 
     def has_passed(self, code: str) -> bool:
         """ Return whether the student passed the course of the code, or nothing is known about it,

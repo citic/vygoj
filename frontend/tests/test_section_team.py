@@ -146,9 +146,17 @@ def test_offer_in_preparation(coordinator, people):
 
 def test_professors_only_see_the_settings(configured, people, log_events):
     """ The professor of a section sees the settings without changing them, whatever they send, but
-    the password, which is only of their section, and nobody logs """
+    the password, which is only of their section, and nobody logs. The sections of the careers have
+    none, so they change nothing """
     assert log_events('section_edit')
     configured.login(people['ann'])
+    page = configured.get('/section/1')
+    assert 'coordinates CI0112' in text(page)
+    assert not re.search(r'name="?(save|self_enroll|password)\b', page.text)
+    before = stored('cost', 'self_enroll', 'password')
+    assert save(configured, cost='9', self_enroll='y', password='secret').status_code == 302
+    assert stored('cost', 'self_enroll', 'password') == before
+    support.open_team_sections(app)
     page = configured.get('/section/1')
     assert 'coordinates CI0112' in text(page) and 'password' in page.text
     assert re.search(r'<select(?=[^>]* disabled)[^>]* id="?course_id\b', page.text)
@@ -193,6 +201,7 @@ def test_coordinator_archives_one_section(configured, log_events):
 def test_coordinator_sees_no_students(configured, people):
     """ Who coordinates a section without teaching it only sees its settings and its assessment:
     neither its password, nor its students, nor their grades, in any page of the section """
+    support.open_team_sections(app)
     change_sections((1,), password='secret')
     page = check_page(configured, '/section/1')
     for hidden in ('secret', 'name="password"', 'name=password', 'Sam Student', 'student@',
@@ -214,6 +223,7 @@ def test_coordinator_sees_no_students(configured, people):
 def test_coordinator_who_teaches(configured, people):
     """ Who coordinates the course and teaches a section has its whole page, with its password """
     support.add_team(app, 'CI-0112', people['ann'])
+    support.open_team_sections(app)
     configured.login(people['ann'])
     change_sections((1, 2), password='secret')
     page = check_page(configured, '/section/1')

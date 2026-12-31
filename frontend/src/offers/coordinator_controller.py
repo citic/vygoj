@@ -32,7 +32,7 @@ class CoordinatorController:
         # A wrong one stops the request before the change
         chosen_emphasis(offer.plan)
         team = offered.team or TeachingTeam(course=offered.course, year=offer.year,
-            term=offer.term, is_free=offer.is_free)
+            term=offer.term, kind=offer.kind)
         old_id, form = team.coordinator_id, CoordinatorForm()
         if form.validate_on_submit():
             form.check(old_id)

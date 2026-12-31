@@ -12,7 +12,7 @@
 {% import 'week_schedule_macros.html' as schedule_macros %}
 
 {#- What the button that opens the form of a section has, in both views #}
-{%- macro edit_data(section, it) %} data-form="offered_section_form" data-url="{{ url_for('edit_offered_section', offer_id=it.offer.id, section_id=section.id, emphasis=it.emphasis_id) }}" data-values='{{ it.changeable[section.id]['values']|tojson }}' data-professors='{{ it.changeable[section.id].professors|tojson }}'
+{%- macro edit_data(section, it) %} data-form="offered_section_form" data-url="{{ url_for('edit_offered_section', offer_id=it.offer.id, section_id=section.id, emphasis=it.emphasis_id) }}" data-values='{{ it.changeable[section.id]['values']|tojson }}' data-professors='{{ it.changeable[section.id].professors|tojson }}' data-degrees='{{ it.changeable[section.id].degrees|tojson }}'
 {%- endmacro %}
 
 {#- What the button that deletes a section has: the one of its row, or, in the curriculum, the one
@@ -24,6 +24,11 @@
 {#- The repo that the professors of the section chose for it, for who changes the section #}
 {%- macro section_repo(section, it) %}
 {%- if it.can_edit and section.id in it.changeable and section.course %} <small class="section_repo" title="{{ _('Repository of the section') }}">{{ section.course.repo_path() }}</small>{% endif %}
+{%- endmacro %}
+
+{#- The careers that the section is reserved for, if any #}
+{%- macro section_reservation(section) %}
+{%- if section.reserved_degrees %} <small class="reserved" title="{{ section.reserved_degrees|map(attribute='code')|join(', ') }}">{{ macros.reserved_text(section) }}</small>{% endif %}
 {%- endmacro %}
 
 {#- The name of a professor. Visitors get no link to their page, which they cannot open #}
@@ -79,7 +84,7 @@
                 <tr class="offered_section" id="offered_section_{{ section.id }}" data-level="2" data-course="{{ course.id }}" data-section="{{ section.id }}">
                   <td class="name"><button type="button" class="choose code" title="{{ _('Show in the schedule') }}" aria-label="{{ _('Show section %(number)s of %(name)s in the schedule', **names) }}">{{ names.number }}</button>
 {{- section_repo(section, it) }}</td>
-                  <td class="section_professors">{{ professor_names(section, it) }}</td>
+                  <td class="section_professors">{{ professor_names(section, it) }}{{ section_reservation(section) }}</td>
                   <td class="schedule">{{ macros.section_lessons(section) }}</td>
                   <td class="room">{{ section.room }}</td>
                   <td class="virtuality">{{ it.virtualities.get(section.virtuality, '') }}</td>
@@ -140,6 +145,7 @@
 {%- if section.has_schedule %}
                         <span class="schedule">{{ macros.section_schedule(section) }}</span>
 {%- endif %}
+{{- section_reservation(section) }}
 {{- section_repo(section, it) }}
                       {{ '</button>'|safe if can_change else '</div>'|safe }}
 {%- endmacro %}
@@ -272,7 +278,7 @@
                     <span class="section_professors">{{ section.professor_names() }}</span>
                     <span class="students">{{ ngettext('%(num)d student', '%(num)d students', adoptable.students) }}</span>
 {%-   if it.offer.is_published() %}
-                    <button type="button" class="adopt_section button small outline" data-url="{{ url_for('adopt_section', offer_id=it.offer.id, section_id=section.id, emphasis=it.emphasis_id) }}" data-question="{{ _('Add section %(number)s of %(name)s to the offer? It keeps its students, grades, repository, and settings. From then on, the unit decides its number, schedule, and professors. The section cannot leave the offer, and its professors may archive it, but not delete it.', **names) }}{% if coordinator %} {{ _('%(coordinator)s coordinates the course, so only they will change the settings of the section.', coordinator=coordinator.fullname or coordinator.username) }}{% endif %}" aria-label="{{ _('Add section %(number)s of %(name)s to the offer', **names) }}" hidden>{{ _('Add to the offer') }}</button>
+                    <button type="button" class="adopt_section button small outline" data-url="{{ url_for('adopt_section', offer_id=it.offer.id, section_id=section.id, emphasis=it.emphasis_id) }}" data-question="{{ _('Add section %(number)s of %(name)s to the offer? It keeps its students, grades, repository, and settings. From then on, the unit decides its number, schedule, and professors. The section cannot leave the offer, and its professors may archive it, but not delete it.', **names) }}{% if not it.offer.is_extracurricular %} {{ _('Only the students with the course in their study plan will enroll in it by themselves, without a password.') }}{% endif %}{% if coordinator %} {{ _('%(coordinator)s coordinates the course, so only they will change the settings of the section.', coordinator=coordinator.fullname or coordinator.username) }}{% endif %}" aria-label="{{ _('Add section %(number)s of %(name)s to the offer', **names) }}" hidden>{{ _('Add to the offer') }}</button>
 {%-   endif %}
                   </li>
 {%- endfor %}
@@ -307,7 +313,8 @@
 {%- endmacro %}
 
 {#- The form of a section, which the buttons of its table and its box open. Its professors are found
-    while the user writes (section-professors.js) #}
+    while the user writes (section-professors.js), and so are the careers that it is reserved for
+    (reserved-degrees.js) #}
 {%- macro offered_section_form(it) %}
           <template id="offered_section_form">
             <form class="floating_form" aria-label="{{ _('Section') }}">
@@ -320,12 +327,23 @@
                   <input type="text" id="{{ it.form.professor_ids.id }}" maxlength="120" autocomplete="off" placeholder="{{ _('Name or email') }}">
                 </div>
                 <output class="state" for="{{ it.form.professor_ids.id }}"></output>
-{%- if it.offer.is_free %}
+{%- if it.offer.is_extracurricular %}
                 <small class="hint">{{ _('Optional. Without a professor, the students learn by themselves, and who coordinates the course configures the section.') }}</small>
 {%- endif %}
               </div>
 {{- degree_macros.floating_field(it.form.schedule, placeholder=_('Mon 9:00-12:00, Thu 10:00-12:00')) }}
 {{- degree_macros.floating_field(it.form.room, placeholder=_('Optional')) }}
+{%- if not it.offer.is_extracurricular %}
+              {#- The careers go below the text that finds them, each one with the button that takes
+                  its reservation away #}
+              <div class="degrees_field search_field" data-url="{{ url_for('find_section_degrees', offer_id=it.offer.id) }}" data-max="{{ it.max_degrees }}">
+                {{ it.form.degree_ids.label }}
+                <input type="text" id="{{ it.form.degree_ids.id }}" maxlength="120" autocomplete="off" placeholder="{{ _('Name or code') }}" aria-describedby="{{ it.form.degree_ids.id }}_hint">
+                <output class="state" for="{{ it.form.degree_ids.id }}"></output>
+                <ul class="chosen" aria-label="{{ it.form.degree_ids.label.text }}"></ul>
+                <small class="hint" id="{{ it.form.degree_ids.id }}_hint">{{ _('Optional. Only their students enroll in the section by themselves, e.g. because their academic unit pays for it.') }}</small>
+              </div>
+{%- endif %}
 {{- degree_macros.form_actions(can_delete=true) }}
             </form>
           </template>
@@ -353,7 +371,7 @@
 {#- The form that imports sections of the offer from a file (SectionImportController) #}
 {%- macro import_form(it) %}
 {%-   call macros.review_form(url_for('import_sections', offer_id=it.offer.id), _('Import sections'), _('File of sections'), 'sections', level=4) %}
-{%-     call macros.table_file('sections_file', 'sections', _('A CSV or TSV file with a row per section and the columns code, the one of its course, and number. And optionally name, the one of the course, which is ignored; professors, their names, usernames, or emails, with semicolons between them; schedule, e.g. L 10-11:50, J 9-11:50; room; and virtuality, the level of virtuality, in person in a new section without it.'), 'sections', required=true) %}
+{%-     call macros.table_file('sections_file', 'sections', _('A CSV or TSV file with a row per section and the columns code, the one of its course, and number. And optionally name, the one of the course, which is ignored; professors, their names, usernames, or emails, with semicolons between them; schedule, e.g. L 10-11:50, J 9-11:50; room; virtuality, the level of virtuality, in person in a new section without it; and reserved, the codes of the degrees that the section is reserved for, with semicolons between them.'), 'sections', required=true) %}
 {{- macros.review_button() }}
 {%-     endcall %}
 {%-   endcall %}

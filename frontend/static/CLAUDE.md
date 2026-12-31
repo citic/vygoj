@@ -233,7 +233,7 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   `ProfessorSearch`, `CourseSearch`, and `TeachingUnit` (below) extend it: extend it too for another
   field of this kind. `js/chosen-field.js`: `ChosenField`, the one where the user chooses several
   items, shown as a list with buttons that remove them and sent in hidden fields, which
-  `SectionUnits` and `SectionProfessors` extend.
+  `SectionUnits`, `SectionProfessors`, and `ReservedDegrees` extend.
 - `js/admin/monitor.js`: the monitor of the backends (`monitor.html`), which replaces its elements
   that change (the ones with `data-fresh` of `monitor_state.html`) at the rate of its field, and
   `PastDays`, the button that shows the days before today of a backend. `js/admin/day-charts.js`
@@ -255,7 +255,9 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   (`js/admin/offered-sections.js`) the one of the courses of the chosen offer with their sections
   (`templates/offered_section_macros.html`, `css/offered-courses.css`), and the other view of them,
   the curriculum of the plan, where each course has a tab per section and the button that adds the
-  next one, whose form has `SectionProfessors` (`js/admin/section-professors.js`), and the one of
+  next one, whose form has `SectionProfessors` (`js/admin/section-professors.js`) and
+  `ReservedDegrees` (`js/admin/reserved-degrees.js`), the careers that the section is reserved for,
+  listed below the text, and the one of
   who coordinates a course `CourseCoordinator` (`js/admin/course-coordinator.js`), the three an
   `EditableTree` (`js/admin/editable-tree.js`), and `Professors` (`js/admin/professors.js`) the two
   tables of the professors (`templates/professor_macros.html`), which the server answers again after

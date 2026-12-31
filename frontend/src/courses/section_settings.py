@@ -214,9 +214,11 @@ def store_password(form: SectionForm):
 def save_settings(form: SectionForm):
     """ Store the valid form of a section, confirmed first (confirm=1) if its students lose
     something, and return the answer: the page that asks it, or the home page. Return None if the
-    form has errors, which it tells """
+    form has errors, which it tells. Who only sees the settings changes the password, if the section
+    may have one """
     if form.read_only:
-        store_password(form)
+        if form.password is not None:
+            store_password(form)
         return flask.redirect(home_url(form.team))
     change = SettingsChange(form)
     if not change.check():

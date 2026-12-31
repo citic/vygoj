@@ -38,6 +38,7 @@ from courses.section_team import SectionTeam
 from courses.section_unit import MAX_SECTION_UNITS
 from courses.signature_sheet import SignatureForm, least_count
 from db import db
+from students.admission import Admission
 from users import MAX_PASSWORD_LENGTH, LoginAttempt, User, has_role
 
 def taken_name_error(name: str, ref: str) -> str | None:
@@ -249,8 +250,9 @@ class SectionController:
 
     @staticmethod
     def enroll(section_id: int):
-        """ The logged user enrolls in an open section, with its password if it has one. Failed
-        passwords are limited as logins (LoginAttempt), so they cannot be guessed """
+        """ The logged user enrolls in an open section, if their study plans let them
+        (Admission), with its password if it has one. Failed passwords are limited as logins
+        (LoginAttempt), so they cannot be guessed """
         user_id = User.logged_id()
         if not user_id:
             flask.abort(401)
@@ -262,6 +264,7 @@ class SectionController:
         # Each section limits the attempts of each user, by their id, which is short
         key, address = f'section:{section.id}:{user_id}', flask.request.remote_addr
         overlap = Enrollment.find_overlap(section, user_id)
+        obstacle = None if overlap else Admission(user_id).obstacle(section)
         enrolled = overlap is not None
         if overlap == section:
             flask.flash(gettext('You are enrolled in %(name)s already.', name=name), 'info')
@@ -269,6 +272,10 @@ class SectionController:
             flask.flash(gettext('You are enrolled in section %(code)s of %(name)s, whose dates'
                 ' overlap with the ones of section %(other)s.', code=section_code(overlap),
                 name=name, other=section_code(section)), 'info')
+        elif obstacle:
+            log_event('course_enroll_failed', { 'section_id': section.id, 'obstacle': obstacle },
+                course=name, section_code=section_code(section))
+            flask.flash(Admission.explain(obstacle, section), 'error')
         elif not section.has_started():
             flask.flash(gettext('The enrollment in %(name)s opens on %(date)s.', name=name,
                 date=section.start_date.isoformat()), 'info')
@@ -288,10 +295,8 @@ class SectionController:
                 section_code=section_code(section))
             flask.flash(gettext('You are enrolled in %(name)s, section %(number)s.', name=name,
                 number=section.padded_number()), 'success')
-        # The home page shows the list of the course: enrolled, or still available, or the one of
-        # the free courses, which has both
-        return flask.redirect(flask.url_for('get_index', _anchor='free_courses' if section.is_free
-            else 'enrolled_courses' if enrolled else 'available_courses'))
+        # The home page shows the list of the course: enrolled, or still available
+        return flask.redirect(flask.url_for('get_index', _anchor=section.home_list(enrolled)))
 
     @staticmethod
     def own_course(name: str) -> RepoCourse:

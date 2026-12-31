@@ -141,9 +141,9 @@ class PlanCourse(db.Model):
 
     @property
     def shows_credits(self) -> bool:
-        """ Whether the pages tell its credits: not that a free course, which seldom has them, has
-        none """
-        return self.credits > 0 or not self.plan.is_free
+        """ Whether the pages tell its credits: not that a complementary or free course, which
+        seldom has them, has none """
+        return self.credits > 0 or not self.plan.is_extracurricular
 
     def is_in(self, emphasis: PlanEmphasis | None) -> bool:
         """ Return whether the students of the emphasis have the course, or the ones of every
@@ -210,9 +210,9 @@ def roman_number(number: int) -> str:
 
 def term_name(number: int, plan: StudyPlan) -> str:
     """ Return the name of a term of the plan, from 1, with its number in Roman numerals, as the
-    official documents of the plans, e.g. Term IV, or the one of the electives. The service and free
-    courses have levels instead, since nobody takes the ones of a term at once: the courses of a
-    series, or no level """
+    official documents of the plans, e.g. Term IV, or the one of the electives. The service,
+    complementary, and free courses have levels instead, since nobody takes the ones of a term at
+    once: the courses of a series, or no level """
     if number == ELECTIVES:
         return gettext('Electives') if plan.is_career else gettext('Without a level')
     if plan.is_career:

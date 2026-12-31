@@ -9,6 +9,7 @@ from activity_log import log_event
 from courses.course_section import DURATIONS, CourseSection
 from courses.offered_section import MAX_SECTION_PROFESSORS, VIRTUALITIES
 from courses.rubric import delete_unused_schemes
+from courses.section_audience import MAX_RESERVED_DEGREES
 from courses.section_repository import release_version
 from courses.section_roster import is_used
 from courses.section_schedule import day_names
@@ -18,6 +19,7 @@ from degrees.curriculum import Curriculum
 from degrees.degree import PLAN_STATES, StudyPlan, degrees_of
 from degrees.plan_course import delete_unused_courses
 from offers.coordinator_form import CoordinatorForm, coordinator_values
+from offers.degree_search import degree_view
 from offers.offer_copy import OfferCopy
 from offers.offer_form import FreeOfferForm, OfferForm, form_of
 from offers.offered_course import (move_teams, next_numbers, offered_courses, other_courses,
@@ -78,10 +80,12 @@ def offer_view(offer: PlanOffer, viewer: UnitViewer) -> dict:
     if viewer.can_edit:
         sections = [section for offered in courses for section in offered.sections]
         view.update(form=OfferedSectionForm(formdata=None), max_professors=MAX_SECTION_PROFESSORS,
+            max_degrees=MAX_RESERVED_DEGREES,
             next_numbers=next_numbers(offer, [offered.course for offered in courses]),
             # What the form of each section that they change starts with, by the id of the section
             changeable={ section.id: { 'values': form_values(section),
-                'professors': [professor_view(link.user) for link in section.professor_links] }
+                'professors': [professor_view(link.user) for link in section.professor_links],
+                'degrees': list(map(degree_view, section.reserved_degrees)) }
                 for section in sections if viewer.access.may_add(section.unit) },
             coordinator_form=CoordinatorForm(formdata=None),
             # What the form of the coordinator of each course starts with, by the id of the course
@@ -273,7 +277,7 @@ class OfferController:
         has their course, as [(section, offer)], and the other ones, which are deleted with it """
         others = [(other, taught_courses(other.plan)) for plan_offers in offers_of(offer.unit)
             .values() for other in plan_offers if other.id != offer.id
-            and (other.year, other.term, other.is_free) == (offer.year, offer.term, offer.is_free)]
+            and (other.year, other.term, other.kind) == (offer.year, offer.term, offer.kind)]
         moved, alone = [], []
         for section in OfferController.lock_sections(offer):
             other = next((other for other, courses in others

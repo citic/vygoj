@@ -54,7 +54,10 @@ def adopt(adoptable: AdoptableSection, offer: PlanOffer):
     """ Put the section in the offer, whose unit decides its UNIT_FIELDS and professors from now on.
     It keeps all that it has, also its campus and dates, and the settings that its professors saved,
     which are apart from the ones of the other sections of the course until who coordinates it, if
-    anybody does, saves them """
+    anybody does, saves them. It loses the self-enrollment and its password if the study plans tell
+    who enrolls in it (enrolls_by_plan) """
     section = adoptable.section
     section.offer, section.offered_course = offer, adoptable.course
-    section.is_free = offer.is_free
+    section.kind = offer.kind
+    if not section.is_extracurricular:
+        section.self_enroll, section.password = False, None

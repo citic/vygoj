@@ -3,8 +3,9 @@ import SearchField from './search-field.js';
 
 // A field of several items that the user finds and chooses one by one, e.g. the academic units that
 // offer a section (section/section-units.js), and its professors (admin/section-professors.js),
-// which extend it. Choosing an item, {id, name, place}, adds it to the list before the text, with a
-// button that removes it, up to data-max items. Each one goes in a hidden field
+// which extend it. Choosing an item, {id, name, place}, adds it to its list, before the text or
+// below it, as the page has it, with a button that removes it, up to data-max items. Each one goes
+// in a hidden field
 export default class ChosenField extends SearchField {
   // The element of the field, HTMLElement, the list of the chosen items, HTMLUListElement, and the
   // messages, HTMLOutputElement
@@ -20,11 +21,14 @@ export default class ChosenField extends SearchField {
 
   texts;
 
+  // The icon of the buttons that remove an item, string
+  icon;
+
   // The chosen items
   chosenItems = [];
 
   constructor(container, label, {
-    minLength, key, field, texts,
+    minLength, key, field, texts, icon = 'close',
   }) {
     super(container.querySelector('input[type="text"]'), label, { minLength, key });
     this.container = container;
@@ -32,6 +36,7 @@ export default class ChosenField extends SearchField {
     this.state = container.querySelector('output');
     this.field = field;
     this.texts = texts;
+    this.icon = icon;
   }
 
   start() {
@@ -83,7 +88,7 @@ export default class ChosenField extends SearchField {
     button.value = id;
     button.title = _('Remove');
     button.setAttribute('aria-label', _('Remove %(unit)s', { unit: name }));
-    button.textContent = 'close';
+    button.textContent = this.icon;
     item.append(field, text, button);
     return item;
   }

@@ -333,7 +333,7 @@ def test_sections_shared_with_a_career(client, manager, school, plan_id, make_us
         page = client.get(f'/unit/{school}?offer={offer_id}')
         assert shown_numbers(page) == numbers and page.text.count('Coordinator: Ann Mora') == 2
     # The sections of a service course are as the ones of a career, not as the free ones
-    assert support.section_values(app, 'is_free', 'modality') == [(False, 'regular')] * 3
+    assert support.section_values(app, 'kind', 'modality') == [('regular', 'regular')] * 3
 
 @pytest.mark.parametrize('level', ['service', 'free'])
 def test_schedule_without_neighbors(client, school, level):

@@ -11,8 +11,8 @@
 {#- Panel of a list of courses of the home page, in the tab control of the lists: a card per
     course, which the call block makes from its entry, or empty, why the list has no courses.
     courses.js shows only the courses that match the search of the tab control, page_size at a time,
-    with the pages below them, and says when none matches #}
-{%- macro course_panel(name, entries, selected, empty, page_size) %}
+    with the pages below them, and says when none matches. note is a text after the list, if any #}
+{%- macro course_panel(name, entries, selected, empty, page_size, note='') %}
             <section id="{{ name }}" class="course_panel" role="tabpanel" aria-labelledby="{{ name }}_tab"{% if not selected %} hidden{% endif %}>
 {%- if entries %}
               <ul class="course_list">
@@ -27,7 +27,15 @@
 {%- else %}
               <p class="empty">{{ empty }}</p>
 {%- endif %}
+{%- if note %}
+              <p class="hint list_note">{{ note }}</p>
+{%- endif %}
             </section>
+{%- endmacro %}
+
+{#- The name of a kind of sections that are of no degree (SectionAudience.kind) #}
+{%- macro kind_name(kind) -%}
+{{ _('Open course') if kind == 'free' else _('Complementary course') }}
 {%- endmacro %}
 
 {#- Card of a course in the lists of the home page: a header with its image, code and title,
@@ -52,9 +60,10 @@
                       <p class="description"{{ content_lang(course) }}>{{ course.description }}</p>
                       <ul class="facts">
 {%- set shown = [entry.shown_section] if entry.shown_section else entry.sections|default([], true)|map(attribute='section')|list %}
-{%- if shown and shown|selectattr('is_free')|list|length == shown|length %}
-                        {#- For people who are in no degree. If only some sections are, their rows tell it #}
-                        <li class="open_course">{{ _('Open course') }}</li>
+{%- set kinds = shown|map(attribute='kind')|unique|list %}
+{%- if kinds|length == 1 and shown[0].is_extracurricular %}
+                        {#- Of no degree. If only some sections are, their rows tell it #}
+                        <li class="course_kind">{{ kind_name(kinds[0]) }}</li>
 {%- endif %}
 {%- set instructors = course_instructors(course, shown) %}
 {%- if instructors %}
@@ -149,6 +158,12 @@
 {%- if section.virtuality %}{{ dot() }}{{ SECTION_VIRTUALITIES[section.virtuality] }}{% endif -%}
 {%- endmacro %}
 
+{#- What tells the careers that a section is reserved for, if any, e.g. Reserved for Ingeniería
+    Eléctrica #}
+{%- macro reserved_text(section) -%}
+{% if section.reserved_degrees %}{{ _('Reserved for %(degrees)s', degrees=section.reserved_names()) }}{% endif %}
+{%- endmacro %}
+
 {#- The academic units that offer a section, its institution, and its campus, in a table #}
 {%- macro section_place(section) -%}
 {% for unit in section.offering_units() %}<span class="unit" title="{{ unit.path_name() }}">{{ unit.short_name() }}</span>{% if section.campus or not loop.last %}, {% endif %}{% endfor %}{{ section.campus }}
@@ -159,7 +174,8 @@
     of students), as quiet icon buttons. taught adds the columns of its professor: students and
     the version of the course (the commit that the section shows), and makes its number a link to
     the page of the section, which covers the row, so any part of it but the actions opens it. The
-    schedule has a column only if a unit told the one of a section.
+    schedule has a column only if a unit told the one of a section. The period also tells the
+    careers that the section is reserved for, and the requisites that the student lacks (lacking).
     coordinated adds the professors of each section, for who coordinates the course.
     enrolled has the grade of a student in each section instead of its cost. On
     narrow cards each row is a few lines of its data. Beyond page_size sections, a search above
@@ -169,7 +185,7 @@
 {%- macro section_table(entry, name, page_size, taught=false, enrolled=false, coordinated=false) %}
 {%- set paged = entry.sections|length > page_size %}
 {%- set scheduled = entry.sections|selectattr('section.has_schedule')|first is defined %}
-{%- set mixed = entry.sections|map(attribute='section.is_free')|unique|list|length > 1 %}
+{%- set mixed = entry.sections|map(attribute='section.kind')|unique|list|length > 1 %}
                     <section class="sections" aria-label="{{ _('Sections of %(name)s', name=entry.course.name) }}">
 {%- if paged %}
                       <form class="list_search" role="search" hidden>
@@ -212,7 +228,9 @@
 {%- else %}
                             <th scope="row" class="number">{{ section.padded_number() }}</th>
 {%- endif %}
-                            <td class="period">{{ section.period() }}{% if mixed and section.is_free %} <small class="open_course">{{ _('Open course') }}</small>{% endif %}</td>
+                            <td class="period">{{ section.period() }}{% if mixed and section.is_extracurricular %} <small class="course_kind">{{ kind_name(section.kind) }}</small>{% endif %}
+{%- if section.reserved_degrees %} <small class="reserved">{{ reserved_text(section) }}</small>{% endif %}
+{%- if row.lacking %} <small class="lacking">{{ _('According to VygOJ, you lack %(courses)s', courses=row.lacking|join(', ')) }}</small>{% endif %}</td>
 {%- if coordinated %}
                             <td class="professors">{{ section.professor_names() or section.no_professors() }}</td>
 {%- endif %}

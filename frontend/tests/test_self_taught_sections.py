@@ -33,7 +33,7 @@ def fixture_people(units, make_user, professor, course_repo) -> dict:
     support.add_plan_courses(app, 1, [('CI-0112', 'Programación I', 4, None),
         ('PY-1', 'Python', 0, None)])
     support.add_offer(app, 1, year=0, term='', duration='indefinite')
-    support.add_team(app, 'CI-0112', professor, year=0, term='', is_free=True)
+    support.add_team(app, 'CI-0112', professor, year=0, term='', kind='free')
     return { 'prof': professor, 'ann': make_user('ann', fullname='Ann Mora',
         roles=('professor',)), 'student': make_user('student', fullname='Sam Student') }
 
@@ -107,7 +107,7 @@ def test_import_and_copy(manager, people):
     data = { 'year': '2027', 'term': 'I', 'duration': 'monthly' }
     assert manager.post('/admin/offers/1/copy', data=data).status_code == 200
     assert stored('modality')[3:] == ['regular', 'self_paced', 'regular']
-    assert people and stored('is_free') == [True] * 6
+    assert people and stored('kind') == ['free'] * 6
 
 def test_sections_that_nobody_configures(manager, people, units):
     """ The offer tells who manages the unit which courses have sections without a professor and
@@ -123,7 +123,7 @@ def test_sections_that_nobody_configures(manager, people, units):
     manager.login(people['student'])
     page = manager.get(url)
     assert 'Without a professor' in page.text and 'Nobody coordinates' not in page.text
-    support.add_team(app, 'PY-1', people['ann'], year=0, term='', is_free=True)
+    support.add_team(app, 'PY-1', people['ann'], year=0, term='', kind='free')
     manager.login(people['prof'])
     assert 'Nobody coordinates' not in manager.get(url).text
 
@@ -219,7 +219,7 @@ def test_new_section_of_a_configured_team(coordinator, people, admin):
 
 def test_regular_sections(manager, people, units):
     """ The sections of the degrees without a professor wait for one: they start regular, with the
-    weights of their course, though who coordinates it chooses their password meanwhile """
+    weights of their course, and have no password, since the study plans tell who enrolls """
     support.add_degree(app, units['ECCI'], plans=[{ 'code': '01', 'start_year': 2017 }])
     support.add_plan_courses(app, 2, [('CI-0112', 'Programación I', 4, 1)])
     support.add_offer(app, 2, start_date=datetime.date(2027, 3, 8), weeks=16)
@@ -234,5 +234,5 @@ def test_regular_sections(manager, people, units):
         'modality': 'regular', 'password': 'secret', 'self_enroll': '', 'manual_enroll': 'y' }
     del data['self_enroll']
     assert manager.post('/section/1', data=data).status_code == 302
-    assert stored('password', 'manual_enroll') == [('secret', True)] and weights() == [(40, 60)]
+    assert stored('password', 'manual_enroll') == [(None, True)] and weights() == [(40, 60)]
     assert 'has no professor' not in text(manager.get('/section/1'))

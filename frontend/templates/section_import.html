@@ -54,6 +54,9 @@
                 <th scope="col">{{ _('Schedule') }}</th>
                 <th scope="col">{{ _('Room') }}</th>
                 <th scope="col">{{ _('Level of virtuality') }}</th>
+{%-   if it.sections.has_reserved %}
+                <th scope="col">{{ _('Reserved for') }}</th>
+{%-   endif %}
                 <th scope="col">{{ _('State') }}</th>
               </tr>
             </thead>
@@ -70,6 +73,10 @@
 {{- section_cell('schedule', it.write_schedule(imported.value('lesson_times')), none if lessons is none else it.write_schedule(lessons)) }}
 {{- section_cell('room', imported.value('room'), imported.replaced('room')) }}
 {{- section_cell('virtuality', it.virtualities.get(imported.value('virtuality'), ''), none if virtuality is none else it.virtualities.get(virtuality, '')) }}
+{%-     if it.sections.has_reserved %}
+{%-       set degrees = imported.replaced('reserved_degrees') %}
+{{- section_cell('reserved', imported.value('reserved_degrees')|map(attribute='title')|join(', '), none if degrees is none else degrees|map(attribute='title')|join(', ')) }}
+{%-     endif %}
                 <td class="import_state">{{ {'new': _('New'), 'changed': _('Changes'), 'exists': _('Already exists')}[state] }}
 {%-     if state == 'exists' %} <small class="hint">{{ _('It does not change') if imported.is_own else _('Another unit offers it') }}</small>{% endif %}</td>
               </tr>

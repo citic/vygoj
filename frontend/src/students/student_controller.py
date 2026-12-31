@@ -43,8 +43,8 @@ def tab_view(unit: AcademicUnit, plans: list, plan: StudyPlan | None) -> dict:
         'form': StudentForm(formdata=None) }
 
 def plans_with_students(unit: AcademicUnit) -> list:
-    """ Return the study plans of the degrees of the unit that students complete, neither the ones
-    of its service courses nor of the free ones, as [(plan, state, number of students)], without
+    """ Return the study plans of the degrees of the unit that students complete, not the ones
+    of its service, complementary, and free courses, as [(plan, state, number of students)], without
     the ones in preparation that have no students """
     counts = student_counts(unit)
     return [(plan, state, counts.get(plan.id, 0)) for degree in degrees_of(unit)

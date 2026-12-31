@@ -121,8 +121,9 @@ def test_grading_schemes_become_assessment_schemes(empty_database):
     assert process.returncode == 0, process.stderr
     assert not { 'grading_schemes', 'grading_components' } & tables(engine)
     with engine.begin() as connection:
-        rows = connection.execute(sqlalchemy.text("SELECT components.scheme_id, kind, weight,"
-            " description, name FROM course_sections JOIN assessment_components AS components"
+        rows = connection.execute(sqlalchemy.text("SELECT components.scheme_id, components.kind,"
+            " weight, description, name FROM course_sections JOIN assessment_components AS"
+            " components"
             " ON components.scheme_id = course_sections.assessment_scheme_id"
             " ORDER BY components.scheme_id, position")).all()
         assert [row[1:] for row in rows] == [('exercises', 40, '', None),
@@ -606,6 +607,61 @@ def test_service_courses(empty_database):
         assert connection.scalars(sqlalchemy.text(
             "SELECT level FROM degrees WHERE code IN ('free', 'service') ORDER BY code")).all() \
             == ['free', 'bachelor']
+
+# Revision before the study plans tell who enrolls, and the one of its migration
+BEFORE_ADMISSION = '2c7a94e1b6f5'
+ADMISSION = '4d8a1c6e92f7'
+
+def test_study_plans_tell_who_enrolls(empty_database):
+    """ The migration gives a kind to the sections and teams, and takes the self-enrollment and the
+    password from the regular sections of the offers, but not from the free ones nor from the ones
+    out of the offers. Its downgrade makes careers of the complementary courses, whose teams are
+    the ones of the other sections, and opens the sections of the offers again """
+    flask_db, engine = empty_database
+    process = flask_db('upgrade', BEFORE_GRADING_SCHEMES)
+    assert process.returncode == 0, process.stderr
+    add_sections(engine)
+    process = flask_db('upgrade', BEFORE_NO_REPO)
+    assert process.returncode == 0, process.stderr
+    with engine.begin() as connection:
+        add_offered_sections(connection, 1)
+    process = flask_db('upgrade', BEFORE_ADMISSION)
+    assert process.returncode == 0, process.stderr
+    kinds = sqlalchemy.text('SELECT DISTINCT offer_id IS NOT NULL, kind, self_enroll, password'
+        ' FROM course_sections ORDER BY 1')
+    with engine.begin() as connection:
+        connection.execute(sqlalchemy.text(
+            "UPDATE course_sections SET self_enroll = true, password = 'secret'"))
+        connection.execute(sqlalchemy.text("INSERT INTO teaching_teams (id, course_id, year, term,"
+            " is_free) VALUES (1, 1, 2027, 'I', true), (2, 1, 2027, 'I', false)"))
+    process = flask_db('upgrade', ADMISSION)
+    assert process.returncode == 0, process.stderr
+    with engine.begin() as connection:
+        assert connection.execute(kinds).all() == [(False, 'regular', True, 'secret'),
+            (True, 'regular', False, None)]
+        assert connection.scalars(sqlalchemy.text(
+            'SELECT kind FROM teaching_teams ORDER BY id')).all() == ['free', 'regular']
+        connection.execute(sqlalchemy.text("INSERT INTO teaching_teams (id, course_id, year, term,"
+            " kind) VALUES (3, 1, 2027, 'I', 'complementary'), (4, 1, 2028, 'I',"
+            " 'complementary')"))
+        connection.execute(sqlalchemy.text("UPDATE degrees SET level = 'complementary'"))
+    for statement in ("UPDATE course_sections SET kind = 'free'",
+            'UPDATE course_sections SET self_enroll = true',
+            "UPDATE course_sections SET password = 'x'",
+            "INSERT INTO degrees (unit_id, institution_id, code, level, title) SELECT unit_id,"
+            " institution_id, 'x', level, 'x' FROM degrees"):
+        with pytest.raises(sqlalchemy.exc.IntegrityError), engine.begin() as connection:
+            connection.execute(sqlalchemy.text(statement))
+    process = flask_db('downgrade', BEFORE_ADMISSION)
+    assert process.returncode == 0, process.stderr
+    with engine.connect() as connection:
+        assert connection.execute(sqlalchemy.text('SELECT DISTINCT is_free, self_enroll'
+            ' FROM course_sections')).all() == [(False, True)]
+        assert connection.execute(sqlalchemy.text(
+            'SELECT id, is_free FROM teaching_teams ORDER BY id')).all() == [(1, True), (2, False),
+            (4, False)]
+        assert connection.scalars(sqlalchemy.text('SELECT DISTINCT level FROM degrees')).all() == \
+            ['bachelor']
 
 def test_sections_with_the_same_code_stop_the_migration(empty_database):
     """ The migration stops, and tells which, if a section that nobody opened has the code of one of

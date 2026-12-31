@@ -15,12 +15,14 @@ from werkzeug.datastructures import MultiDict
 from activity_log import log_event
 from courses.course_section import CourseSection
 from courses.offered_section import MAX_SECTION_PROFESSORS, VIRTUALITIES
+from courses.section_audience import MAX_RESERVED_DEGREES
 from courses.section_repository import join_team, suggest_modality
 from courses.section_team import lock_teams
 from data_table import fold
 from db import commit_unique, db
 from degrees.plan_course import InstitutionCourse, bare_code
 from forms import clean_line
+from offers.degree_search import reservable_degrees
 from offers.offered_course import (OfferedSection, new_section, offer_sections, taken_in_term,
     taught_courses)
 from offers.offered_section_form import OfferedSectionForm
@@ -33,7 +35,7 @@ from users import LANGUAGES
 
 # Columns of the file. The name of the course only helps people to read it
 REQUIRED_COLUMNS = ('code', 'number')
-OPTIONAL_COLUMNS = ('name', 'professors', 'schedule', 'room', 'virtuality')
+OPTIONAL_COLUMNS = ('name', 'professors', 'schedule', 'room', 'virtuality', 'reserved')
 
 class SectionError(ValueError):
     """ A section of the file that cannot be imported. Its message is for the user """
@@ -114,6 +116,11 @@ class SectionImport: # pylint: disable=too-many-instance-attributes
         return sorted({ name for imported in self.sections.values()
             for name in imported.missing }, key=fold)
 
+    @property
+    def has_reserved(self) -> bool:
+        """ Whether a section of the file is, or will be, reserved for some careers """
+        return any(imported.value('reserved_degrees') for imported in self.sections.values())
+
     # Rows -----------------------------------------------------------------------------------------
 
     def add(self, row: TableRow):
@@ -141,9 +148,12 @@ class SectionImport: # pylint: disable=too-many-instance-attributes
         found, missing = self.find_professors(row.values.get('professors') or '')
         values = { 'virtuality': form.virtuality.data, 'room': form.room.data,
             'lesson_times': form.lesson_times }
+        reserved = row.values.get('reserved') or ''
         if key in self.stored:
             # An empty cell, or a column that the file does not have, changes nothing
-            told = { 'virtuality': 'virtuality', 'room': 'room', 'lesson_times': 'schedule' }
+            told = { 'virtuality': 'virtuality', 'room': 'room', 'lesson_times': 'schedule',
+                'reserved_degrees': 'reserved' }
+            values['reserved_degrees'] = self.find_degrees(reserved, self.stored[key])
             return self.compare(self.stored[key], { name: value for name, value in values.items()
                 if row.values.get(told[name]) }, found, missing)
         if form.number.data in self.taken[course.id]:
@@ -151,6 +161,7 @@ class SectionImport: # pylint: disable=too-many-instance-attributes
                 ' not of the offer'))
         section = new_section(self.offer, course.id)
         section.number = form.number.data
+        values['reserved_degrees'] = self.find_degrees(reserved, section)
         return ImportedSection(course, section, { **values, 'professor_ids': list(found) },
             list(found.values()), missing=missing)
 
@@ -204,6 +215,24 @@ class SectionImport: # pylint: disable=too-many-instance-attributes
         found = [(name, self.professors.find(name)) for name in names]
         return { user.id: professor_view(user) for _, user in found if user is not None }, \
             [name for name, user in found if user is None]
+
+    @staticmethod
+    def find_degrees(text: str, section: CourseSection) -> list:
+        """ Return the careers whose codes the text has, between semicolons, in the order of their
+        codes, which the section will be reserved for, or raise SectionError. Another code would
+        leave the section open to everybody, so it is never left out """
+        codes = { fold(code): code for code in map(clean_line, text.split(';')) if code }
+        if not codes:
+            return []
+        if len(codes) > MAX_RESERVED_DEGREES:
+            raise SectionError(gettext('A section is reserved for at most %(max)d degrees.',
+                max=MAX_RESERVED_DEGREES))
+        degrees = { fold(degree.code): degree for degree in reservable_degrees(section) }
+        unknown = [text for code, text in codes.items() if code not in degrees]
+        if unknown:
+            raise SectionError(gettext('no degree with the course in its study plan has these'
+                ' codes: %(codes)s', codes=', '.join(unknown)))
+        return sorted((degrees[code] for code in codes), key=lambda degree: degree.code)
 
     # Changes --------------------------------------------------------------------------------------
 

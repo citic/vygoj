@@ -1,6 +1,7 @@
 import CourseCoordinator from './course-coordinator.js';
 import CurriculumGrid from './curriculum-grid.js';
 import EditableTree from './editable-tree.js';
+import ReservedDegrees from './reserved-degrees.js';
 import SectionProfessors from './section-professors.js';
 import WeekSchedule from './week-schedule.js';
 
@@ -86,14 +87,21 @@ export default class OfferedSections extends EditableTree {
     }
   }
 
-  // The form of a section finds its professors, and starts with the ones that it has, and the one
-  // of a course finds who coordinates it
+  // The form of a section finds its professors and the degrees that it is reserved for, which the
+  // ones of complementary and free courses do not have, and starts with the ones that it has, and
+  // the one of a course finds who coordinates it
   // eslint-disable-next-line class-methods-use-this -- EditableTree calls it
-  prepareForm(form, { dataset }) {
+  prepareForm(form, button) {
     if (form.matches('.coordinator_form')) {
       new CourseCoordinator(form).start();
-    } else {
-      new SectionProfessors(form.querySelector('.professors_field'), JSON.parse(dataset.professors ?? '[]')).start();
+      return;
+    }
+    const { professors = '[]', degrees = '[]' } = button.dataset;
+    new SectionProfessors(form.querySelector('.professors_field'), JSON.parse(professors)).start();
+    const field = form.querySelector('.degrees_field');
+    if (field) {
+      const { course } = button.closest('[data-course]').dataset;
+      new ReservedDegrees(field, course, JSON.parse(degrees)).start();
     }
   }
 

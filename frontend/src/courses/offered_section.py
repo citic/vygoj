@@ -5,6 +5,7 @@ design/readme.adoc """
 from flask_babel import gettext, lazy_gettext
 from sqlalchemy.orm import declared_attr
 
+from courses.section_audience import COMPLEMENTARY, FREE, SectionAudience
 from courses.section_schedule import SectionLesson, write_lessons, write_schedule
 from db import db
 from users import User
@@ -21,7 +22,7 @@ VIRTUALITIES = {
 MAX_ROOM_LENGTH = 100
 # Fields of a section of an offer that the unit decides, with its professors and lessons, which are
 # not columns. The form of its professors never changes them
-UNIT_FIELDS = ('offer_id', 'offered_course_id', 'is_free', 'year', 'term', 'institution_id',
+UNIT_FIELDS = ('offer_id', 'offered_course_id', 'kind', 'year', 'term', 'institution_id',
     'unit_ids', 'campus', 'campus_code', 'number', 'virtuality', 'room', 'currency')
 # Most professors of a section
 MAX_SECTION_PROFESSORS = 5
@@ -48,20 +49,24 @@ def assigned_ids(user_id: int):
 def in_term_of(model, item):
     """ Return the SQL condition of the rows of the model, the one of the sections or of the teams
     (offers/teaching_team.py), in the year and term of the given section, team, or offer, or of the
-    ones of another model in a join. The free courses (#253) are apart from the other ones, though
-    their terms have the same name """
+    ones of another model in a join. The free courses (#253), and the complementary ones (#260), are
+    apart from the other ones, though their terms have the same name """
     return db.and_(model.year == item.year, model.term == item.term,
-        model.is_free == item.is_free)
+        model.kind == item.kind)
 
 def team_period(item) -> str:
     """ Return where somebody coordinates the course of the section or team, for a text after "in":
     2027-I, or the open courses of 2027-I, which have another team """
-    if not item.is_free:
-        return item.period()
-    return gettext('the open courses of %(period)s', period=item.period()) if item.period() \
-        else gettext('the permanent open courses')
+    period = item.period()
+    if item.kind == FREE:
+        return gettext('the open courses of %(period)s', period=period) if period \
+            else gettext('the permanent open courses')
+    if item.kind == COMPLEMENTARY:
+        return gettext('the complementary courses of %(period)s', period=period) if period \
+            else gettext('the permanent complementary courses')
+    return period
 
-class OfferedInTerm:
+class OfferedInTerm(SectionAudience):
     """ The professors of a section (CourseSection), and the part of it that the unit which offers
     it decides. A section that a professor made by themselves is in no offer """
 
@@ -70,9 +75,6 @@ class OfferedInTerm:
     # before them
     offer_id = db.Column(db.Integer, db.ForeignKey('plan_offers.id'), index=True)
     offered_course_id = db.Column(db.Integer, db.ForeignKey('institution_courses.id'))
-    # Whether the offer is of free courses (PlanOffer.is_free), which never changes. The section has
-    # a copy, because the queries of the sections of a team ask it (in_term_of())
-    is_free = db.Column(db.Boolean, nullable=False, default=False, server_default='false')
     # A key of VIRTUALITIES, or empty if nobody told it
     virtuality = db.Column(db.String(16), nullable=False, default='', server_default='')
     # The place of the lessons as a text, or empty
@@ -145,11 +147,18 @@ class OfferedInTerm:
         return ', '.join(user.fullname or user.username for user in self.professors)
 
     @property
+    def enrolls_by_plan(self) -> bool:
+        """ Whether the students enroll by themselves in the section because their study plan has
+        its course (#260, students/admission.py), so it has no self-enrollment nor password that its
+        professors choose: the unit offers it for its careers, or for the ones of other units """
+        return self.offer_id is not None and not self.is_extracurricular
+
+    @property
     def is_self_taught(self) -> bool:
-        """ Whether the students of the section learn by themselves: it is of a free course (#253)
-        and has no professors. The other sections without them wait for the unit to assign them
-        """
-        return bool(self.is_free and not self.professor_links)
+        """ Whether the students of the section learn by themselves: it is of a complementary or
+        free course (#253) and has no professors. The other sections without them wait for the unit
+        to assign them """
+        return self.is_extracurricular and not self.professor_links
 
     def no_professors(self) -> str:
         """ Return what the pages tell in the place of the professors of a section without them """

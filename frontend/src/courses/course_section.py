@@ -32,6 +32,7 @@ from courses.assessment_scheme import AssessmentScheme
 from courses.class_list import MAX_CODE_LENGTH, MAX_TYPE_LENGTH
 from courses.offered_section import OfferedInTerm, SectionProfessor, assigned_ids
 from courses.repo_course import RepoCourse, is_course_name, now
+from courses.section_audience import REGULAR
 from courses.section_calendar import today
 from courses.section_grade import NO_WEIGHTS
 from courses.section_period import SectionPeriod, period_name
@@ -115,8 +116,11 @@ class CourseSection(SectionPeriod, OfferedByUnits, OfferedInTerm, db.Model):
         # Only the units offer sections without a repo
         db.CheckConstraint('course_id IS NOT NULL OR offer_id IS NOT NULL',
             name='course_sections_origin_check'),
-        db.CheckConstraint('NOT is_free OR offer_id IS NOT NULL',
-            name='course_sections_free_check'),
+        db.CheckConstraint(f"kind = '{REGULAR}' OR offer_id IS NOT NULL",
+            name='course_sections_kind_check'),
+        # The study plans tell who enrolls by themselves in the ones of the units (enrolls_by_plan)
+        db.CheckConstraint(f"offer_id IS NULL OR kind <> '{REGULAR}'"
+            ' OR (NOT self_enroll AND password IS NULL)', name='course_sections_enrollment_check'),
     )
     id = db.Column(db.Integer, primary_key=True)
     # The course of the repo that the section shows, or None in one of an offer whose professors
@@ -148,7 +152,8 @@ class CourseSection(SectionPeriod, OfferedByUnits, OfferedInTerm, db.Model):
     # dates of the offer, and its students do not enroll by themselves
     configured = db.Column(db.Boolean, nullable=False, default=True, server_default='true')
     # Methods of enrollment, which do not exclude each other: students enroll themselves, with
-    # the password if it has one, or the professor enrolls them
+    # the password if it has one, or the professor enrolls them. The first one is never of a section
+    # where the students of the study plans with its course enroll (enrolls_by_plan)
     self_enroll = db.Column(db.Boolean, nullable=False, default=True)
     # Password of self-enrollment, or None for a section without password. It is not a hash, as the
     # ones of the users, because a whole class shares it, and its professor sees it in the form of
@@ -235,14 +240,15 @@ class CourseSection(SectionPeriod, OfferedByUnits, OfferedInTerm, db.Model):
         return db.session.scalars(query.order_by(*CourseSection.order())).all()
 
     @staticmethod
-    def available_to(user_id: int) -> list:
-        """ Return the open sections where the user may enroll: not the ones that another section of
-        their course where they are enrolled excludes, nor that one """
+    def available_to(user_id: int, condition) -> list:
+        """ Return the open sections that the user finds to enroll in, the ones that meet the SQL
+        condition (Admission.condition() of students/admission.py): not the ones that another
+        section of their course where they are enrolled excludes, nor that one """
         enrolled = collections.defaultdict(list)
         for section in Enrollment.sections_of(user_id):
             enrolled[section.course_name].append(section)
         open_sections = db.session.scalars(db.select(CourseSection)
-            .options(*CourseSection.card_options()).where(CourseSection.open_condition())
+            .options(*CourseSection.card_options()).where(CourseSection.open_condition(), condition)
             .order_by(*CourseSection.order())).all()
         return [section for section in open_sections
             if not any(section.excludes(other) for other in enrolled[section.course_name])]
@@ -250,16 +256,20 @@ class CourseSection(SectionPeriod, OfferedByUnits, OfferedInTerm, db.Model):
     @staticmethod
     def card_options() -> tuple:
         """ Return the options of a query of sections that load, for all of them at once, what
-        their cards of the home page show: their lessons, and the professors of the ones without a
-        repo """
-        return (selectinload(CourseSection.lessons), selectinload(CourseSection.professor_links)
-            .joinedload(SectionProfessor.user))
+        their cards of the home page show: their lessons, the careers that they are reserved for,
+        and the professors of the ones without a repo """
+        return (selectinload(CourseSection.lessons), selectinload(CourseSection.reserved_degrees),
+            selectinload(CourseSection.professor_links).joinedload(SectionProfessor.user))
 
     @staticmethod
     def open_condition():
         """ Return the SQL condition of the sections where users may enroll themselves: the ones
-        that did not end, with self-enrollment, once a professor configured them """
-        return db.and_(CourseSection.self_enroll.is_(True), CourseSection.configured.is_(True),
+        that did not end, with self-enrollment, or for the students of the study plans with their
+        course (enrolls_by_plan), once a professor configured them. Not everybody may enroll in
+        them (students/admission.py) """
+        by_plan = db.and_(CourseSection.offer_id.is_not(None), CourseSection.kind == REGULAR)
+        return db.and_(db.or_(CourseSection.self_enroll.is_(True), by_plan),
+            CourseSection.configured.is_(True),
             CourseSection.ongoing_condition(), CourseSection.shown_condition())
 
     @staticmethod
@@ -298,8 +308,8 @@ class CourseSection(SectionPeriod, OfferedByUnits, OfferedInTerm, db.Model):
 
     def is_open(self) -> bool:
         """ True if users may enroll themselves in the section now (see open_condition()) """
-        return bool(self.self_enroll and self.configured and not self.has_ended()
-            and self.is_shown())
+        return bool((self.self_enroll or self.enrolls_by_plan) and self.configured
+            and not self.has_ended() and self.is_shown())
 
     def is_indefinite(self) -> bool:
         """ True if the section is of indefinite duration, which students join at any time, also

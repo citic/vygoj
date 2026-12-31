@@ -16,6 +16,13 @@
     width: 30%;
   }
 
+  /* The careers that a section is reserved for, below its professors */
+  & .reserved {
+    display: block;
+    color: var(--muted-text);
+    overflow-wrap: anywhere;
+  }
+
   /* The repository that the professors of a section chose */
   & .section_repo {
     margin-inline-start: 0.5rem;
@@ -27,7 +34,7 @@
       grid-column: span 2;
     }
 
-    & .professors_field {
+    & :is(.professors_field, .degrees_field) {
       display: flex;
       flex-direction: column;
       grid-column: 1 / -1;
@@ -136,6 +143,30 @@
     & .students {
       color: var(--muted-text);
       white-space: nowrap;
+    }
+  }
+
+  /* The careers that the section is reserved for, a line each below the text that finds them,
+     with the button that takes the reservation away at the end */
+  & .floating_form .degrees_field {
+    & > .chosen {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    & > .chosen > li {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+      justify-content: space-between;
+      padding-block: 0.125rem;
+      border-bottom: 1px solid var(--card-border);
+      overflow-wrap: anywhere;
+    }
+
+    & > [role="listbox"] {
+      inset-block-start: calc(2lh + 1.5rem);
     }
   }
 

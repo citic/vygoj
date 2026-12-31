@@ -84,6 +84,15 @@ msgstr "%(component)s, actividad %(number)s"
 #, python-format
 msgid ""
 "%(coordinator)s coordinates %(name)s in %(period)s, and changes these "
+"settings, which all its sections share. Ask them for any change."
+msgstr ""
+"%(coordinator)s coordina %(name)s en %(period)s y cambia esta "
+"configuración, que comparten todos los grupos. Solicítele cualquier "
+"cambio."
+
+#, python-format
+msgid ""
+"%(coordinator)s coordinates %(name)s in %(period)s, and changes these "
 "settings, which all its sections share. You only change the enrollment "
 "password of yours: ask them for any other change."
 msgstr ""
@@ -362,6 +371,16 @@ msgstr ""
 "número de ese grupo."
 
 #, python-format
+msgid ""
+"%(name)s is a complementary course, only for the students of its "
+"institution. If you are one, ask your academic unit to add you to the "
+"students of your degree."
+msgstr ""
+"%(name)s es un curso complementario, solo para estudiantes de su "
+"institución. Si usted lo es, solicite a su unidad académica que lo "
+"agregue a los estudiantes de su carrera."
+
+#, python-format
 msgid "%(name)s is a professor of the section."
 msgstr "%(name)s es docente del grupo."
 
@@ -390,8 +409,34 @@ msgid "%(name)s is not an assistant of the section anymore."
 msgstr "%(name)s ya no es asistente del grupo."
 
 #, python-format
+msgid ""
+"%(name)s is not in your study plan, so you cannot enroll in it. If it "
+"should be, ask your academic unit."
+msgstr ""
+"%(name)s no está en su plan de estudios, por lo que no puede "
+"matricularlo. Si debería estar, consulte a su unidad académica."
+
+#, python-format
 msgid "%(name)s, section %(number)s"
 msgstr "%(name)s, grupo %(number)s"
+
+#, python-format
+msgid ""
+"%(num)d course has open sections only for the students of the degrees "
+"that have it. If you study one of them, ask your academic unit to add you"
+" to its students."
+msgid_plural ""
+"%(num)d courses have open sections only for the students of the degrees "
+"that have them. If you study one of them, ask your academic unit to add "
+"you to its students."
+msgstr[0] ""
+"%(num)d curso tiene grupos abiertos solo para estudiantes de las carreras"
+" que lo tienen. Si usted estudia una de ellas, solicite a su unidad "
+"académica que lo agregue a sus estudiantes."
+msgstr[1] ""
+"%(num)d cursos tienen grupos abiertos solo para estudiantes de las "
+"carreras que los tienen. Si usted estudia una de ellas, solicite a su "
+"unidad académica que lo agregue a sus estudiantes."
 
 #, python-format
 msgid "%(num)d course imported."
@@ -430,6 +475,24 @@ msgid "%(num)d minute without answer"
 msgid_plural "%(num)d minutes without answer"
 msgstr[0] "%(num)d minuto sin respuesta"
 msgstr[1] "%(num)d minutos sin respuesta"
+
+#, python-format
+msgid ""
+"%(num)d more course has open sections, but it is not in your study plan, "
+"so you cannot enroll in it. If it is of your degree, ask your academic "
+"unit."
+msgid_plural ""
+"%(num)d more courses have open sections, but they are not in your study "
+"plan, so you cannot enroll in them. If one is of your degree, ask your "
+"academic unit."
+msgstr[0] ""
+"Otro curso (%(num)d) tiene grupos abiertos, pero no está en su plan de "
+"estudios, por lo que no puede matricularlo. Si es de su carrera, consulte"
+" a su unidad académica."
+msgstr[1] ""
+"Otros %(num)d cursos tienen grupos abiertos, pero no están en su plan de "
+"estudios, por lo que no puede matricularlos. Si alguno es de su carrera, "
+"consulte a su unidad académica."
 
 #, python-format
 msgid "%(num)d pending invitation will be lost."
@@ -756,16 +819,19 @@ msgid ""
 "A CSV or TSV file with a row per section and the columns code, the one of"
 " its course, and number. And optionally name, the one of the course, "
 "which is ignored; professors, their names, usernames, or emails, with "
-"semicolons between them; schedule, e.g. L 10-11:50, J 9-11:50; room; and "
+"semicolons between them; schedule, e.g. L 10-11:50, J 9-11:50; room; "
 "virtuality, the level of virtuality, in person in a new section without "
-"it."
+"it; and reserved, the codes of the degrees that the section is reserved "
+"for, with semicolons between them."
 msgstr ""
 "Un archivo CSV o TSV con una fila por grupo y las columnas code, la sigla"
 " de su curso, y number, su número. Y opcionalmente name, el nombre del "
 "curso, que no se usa; professors, los nombres, nombres de usuario o "
 "correos de sus docentes, separados por punto y coma; schedule, el "
-"horario, p. ej. L 10-11:50, J 9-11:50; room, el lugar; y virtuality, el "
-"nivel de virtualidad, presencial en un grupo nuevo que no lo tenga."
+"horario, p. ej. L 10-11:50, J 9-11:50; room, el lugar; virtuality, el "
+"nivel de virtualidad, presencial en un grupo nuevo que no lo tenga; y "
+"reserved, los códigos de las carreras para las que se reserva el grupo, "
+"separados por punto y coma."
 
 #, python-format
 msgid "A break has at most %(count)d days."
@@ -797,6 +863,13 @@ msgstr "Un curso no puede ser requisito de sí mismo."
 #, python-format
 msgid "A degree has at most %(count)d study plans."
 msgstr "Una carrera tiene a lo sumo %(count)d planes de estudio."
+
+msgid ""
+"A degree is repeated, or its study plan no longer has the course. Choose "
+"them again."
+msgstr ""
+"Una carrera está repetida, o su plan de estudios ya no tiene el curso. "
+"Escójalas de nuevo."
 
 #, python-format
 msgid "A name has at most %(max)d characters."
@@ -867,6 +940,14 @@ msgstr "Un grupo tiene a lo sumo %(max)s unidades académicas."
 #, python-format
 msgid "A section has at most %(max)s professors."
 msgstr "Un grupo tiene a lo sumo %(max)s docentes."
+
+#, python-format
+msgid "A section is reserved for at most %(max)d degrees."
+msgstr "Un grupo se reserva para a lo sumo %(max)d carreras."
+
+#, python-format
+msgid "A section is reserved for at most %(max)s degrees."
+msgstr "Un grupo se reserva para a lo sumo %(max)s carreras."
 
 msgid "A section number is repeated."
 msgstr "Un número de grupo está repetido."
@@ -974,6 +1055,10 @@ msgstr "Unidad académica que lo imparte"
 msgid "Academic units"
 msgstr "Unidades académicas"
 
+#, python-format
+msgid "According to VygOJ, you lack %(courses)s"
+msgstr "Según VygOJ, le falta %(courses)s"
+
 msgid "Account"
 msgstr "Cuenta"
 
@@ -1080,6 +1165,11 @@ msgstr "Agregar un plan de estudios"
 #, python-format
 msgid "Add a study plan to %(degree)s"
 msgstr "Agregar un plan de estudios a %(degree)s"
+
+msgid "Add a study plan to offer courses to any student of the institution"
+msgstr ""
+"Agregar un plan de estudios para ofrecer cursos a cualquier estudiante de"
+" la institución"
 
 msgid "Add a study plan to offer courses to people who are in no degree"
 msgstr ""
@@ -1646,6 +1736,9 @@ msgstr "Elija un desglose de la lista."
 msgid "Choose a course or a section to see its lessons."
 msgstr "Elija un curso o un grupo para ver sus lecciones."
 
+msgid "Choose a degree in the list, or empty the text"
+msgstr "Escoja una carrera de la lista, o borre el texto"
+
 msgid "Choose a person in the list"
 msgstr "Escoja una persona de la lista"
 
@@ -1764,6 +1857,16 @@ msgstr "Argumentos de la línea de comandos"
 
 msgid "Common courses"
 msgstr "Cursos comunes"
+
+msgid "Complementary course"
+msgstr "Curso complementario"
+
+msgid "Complementary courses"
+msgstr "Cursos complementarios"
+
+#, python-format
+msgid "Complementary courses of %(unit)s"
+msgstr "Cursos complementarios de %(unit)s"
 
 msgid "Component"
 msgstr "Rubro"
@@ -2048,6 +2151,9 @@ msgstr "Carreras"
 
 msgid "Degrees and study plans"
 msgstr "Carreras y planes de estudio"
+
+msgid "Degrees found"
+msgstr "Carreras encontradas"
 
 #, python-format
 msgid "Degrees of %(unit)s"
@@ -3439,6 +3545,9 @@ msgstr "Nombre de la escala"
 msgid "Name of the scheme"
 msgstr "Nombre del esquema"
 
+msgid "Name or code"
+msgstr "Nombre o código"
+
 msgid "Name or email"
 msgstr "Nombre o correo"
 
@@ -3536,6 +3645,9 @@ msgstr ""
 "Ningún contenido del curso cubre este concepto: agréguelo a los conceptos"
 " de un problema o página"
 
+msgid "No course has open sections for you now."
+msgstr "Ningún curso tiene grupos abiertos para usted ahora."
+
 msgid "No course matches the search."
 msgstr "Ningún curso coincide con la búsqueda."
 
@@ -3544,6 +3656,11 @@ msgstr "Sin fecha límite"
 
 msgid "No degree has these courses in its study plan yet."
 msgstr "Ninguna carrera tiene todavía estos cursos en su plan de estudios."
+
+msgid "No degree with the course in its study plan has this name or code."
+msgstr ""
+"Ninguna carrera con el curso en su plan de estudios tiene este nombre o "
+"código."
 
 msgid "No errors"
 msgstr "Sin errores"
@@ -3845,6 +3962,13 @@ msgstr "Se muestran solo las %(count)s más antiguas."
 msgid "Only the best tasks of each student count; empty: all of them"
 msgstr "Solo cuentan las mejores actividades de cada estudiante; vacío: todas"
 
+msgid ""
+"Only the students with the course in their study plan will enroll in it "
+"by themselves, without a password."
+msgstr ""
+"Solo los estudiantes con el curso en su plan de estudios podrán "
+"matricularlo por su cuenta, sin contraseña."
+
 msgid "Only the study plans of the degrees that students complete have students."
 msgstr "Solo tienen estudiantes los planes de estudio de las carreras."
 
@@ -3962,6 +4086,13 @@ msgstr ""
 "Opcional. JPEG, PNG, WebP o AVIF, que se muestra completa en un "
 "rectángulo. Sin logotipo, las páginas muestran el de la unidad más "
 "cercana que la contiene."
+
+msgid ""
+"Optional. Only their students enroll in the section by themselves, e.g. "
+"because their academic unit pays for it."
+msgstr ""
+"Opcional. Solo sus estudiantes pueden matricular el grupo por su cuenta, "
+"p. ej. porque su unidad académica lo paga."
 
 msgid "Optional. Short name that the lists of sections show, e.g. UCR"
 msgstr "Opcional. Nombre corto que muestran las listas de grupos, p. ej. UCR"
@@ -4620,6 +4751,16 @@ msgstr "Requisitos por revisar"
 msgid "Requisites: %(courses)s"
 msgstr "Requisitos: %(courses)s"
 
+msgid "Reserved for"
+msgstr "Reservado para"
+
+#, python-format
+msgid "Reserved for %(degrees)s"
+msgstr "Reservado para %(degrees)s"
+
+msgid "Reserved for the degrees"
+msgstr "Reservado para las carreras"
+
 msgid "Restore the automatic deadline"
 msgstr "Restaurar la fecha límite automática"
 
@@ -4909,6 +5050,10 @@ msgstr ""
 "El grupo %(number)s de %(name)s tiene o tuvo estudiantes, por lo que "
 "permanece en la oferta. Quien administra la unidad puede archivarlo en la"
 " página de sus grupos."
+
+#, python-format
+msgid "Section %(number)s of %(name)s is reserved for %(degrees)s."
+msgstr "El grupo %(number)s de %(name)s está reservado para %(degrees)s."
 
 #, python-format
 msgid "Section %(number)s of %(name)s was already archived."
@@ -6164,6 +6309,12 @@ msgstr ""
 "Las fechas límite cambiaron mientras tanto. Recargue la página e intente "
 "de nuevo."
 
+msgid "The degree is already in the list."
+msgstr "La carrera ya está en la lista."
+
+msgid "The degrees could not be searched. Try again later."
+msgstr "No se pudieron buscar las carreras. Intente de nuevo más tarde."
+
 #, python-format
 msgid ""
 "The disk of the data folder has %(free)s free, less than "
@@ -7089,6 +7240,14 @@ msgid "The section is archived."
 msgstr "El grupo está archivado."
 
 #, python-format
+msgid ""
+"The section is reserved for %(degrees)s: only its students enroll by "
+"themselves, if their study plan has the course."
+msgstr ""
+"El grupo está reservado para %(degrees)s: solo sus estudiantes lo "
+"matriculan por su cuenta, si su plan de estudios tiene el curso."
+
+#, python-format
 msgid "The section leaves the offer of %(unit)s too."
 msgstr "El grupo también sale de la oferta de %(unit)s."
 
@@ -7153,6 +7312,13 @@ msgstr ""
 "Los estudiantes no se pudieron importar, porque algo cambió mientras "
 "tanto. Importe el archivo de nuevo."
 
+msgid ""
+"The students enroll by themselves if their study plan has the course, "
+"without a password."
+msgstr ""
+"Los estudiantes matriculan el grupo por su cuenta si su plan de estudios "
+"tiene el curso, sin contraseña."
+
 msgid "The students have work in the section: talk to the administrator"
 msgstr "Los estudiantes tienen trabajo en el grupo: hable con el administrador"
 
@@ -7201,12 +7367,12 @@ msgstr ""
 
 msgid ""
 "The tabs of a course are the times that you took it. Press one to see "
-"your schedule of its term. The requisites only inform you: enroll in your"
-" courses as your institution tells you."
+"your schedule of its term. The requisites only inform you: you may enroll"
+" in a course though you lack some."
 msgstr ""
 "Las pestañas de un curso son las veces que lo ha llevado. Presione una "
 "para ver su horario de ese ciclo. Los requisitos son solo informativos: "
-"matricule sus cursos como lo indique su institución."
+"puede matricular un curso aunque le falte alguno."
 
 #, python-format
 msgid ""
@@ -8308,6 +8474,9 @@ msgstr "Escriba a lo sumo %(num)d números de grupo."
 msgid "Write it in your preferences"
 msgstr "Escríbalo en sus preferencias"
 
+msgid "Write more letters to find other degrees."
+msgstr "Escriba más letras para encontrar otras carreras."
+
 msgid "Write more letters to find other people."
 msgstr "Escriba más letras para encontrar a otras personas."
 
@@ -8427,15 +8596,15 @@ msgstr ""
 "Ya está matriculado en el grupo %(code)s de %(name)s, cuyas fechas se "
 "traslapan con las del grupo %(other)s."
 
+msgid "You are not enrolled in any course of a degree."
+msgstr "No está matriculado en ningún curso de una carrera."
+
 msgid ""
 "You are not enrolled in any course yet: enroll in one of the available "
 "courses."
 msgstr ""
 "Aún no está matriculado en ningún curso: matricule uno de los cursos "
 "disponibles."
-
-msgid "You are only enrolled in open courses."
-msgstr "Solo está matriculado en cursos libres."
 
 msgid "You cannot remove your own administrator role."
 msgstr "No puede quitar su propio rol de administrador."
@@ -8455,6 +8624,16 @@ msgstr ""
 
 #, python-format
 msgid ""
+"You coordinate %(name)s in %(period)s, so only you change these settings."
+" The sections that the course gets later will share them, but their "
+"periods."
+msgstr ""
+"Usted coordina %(name)s en %(period)s, así que solo usted cambia esta "
+"configuración. Los grupos que el curso tenga después la compartirán, "
+"salvo el periodo."
+
+#, python-format
+msgid ""
 "You coordinate %(name)s in %(period)s, so only you change this "
 "assessment. The sections that the course gets later will have it too."
 msgstr ""
@@ -8471,6 +8650,14 @@ msgstr ""
 "los grupos, %(numbers)s. Solo pueden variar los periodos, y cada grupo "
 "tiene su propia contraseña, que escogen sus docentes, o usted si no "
 "tiene."
+
+#, python-format
+msgid ""
+"You coordinate %(name)s in %(period)s: these settings are the ones of all"
+" its sections, %(numbers)s. Only their periods may differ."
+msgstr ""
+"Usted coordina %(name)s en %(period)s: esta configuración es la de todos "
+"sus grupos, %(numbers)s. Solo sus periodos pueden ser distintos."
 
 #, python-format
 msgid ""
@@ -9067,6 +9254,12 @@ msgid "never"
 msgstr "nunca"
 
 #, python-format
+msgid "no degree with the course in its study plan has these codes: %(codes)s"
+msgstr ""
+"ninguna carrera con el curso en su plan de estudios tiene estos códigos: "
+"%(codes)s"
+
+#, python-format
 msgid "no unit has the name or acronym %(parent)s"
 msgstr "ninguna unidad tiene el nombre o las siglas %(parent)s"
 
@@ -9135,6 +9328,10 @@ msgstr "esa tarea ya se está ejecutando"
 
 msgid "the URL of the repository is not valid anymore: change it"
 msgstr "el URL del repositorio ya no es válido: cámbielo"
+
+#, python-format
+msgid "the complementary courses of %(period)s"
+msgstr "los cursos complementarios de %(period)s"
 
 msgid "the configuration file and its included files exceed 1 MiB together"
 msgstr "el archivo de configuración y sus archivos incluidos superan 1 MiB juntos"
@@ -9229,6 +9426,9 @@ msgstr ""
 
 msgid "the origin repo does not exist, or the SSH key cannot access it"
 msgstr "el repositorio de origen no existe o la clave SSH no tiene acceso"
+
+msgid "the permanent complementary courses"
+msgstr "los cursos complementarios permanentes"
 
 msgid "the permanent open courses"
 msgstr "los cursos libres permanentes"
@@ -11183,4 +11383,49 @@ msgstr ""
 #~ "requisitos son solo informativos: matricule"
 #~ " sus cursos como lo indique su "
 #~ "institución."
+
+#~ msgid ""
+#~ "A CSV or TSV file with a row"
+#~ " per section and the columns code,"
+#~ " the one of its course, and "
+#~ "number. And optionally name, the one "
+#~ "of the course, which is ignored; "
+#~ "professors, their names, usernames, or "
+#~ "emails, with semicolons between them; "
+#~ "schedule, e.g. L 10-11:50, J 9-11:50;"
+#~ " room; and virtuality, the level of"
+#~ " virtuality, in person in a new "
+#~ "section without it."
+#~ msgstr ""
+#~ "Un archivo CSV o TSV con una "
+#~ "fila por grupo y las columnas "
+#~ "code, la sigla de su curso, y "
+#~ "number, su número. Y opcionalmente name,"
+#~ " el nombre del curso, que no se"
+#~ " usa; professors, los nombres, nombres "
+#~ "de usuario o correos de sus "
+#~ "docentes, separados por punto y coma;"
+#~ " schedule, el horario, p. ej. L "
+#~ "10-11:50, J 9-11:50; room, el lugar; "
+#~ "y virtuality, el nivel de virtualidad,"
+#~ " presencial en un grupo nuevo que "
+#~ "no lo tenga."
+
+#~ msgid ""
+#~ "The tabs of a course are the "
+#~ "times that you took it. Press one"
+#~ " to see your schedule of its "
+#~ "term. The requisites only inform you:"
+#~ " enroll in your courses as your "
+#~ "institution tells you."
+#~ msgstr ""
+#~ "Las pestañas de un curso son las"
+#~ " veces que lo ha llevado. Presione"
+#~ " una para ver su horario de ese"
+#~ " ciclo. Los requisitos son solo "
+#~ "informativos: matricule sus cursos como "
+#~ "lo indique su institución."
+
+#~ msgid "You are only enrolled in open courses."
+#~ msgstr "Solo está matriculado en cursos libres."
 

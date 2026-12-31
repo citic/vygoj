@@ -18,7 +18,7 @@ app = conftest.app
 
 # The section of an open course that a professor offers by themselves, before the units had offers
 SECTION = { **support.OPEN_SECTION, 'number': 999, 'modality': 'self_paced', 'self_enroll': True }
-FIELDS = ('offer_id', 'offered_course_id', 'is_free', 'course_name', 'year', 'term', 'number',
+FIELDS = ('offer_id', 'offered_course_id', 'kind', 'course_name', 'year', 'term', 'number',
     'campus_code', 'modality', 'configured')
 
 @pytest.fixture(name='people')
@@ -77,7 +77,7 @@ def test_adopt_a_section(manager, units, people, log_events):
     assert response.status_code == 200 and not adoptable(response)
     assert 'offered_section_1' in response.text and 'adoptable_sections' not in response.text
     course_id = support.institution_course_id(app, 'CI-0112')
-    assert support.section_values(app, *FIELDS) == [(1, course_id, True, 'CI0112', 0, '', 999, 0,
+    assert support.section_values(app, *FIELDS) == [(1, course_id, 'free', 'CI0112', 0, '', 999, 0,
         'self_paced', True)]
     with app.app_context():
         section = db.session.get(CourseSection, 1)
@@ -86,7 +86,8 @@ def test_adopt_a_section(manager, units, people, log_events):
         assert db.session.scalar(db.select(Progress.grade)) == 80
     assert log_events('offered_section')[-1]['data'] == { 'action': 'adopt', 'section_id': 1,
         'course_code': 'CI-0112', 'offer_id': 1, 'number': 999,
-        'professor_user_ids': [people['prof'].id], 'lessons': [], 'room': '', 'virtuality': '' }
+        'professor_user_ids': [people['prof'].id], 'lessons': [], 'room': '', 'virtuality': '',
+        'reserved_degree_ids': [] }
     # The unit changes the section, but not its number, and does not delete it
     data = { 'number': '999', 'virtuality': 'virtual', 'professor_ids': [people['prof'].id,
         people['ann'].id] }
@@ -144,7 +145,7 @@ def test_offer_of_a_degree(manager, units):
     assert adoptable(show_offer(manager, units, 1)) == [2]
     assert adopt(manager, 2, offer_id=2).status_code == 400
     assert adopt(manager, 1, offer_id=2).status_code == 200
-    assert support.section_values(app, 'offer_id', 'is_free') == [(2, False), (None, False)]
+    assert support.section_values(app, 'offer_id', 'kind') == [(2, 'regular'), (None, 'regular')]
 
 def test_offer_in_preparation(manager, units):
     """ An offer in preparation shows the sections, but takes none, since their students would lose
@@ -177,7 +178,7 @@ def test_coordinated_course(manager, units, people):
     """ The question tells who coordinates the course, who changes the settings of the section since
     then, instead of its professor """
     support.add_section(app, unit_ids=[units['ECCI']], **SECTION)
-    support.add_team(app, 'CI-0112', people['ann'], year=0, term='', is_free=True)
+    support.add_team(app, 'CI-0112', people['ann'], year=0, term='', kind='free')
     page = html.unescape(show_offer(manager, units).text)
     assert 'Ann Mora coordinates the course' in page
     assert adopt(manager).status_code == 200
@@ -207,7 +208,7 @@ def test_marks_of_open_courses(client, admin, units, people):
     def marks(user) -> dict:
         client.login(user)
         return { name: found for name, text in support.course_lists(client.get('/')).items()
-            if (found := set(re.findall(r'<(li|small) class="?open_course', text))) }
+            if (found := set(re.findall(r'<(li|small) class="?course_kind', text))) }
     support.add_section(app, number=3)
     support.add_section(app, unit_ids=[units['ECCI']], **SECTION)
     support.enroll(app, people['student'], 2)

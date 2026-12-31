@@ -200,7 +200,7 @@ def test_configure_without_repo(teaching, units, people, log_events):
             (f'{YEAR}-I', 1, 'Rodrigo Facio', 11)
         assert (section.institution_id, section.unit_ids) == (units['UCR'], [units['ECCI']])
         assert (section.start_date.isoformat(), section.weeks, section.password) == \
-            (f'{YEAR}-03-15', 18, 'open sesame')
+            (f'{YEAR}-03-15', 18, None)
         assert section.configured and section.course is None and section.offer_id == 1
         assert section.assessment_scheme.owner_section == section
         assert [part.weight for part in section.assessment_scheme.components] == [0, 0]
@@ -247,6 +247,7 @@ def test_who_configures_sections(client, people, name, status):
 
 def test_students_see_the_schedule(client, configured):
     """ The students see when and where the lessons are, before and after they enroll """
+    support.add_plan_student(app, 1, 'B1', 'Sam', user=configured['student'])
     with app.app_context():
         CourseSection.find(1).start_date = today()
         db.session.commit()

@@ -73,10 +73,11 @@ class SectionFormManager {
   // Button that estimates the end and archive dates, HTMLButtonElement
   estimateButton;
 
-  // Button that sends the form (Offer or Save), HTMLInputElement
+  // Button that sends the form (Offer or Save), HTMLInputElement, or null if it changes nothing
   saveButton;
 
-  // Checkboxes of the methods of enrollment, at least one is required, HTMLInputElement[]
+  // Checkboxes of the methods of enrollment, at least one is required, HTMLInputElement[], or none
+  // in a section whose students enroll by their study plans
   methods;
 
   // True if the professor wrote the end or archive date, so they are not estimated again without
@@ -116,7 +117,8 @@ class SectionFormManager {
     this.campusCode = form.elements.campus_code;
     this.estimateButton = form.querySelector('.estimate');
     this.saveButton = form.querySelector('input[type="submit"]');
-    this.methods = [form.elements.self_enroll, form.elements.manual_enroll];
+    const { self_enroll: selfEnroll, manual_enroll: manualEnroll } = form.elements;
+    this.methods = selfEnroll ? [selfEnroll, manualEnroll] : [];
     if ('new' in form.dataset) {
       this.restoreValues();
     }
@@ -212,10 +214,14 @@ class SectionFormManager {
 
   // The button is enabled when the required fields are valid and a method of enrollment is chosen.
   // checkValidity() would expand the collapsed fieldsets with fields that are not valid
-  // (fieldset-toggles.js). Who only changes the password does not choose the methods
+  // (fieldset-toggles.js). Who only changes the password does not choose the methods, and who
+  // changes nothing has no button
   updateSaveButton() {
-    const method = this.methods.some((checkbox) => checkbox.checked || checkbox.disabled);
-    this.saveButton.disabled = !method || this.form.matches(':invalid');
+    const method = this.methods.length === 0
+      || this.methods.some((checkbox) => checkbox.checked || checkbox.disabled);
+    if (this.saveButton) {
+      this.saveButton.disabled = !method || this.form.matches(':invalid');
+    }
   }
 
   // The duration changed: its weeks are suggested, the longest of its range, and an indefinite

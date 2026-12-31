@@ -68,8 +68,8 @@ class OfferForm(flask_wtf.FlaskForm):
             offer.weeks = None
 
 class FreeOfferForm(OfferForm):
-    """ The data of an offer of free courses (#253): of a term, of a year, or permanent, without
-    both, and of any duration """
+    """ The data of an offer of complementary or free courses (#253): of a term, of a year, or
+    permanent, without both, and of any duration """
     year = year_field('free_offer_year', validators.Optional())
     term = wtforms.SelectField(lazy_gettext('Term'), id='free_offer_term',
         choices=choices([('', lazy_gettext('No term')), *((term, term) for term in TERMS)]))
@@ -92,4 +92,4 @@ class FreeOfferForm(OfferForm):
 
 def form_of(offer: PlanOffer) -> OfferForm:
     """ Return the form of the offer, with the data of the request """
-    return FreeOfferForm() if offer.is_free else OfferForm()
+    return FreeOfferForm() if offer.is_extracurricular else OfferForm()
