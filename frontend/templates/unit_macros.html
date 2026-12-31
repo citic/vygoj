@@ -3,6 +3,11 @@
 
 {% import 'macros.html' as macros %}
 
+{#- What the types of the institutions mean, below their field #}
+{%- macro type_hint() -%}
+{{ _('Who controls the institution. Public: the state, to teach. Governmental: another entity of the state, e.g. a ministry that trains its staff. International: an organization of several countries.') }}
+{%- endmacro %}
+
 {#- The logo of the unit, whole in a rectangle (.unit_logo of site.css), or nothing without one.
     text is empty when the name of the unit is beside it. An image that does not load hides
     (site.js) #}

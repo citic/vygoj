@@ -28,6 +28,7 @@
 {%- set user = header_user() %}
 {%- if is_admin %}
 {%-   set severity, count = report_summary() %}
+{%-   set requests = pending_requests() %}
 {%- endif %}
       <nav class="site_menus" aria-label="{{ _('Menus') }}"{% if logged %} id="site_menus" popover{% endif %}>
         {#- The lists of these menus come from the server when they open (header-menus.js), in the
@@ -71,21 +72,26 @@
 {%- if is_admin %}
           {#- What the administrators of the judge do. The badge tells how many reports there are
               (reports.py: the check of the backends and the disk), in the color of the worst one, as
-              the icon of their link #}
+              the icon of their link, and how many institutions wait for their answer
+              (units/institution_request.py), whose link is only there while there are some #}
 {%-   set severity_icon, severity_name = {'ok': ('check_circle', _('No reports')), 'warning': ('warning', _('Warnings')), 'error': ('error', _('Errors'))}[severity] %}
 {%-   set count_label = ngettext('%(num)d report', '%(num)d reports', count) %}
+{%-   set requests_label = ngettext('%(num)d institution request', '%(num)d institution requests', requests) %}
           <li>
-            <button type="button" class="shortcut" popovertarget="settings_menu" title="{{ _('Site settings') }}" aria-label="{{ _('Site settings') }}{% if count %}, {{ count_label }}{% endif %}">
+            <button type="button" class="shortcut" popovertarget="settings_menu" title="{{ _('Site settings') }}" aria-label="{{ _('Site settings') }}{% if count %}, {{ count_label }}{% endif %}{% if requests %}, {{ requests_label }}{% endif %}">
               <span class="icon material-symbols-outlined" aria-hidden="true">settings</span>
               <span class="caption" aria-hidden="true">{{ _('Site settings') }}</span>
-{%-   if count %}
-              <span class="badge" data-severity="{{ severity }}" aria-hidden="true">{{ count }}</span>
+{%-   if count or requests %}
+              <span class="badge" data-severity="{{ severity if count else 'info' }}" aria-hidden="true">{{ count + requests }}</span>
 {%-   endif %}
             </button>
             <nav id="settings_menu" class="header_menu" popover aria-label="{{ _('Site settings') }}">
               <ul>
                 <li><a href="{{ url_for('get_users_admin') }}"><span class="icon material-symbols-outlined" aria-hidden="true">manage_accounts</span><span class="caption">{{ _('Users') }}</span></a></li>
                 <li><a href="{{ url_for('get_reports') }}" data-severity="{{ severity }}"><span class="icon material-symbols-outlined" role="img" aria-label="{{ severity_name }}" title="{{ severity_name }}">{{ severity_icon }}</span><span class="caption">{{ _('Reports') }}</span>{% if count %}<span class="badge" data-severity="{{ severity }}" role="img" aria-label="{{ count_label }}" title="{{ count_label }}">{{ count }}</span>{% endif %}</a></li>
+{%-   if requests %}
+                <li><a href="{{ url_for('get_institutions', _anchor='requests') }}"><span class="icon material-symbols-outlined" aria-hidden="true">account_balance</span><span class="caption">{{ _('Institution requests') }}</span><span class="badge" data-severity="info" role="img" aria-label="{{ requests_label }}" title="{{ requests_label }}">{{ requests }}</span></a></li>
+{%-   endif %}
                 <li><a href="{{ url_for('get_monitor') }}"><span class="icon material-symbols-outlined" aria-hidden="true">monitoring</span><span class="caption">{{ _('Monitor of the backends') }}</span></a></li>
               </ul>
               {#- Zip files made from the activity log: the log with tables to analyze it, and the code

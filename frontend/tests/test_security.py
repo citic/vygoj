@@ -177,13 +177,14 @@ def test_logout_is_not_a_get(client, student):
 
 ADMIN_PAGES = ['/admin/users', '/admin/users/1', '/admin/sso/new', '/admin/sso/ucr',
     '/admin/log', '/admin/submissions', '/admin/institutions/new', '/admin/units/1/new',
-    '/admin/units/heads', '/admin/units/1/professors']
+    '/admin/units/heads', '/admin/units/1/professors', '/admin/institution-requests/1']
 ADMIN_ACTIONS = ['/admin/users/import', '/admin/users/1', '/admin/users/1/suspend',
     '/admin/users/1/activate', '/admin/users/1/delete', '/admin/sso/new', '/admin/sso/ucr',
     '/admin/sso/ucr/delete', '/admin/institutions/new', '/unit/1', '/admin/units/1/new',
     '/admin/units/1/delete', '/admin/institutions/1/calendar', '/admin/institutions/import',
     '/admin/institutions/1/import', '/admin/units/1/professors/new', '/admin/unit-professors/1',
-    '/admin/unit-professors/1/delete']
+    '/admin/unit-professors/1/delete', '/admin/institution-requests/1/accept',
+    '/admin/institution-requests/1/reject']
 
 @pytest.mark.parametrize('role', [None, 'student', 'professor', 'staff', 'assistant'])
 def test_admin_routes_need_an_administrator(client, make_user, role, log_events):

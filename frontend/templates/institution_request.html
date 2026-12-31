@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% import 'macros.html' as macros %}
+{% import 'unit_macros.html' as unit_macros with context %}
+{%- block styles %}
+    <link rel="stylesheet" href="/css/admin.css">
+{%- endblock %}
+{#- The form of a professor who asks for an institution of their own (units/request_controller.py) #}
+{%- block main %}
+      <main class="institution_request">
+        <h2>{{ it.title }}</h2>
+        <p>{{ _('An administrator reviews the request. If they accept it, the institution appears in the list, as any other one, and you head it.') }}</p>
+        <form method="post">
+          {{ it.form.hidden_tag() }}
+          <fieldset class="unit">
+            {{ macros.fieldset_legend(_('Institution')) }}
+            {{ macros.form_field(it.form.name, _('Students see it in the list of institutions. If you teach by yourself, it may be your name, e.g. Programming with Ana Mora')) }}
+            {{ macros.form_field(it.form.acronym, _('Optional. Short name that the lists of sections show, e.g. UCR')) }}
+            {{ macros.form_field(it.form.institution_type, unit_macros.type_hint()) }}
+            {{ macros.form_field(it.form.website, _('Optional. The address of its website, which starts with https://'), type='url') }}
+            {{ macros.form_field(it.form.message, _('Optional. What helps the administrator to accept it, e.g. which courses you will offer, and for whom. Only administrators see it.')) }}
+          </fieldset>
+          <p class="actions">
+            {{ it.form.send(class="button confirm") }}
+            <a class="button outline reject" href="{{ url_for('get_institutions', _anchor='requests') }}">{{ _('Cancel') }}</a>
+          </p>
+        </form>
+      </main>
+{%- endblock %}

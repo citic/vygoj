@@ -1,12 +1,70 @@
 {% extends 'base.html' %}
+{% import 'macros.html' as macros %}
 {% import 'unit_macros.html' as unit_macros with context %}
 {%- block styles %}
     <link rel="stylesheet" href="/css/admin.css">
 {%- endblock %}
-{#- Everybody sees the institutions, and the administrators manage them #}
+{#- Everybody sees the institutions, and the administrators manage them. They also see the requests
+    of the professors who ask for one of their own (units/institution_request.py), and a professor
+    sees theirs #}
+
+{#- The institutions that wait for the answer of an administrator #}
+{%- macro pending_requests_table() %}
+        <section class="requests" id="requests" aria-labelledby="requests_title">
+          <h3 id="requests_title">{{ _('Requests') }}</h3>
+          <table class="data_table">
+            <thead>
+              <tr>
+                <th scope="col">{{ _('Name') }}</th>
+                <th scope="col">{{ _('Type') }}</th>
+                <th scope="col">{{ _('Professor') }}</th>
+                <th scope="col">{{ _('Sent') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+{%- for request in it.requests %}
+              <tr class="request">
+                <th scope="row" class="name"><a href="{{ url_for('review_institution_request', request_id=request.id) }}" title="{{ _('Review the request') }}">{{ request.full_name() }}</a></th>
+                <td class="request_type">{{ request.type_name() }}</td>
+                <td class="requester">{{ request.requester.fullname or request.requester.username }}</td>
+                <td class="sent_at">{{ request.sent_date() }}</td>
+              </tr>
+{%- endfor %}
+            </tbody>
+          </table>
+        </section>
+{%- endmacro %}
+
+{#- The request of the professor, pending or rejected, or how to ask for an institution #}
+{%- macro professor_request(request) %}
+        <section class="own_request" id="requests" aria-labelledby="requests_title">
+          <h3 id="requests_title">{{ _('Your institution') }}</h3>
+{%- if not request %}
+          <p>{{ _('If you teach by yourself, or your institution is not here, request yours. When an administrator accepts it, you head it: you offer courses in it, and add its units and professors.') }}</p>
+          <p class="actions"><a class="button outline confirm" href="{{ url_for('request_institution') }}">{{ _('Request an institution') }}</a></p>
+{%- else %}
+{%-   if request.is_rejected() %}
+          <p>{{ _('An administrator rejected your request of %(name)s. Correct it and send it again, or discard it.', name=request.full_name()) }}</p>
+          <blockquote class="reject_reason">{{ macros.paragraphs(request.reject_reason) }}</blockquote>
+{%-   else %}
+          <p>{{ _('You requested %(name)s on %(date)s. An administrator has to accept it.', name=request.full_name(), date=request.sent_date()) }}</p>
+{%-   endif %}
+          <form class="actions" method="post" action="{{ url_for('discard_institution_request') }}" data-confirm="{{ _('Discard the request of %(name)s?', name=request.full_name()) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <a class="button outline confirm" href="{{ url_for('request_institution') }}">{{ _('Correct') if request.is_rejected() else _('Edit') }}</a>
+            <button type="submit" class="outline danger">{{ _('Discard') }}</button>
+          </form>
+{%- endif %}
+        </section>
+{%- endmacro %}
 {%- block main %}
       <main class="academic_units">
         <h2>{{ it.title }}</h2>
+{%- if it.requests %}
+{{- pending_requests_table() }}
+{%- elif it.own_request %}
+{{- professor_request(it.own_request) }}
+{%- endif %}
 {%- if it.access.is_admin %}
         <p class="add"><a class="button outline confirm small" href="{{ url_for('add_institution') }}" aria-label="{{ _('Add institution') }}">+ {{ _('Add') }}</a></p>
 {%- endif %}
@@ -45,6 +103,9 @@
         <p class="hint">{{ _('The professors are the current ones, and the degrees and courses the ones of the published study plans. The sections are the ones with lessons in the last 12 months, and the students the ones enrolled in them.') }}</p>
 {%- else %}
         <p class="empty">{{ _('There are no institutions. Add the ones whose professors offer courses.') if it.access.is_admin else _('There are no institutions yet.') }}</p>
+{%- endif %}
+{%- if it.may_request and not it.own_request %}
+{{- professor_request(none) }}
 {%- endif %}
 {%- if it.access.is_admin %}
 {{- unit_macros.import_form(url_for('import_institutions'), _('Import institutions'), _('The units of the first level are institutions.'), 'institutions') }}

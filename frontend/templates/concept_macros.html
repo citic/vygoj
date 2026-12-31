@@ -77,9 +77,6 @@
               <td class="criterion"><input type="number" name="criterion" min="{{ criterion['values']|first if criterion['values'] else 0 }}" max="{{ criterion['values']|last if criterion['values'] else 100 }}" step="{{ 1 if criterion.integers else 0.01 }}" inputmode="{{ 'numeric' if criterion.integers else 'decimal' }}" value="{{ value if value is not none else '' }}" placeholder="{{ inherited.value if inherited else '' }}" aria-label="{{ label }}"{% if inherited %} data-inherited-time="{{ inherited.time }}"{% endif %}{% if disabled %} disabled{% endif %}></td>
 {%- endmacro %}
 
-{#- Notes as text, a paragraph per line: the minifier of the pages joins the lines of a text #}
-{%- macro notes_text(notes) %}{% for line in notes.splitlines() if line.strip() %}<p>{{ line }}</p>{% endfor %}{% endmacro %}
-
 {#- The row of a concept: its name, whose definition, if any, shows as its title and below it when
     it is clicked, a button that shows in the side panel how the student did in it in the courses
     that this one requires, if they were assessed there (requisites_url, only for the professor),
@@ -120,7 +117,7 @@
               <td class="student_notes"><textarea name="student_notes" rows="1" maxlength="4000" aria-label="{{ _('Notes for the student') }}: {{ row.name }}"{% if not state.editable %} disabled{% endif %}>{{ latest.get('student_notes', '') }}</textarea></td>
               <td class="professor_notes"><textarea name="professor_notes" rows="1" maxlength="4000" aria-label="{{ _('Notes for the professor') }}: {{ row.name }}"{% if not state.editable %} disabled{% endif %}>{{ latest.get('professor_notes', '') }}</textarea></td>
 {%- else %}
-              <td class="student_notes">{{ notes_text(latest.get('student_notes', '')) }}</td>
+              <td class="student_notes">{{ macros.paragraphs(latest.get('student_notes', '')) }}</td>
 {%- endif %}
             </tr>
 {%- endmacro %}

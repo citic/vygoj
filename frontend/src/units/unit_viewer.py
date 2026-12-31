@@ -22,7 +22,7 @@ class UnitViewer:
         # Whether they change the degrees and professors of the unit, and see all their data
         self.can_edit = self.access.may_add(unit)
         # Whether they also change the unit itself, in the tab of its settings
-        self.can_configure = self.access.manages(unit)
+        self.can_configure = self.access.configures(unit)
 
     @functools.cached_property
     def works_here(self) -> bool:

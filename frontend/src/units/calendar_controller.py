@@ -1,6 +1,6 @@
-""" Changes of the calendar of an institution (units/institution_calendar.py) by administrators, in
-its page. The calendar moves the dates of the contents of its sections, so the administrator first
-sees the ones that change, and confirms them. See "Calendar of an institution" in
+""" Changes of the calendar of an institution (units/institution_calendar.py) by administrators and
+its head, in its page. The calendar moves the dates of the contents of its sections, so they first
+see the ones that change, and confirm them. See "Calendar of an institution" in
 design/readme.adoc """
 
 import flask
@@ -10,12 +10,11 @@ from activity_log import log_event
 from courses.calendar_changes import calendar_changes
 from courses.scheme_tree import section_label
 from db import db
-from units.academic_unit import AcademicUnit, lock_units
+from units.academic_unit import AcademicUnit
 from units.calendar_form import CalendarForm
 from units.institution_calendar import InstitutionCalendar
 from units.unit_access import UnitAccess
 from units.unit_controller import UnitController
-from users import require_admin
 
 class CalendarController:
     """ Stores the calendar of an institution """
@@ -25,13 +24,13 @@ class CalendarController:
         """ Store the calendar of the form of the institution of the given id, confirmed first
         (confirm=1) if dates of its sections change. The page of the confirmation may go back to
         the form with its values (edit) """
-        require_admin()
-        # The calendar that is compared is the one replaced
-        lock_units()
+        # The calendar that is compared is the one replaced, since the units are locked
+        access = UnitAccess.for_change()
         institution = UnitController.find_institution(unit_id)
+        access.require(access.configures(institution))
         form = CalendarForm()
         if not form.validate_on_submit() or 'edit' in flask.request.form:
-            return UnitController.show_institution(institution, form, UnitAccess())
+            return UnitController.show_institution(institution, form, access)
         calendar = form.calendar()
         if flask.request.form.get('confirm') != '1':
             changes = calendar_changes(institution, calendar)
@@ -62,7 +61,7 @@ class CalendarController:
 
     @staticmethod
     def confirm(institution: AcademicUnit, calendar: InstitutionCalendar, changes):
-        """ Ask the administrator to confirm the calendar, with what changes in the sections of the
+        """ Ask the user to confirm the calendar, with what changes in the sections of the
         institution (CalendarChanges) """
         sections = [{ 'label': section_label(change.section), 'dates': change.dates,
             'reopened': change.reopened } for change in changes.sections]

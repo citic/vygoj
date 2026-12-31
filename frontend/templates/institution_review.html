@@ -1,0 +1,65 @@
+{% extends 'base.html' %}
+{% import 'macros.html' as macros %}
+{%- block styles %}
+    <link rel="stylesheet" href="/css/admin.css">
+{%- endblock %}
+
+{#- The names of units, as links to their pages #}
+{%- macro unit_links(units) %}
+{%-   for unit in units %}<a href="{{ url_for('get_unit', unit_id=unit.id) }}" title="{{ unit.path_name() }}">{{ unit.short_name() }}</a>{{ ', ' if not loop.last }}{% endfor %}
+{%- endmacro %}
+
+{#- An administrator reads the request of an institution of a professor, and accepts or rejects it
+    (units/request_controller.py). Both forms send the version that the page shows, so nobody answers
+    what they did not read #}
+{%- block main %}
+{%- set request, requester = it.request, it.request.requester %}
+{%- set name = requester.fullname or requester.username %}
+      <main class="institution_review">
+        <h2>{{ it.title }}</h2>
+        <dl class="request">
+          <dt>{{ _('Name') }}</dt><dd class="name">{{ request.full_name() }}</dd>
+          <dt>{{ _('Type') }}</dt><dd class="request_type">{{ request.type_name() }}</dd>
+{%- if request.website %}
+          <dt>{{ _('Website') }}</dt><dd class="website"><a href="{{ request.website }}" rel="noopener noreferrer nofollow" target="_blank">{{ request.website }}</a></dd>
+{%- endif %}
+          <dt>{{ _('Professor') }}</dt><dd class="requester"><a href="{{ url_for('get_user_page', user_id=requester.id) }}">{{ name }}</a>{% if requester.email %} <span class="email">{{ requester.email }}</span>{% endif %}</dd>
+{%- if it.works_in %}
+          <dt>{{ _('Works in') }}</dt><dd class="works_in">{{ unit_links(it.works_in) }}</dd>
+{%- endif %}
+{%- if it.heads %}
+          <dt>{{ _('Heads') }}</dt><dd class="heads">{{ unit_links(it.heads) }}</dd>
+{%- endif %}
+          <dt>{{ _('Sent') }}</dt><dd class="sent_at">{{ request.sent_date() }}</dd>
+{%- if request.message %}
+          <dt>{{ _('Message') }}</dt><dd class="request_message">{{ macros.paragraphs(request.message) }}</dd>
+{%- endif %}
+        </dl>
+        <section class="powers" aria-labelledby="powers_title">
+          <h3 id="powers_title">{{ _('If you accept it') }}</h3>
+          <p>{{ _('Everybody sees the institution, and %(name)s heads it and joins the administrative staff. They will be able to:', name=name) }}</p>
+          <ul>
+            <li>{{ _('Offer courses in it, which the students see, and admit students to its degrees.') }}</li>
+            <li>{{ _('Add units, and choose their heads, who manage them in the same way.') }}</li>
+            <li>{{ _('Give the professor role to other users, who may then add course repositories to VygOJ.') }}</li>
+            <li>{{ _('Find the professors and the administrative staff of every institution by their names, and know whether an email has an account in VygOJ.') }}</li>
+            <li>{{ _('Open the résumés that their users share with the administrative staff.') }}</li>
+            <li>{{ _('Change its website, logo, campus, and calendar, but not its name, acronym, type, nor head.') }}</li>
+          </ul>
+          <form method="post" class="actions" action="{{ url_for('accept_institution_request', request_id=request.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="version" value="{{ request.version() }}">
+            <button type="submit" class="confirm">{{ _('Accept') }}</button>
+          </form>
+        </section>
+        <form method="post" class="reject_request" action="{{ url_for('reject_institution_request', request_id=request.id) }}">
+          {{ it.form.hidden_tag() }}
+          <input type="hidden" name="version" value="{{ request.version() }}">
+          <fieldset class="rejection">
+            {{ macros.fieldset_legend(_('If you reject it')) }}
+            {{ macros.form_field(it.form.reason, _('The professor reads it in the list of institutions, and may correct the request and send it again.')) }}
+          </fieldset>
+          <p class="actions"><button type="submit" class="reject">{{ _('Reject') }}</button></p>
+        </form>
+      </main>
+{%- endblock %}

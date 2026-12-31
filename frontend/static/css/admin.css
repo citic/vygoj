@@ -247,6 +247,49 @@
   }
 }
 
+/* The request of an institution that an administrator reviews (institution_review.html): each datum
+   beside its name, where the page has room */
+.institution_review {
+  & .request {
+    display: grid;
+    gap: 0 1rem;
+    margin-block: 0.5rem 1rem;
+  }
+
+  & dt {
+    color: var(--label-color);
+    font-weight: 600;
+  }
+
+  & dd {
+    margin: 0 0 0.5rem;
+    overflow-wrap: anywhere;
+  }
+
+  & .request_message p {
+    margin: 0;
+  }
+
+  @container page (width >= 640px) {
+    & .request {
+      grid-template-columns: auto 1fr;
+    }
+  }
+}
+
+/* The request of the professor who sees the institutions (institutions.html), with the reason of its
+   rejection */
+.own_request .reject_reason {
+  margin: 0.5rem 0;
+  padding-inline-start: 0.75rem;
+  border-inline-start: 3px solid var(--reject-bg);
+  overflow-wrap: anywhere;
+
+  & p {
+    margin: 0;
+  }
+}
+
 /* The sections that a unit offers (unit_sections.html). The table scrolls sideways in narrow
    pages, and the archived ones are gray */
 .unit_sections {

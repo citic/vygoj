@@ -275,6 +275,9 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | `test_institution_stats.py`
 | The types of the institutions (#257), which their form requires and their pages show, and their statistics: which professors, degrees, courses, sections, and students count, by their states and dates, and who sees them.
 
+| `test_institution_requests.py`
+| The institutions that professors ask for (#257): who sends, corrects, and discards a request, who sees it, its acceptance, which makes the institution, its rejection with a reason, and the ones that changed after an administrator read them. Also what the head of a whole institution changes in it, and what only administrators do.
+
 | `test_institution_calendar.py`
 | The calendar of an institution (#91): its form with the errors of its breaks, the confirmation with the dates that change in the sections, the closed contents that would open again, the sections that are compared, and a section that has lessons in a break.
 
@@ -509,6 +512,9 @@ The tests of the client are in `browser/` (<<browser>>):
 
 | `browser/test_work_in_both_sections.py`
 | A run and an answer that count in both sections (#244), the notice that tells it, and the tab of the section that the student left, whose saves and answers are rejected until it is reloaded.
+
+| `browser/test_institution_requests.py`
+| The request of an institution (#257) of a professor, from the form to the institution that they head, with a rejection, and the one that they discard after confirming it.
 
 | `browser/test_academic_units.py`
 | The pages of the academic units: adding and deleting them with its confirmation, the search of a head with the mouse and the keyboard, the units that a head manages, the filter of the tree and its place above the table, the import of a file, the calendar of an institution, and the deepest tree and its forms in the width of a phone.

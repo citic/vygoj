@@ -844,16 +844,19 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     users who head a unit and takes it from the others: never set that role anywhere else.
   - `unit_access.py`: `UnitAccess`, what the logged user may do with each unit (#236): an
     administrator manages all of them, and who heads a unit the ones inside it, at any level, but
-    not their own. Every request of the pages of the units takes it, by `head_id` and never by the
-    staff role (the public page of a unit with `is_public`, which does not stop the others), and
-    the ones that change the units with `UnitAccess.for_change()`, which locks them (see "Units
-    managed by their heads" in `design/readme.adoc`).
+    not their own. Who heads an institution only `configures()` it: its form has the fields that
+    identify it, and its head, read only (`UnitForm.fix_identity()`). Every request of the pages
+    of the units takes it, by `head_id` and never by the staff role (the public page of a unit with
+    `is_public`, which does not stop the others), and the ones that change the units with
+    `UnitAccess.for_change()`, which locks them (see "Units managed by their heads" in
+    `design/readme.adoc`).
   - `unit_logo.py`: the logo of a unit, the address of an image in a server of `MEDIA_HOSTS`
     (`logo_url`) or a picture sent with its form (`logo_guid`, in `DATA_FOLDER/unit/<id>/`):
     `logo_src()` gives the URL of any of them, checked again, and `logo_unit()` the unit whose logo
     represents another one, both globals of the templates: show them with the macros of
     `templates/unit_macros.html` (see "Logos of the units" in `design/readme.adoc`).
-  - `unit_form.py`: `UnitForm`, the form of a unit, with the checks of its fields.
+  - `unit_form.py`: `UnitForm`, the form of a unit, with the checks of its fields, and
+    `InstitutionForm`, the fields that it shares with the request of an institution.
   - `head_search.py`: `find_head()`, the active user of a username or email, and `HeadController`,
     the users that the head field of that form, and the one of a professor, find while the user writes
     (`static/js/admin/head-search.js`, see "Search of the heads" in `design/readme.adoc`). Who is
@@ -905,6 +908,11 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     sections, and students each institution has, which everybody sees (#257), all counted by the
     database. Nothing tells the institutions of a person from the others: keep it so (see
     "Statistics of the institutions" in `design/readme.adoc`).
+  - `institution_request.py`: `InstitutionRequest` (`institution_requests` table), the institution
+    that a professor asks for (#257), one at a time, until an administrator accepts it. It is not a
+    unit before: never add it to `academic_units` nor show it to others. `request_form.py`: its
+    forms; `request_controller.py`: `RequestController`, which stores, accepts, and rejects it,
+    logged as `institution_request` (see "Requests of institutions" in `design/readme.adoc`).
   - `institution_calendar.py`: `InstitutionCalendar`, the days without lessons of an institution,
     which its units share: Holy Week (`skips_holy_week` of `academic_units`) and its breaks,
     `LessonBreak` (`lesson_breaks` table: name, first and last days, and whether it repeats every
@@ -924,7 +932,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `deadline_menu.py`: `DeadlineMenu`, the exercises that a student has not passed and that close
     soon, with their dates of `dates_for()`, and how many are near, for the badge. `header_user()`,
     a global of the templates, is the only query that the header makes for the menus in every page:
-    the id of the user and whether they are a student.
+    the id of the user and whether they are a student. The ones of the administrators also count the
+    reports and the requests of institutions.
   - `site_search.py`: `SiteSearch`, the courses, problems, pages, and units that the text of the
     search finds, only what the user may open now: a new kind of result must ask the same rules as
     its page. Visitors find only what is public.

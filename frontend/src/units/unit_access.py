@@ -1,8 +1,10 @@
 """ What the logged user may do with the academic units. An administrator manages all of them. Who
 heads a unit manages the ones inside it, at any level: adds, changes, moves, and deletes them, and
 chooses their heads, but never changes their own unit nor who heads it, which is up to the ones who
-manage it. It depends on the units that the user heads now, never on their roles. See "Units managed
-by their heads" in design/readme.adoc """
+manage it. Nobody but the administrators manages an institution, so who heads one, its rector, does
+change its settings, except what tells it from the others, and who heads it (#257). It depends on
+the units that the user heads now, never on their roles. See "Units managed by their heads" in
+design/readme.adoc """
 import flask
 
 from db import db
@@ -57,6 +59,12 @@ class UnitAccess:
         """ Return whether the user may change and delete the unit, and choose its head: they head
         a unit that contains it, not only itself """
         return self.is_admin or any(map(self.heads, unit.path()[:-1]))
+
+    def configures(self, unit: AcademicUnit) -> bool:
+        """ Return whether the user may change the settings of the unit: they manage it, or head
+        that institution, whose identity they do not change (UnitForm.fix_identity()). They also
+        change the calendar of an institution, and import its units """
+        return self.manages(unit) or unit.parent_id is None and self.heads(unit)
 
     def sees(self, rows: list) -> bool:
         """ Return whether the user may see the institution of the rows (unit_tree()): they manage

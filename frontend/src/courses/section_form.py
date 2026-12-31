@@ -19,7 +19,7 @@ from courses.section_repository import available_courses, repo_label
 from courses.section_roster import has_student_work
 from courses.section_team import SectionTeam
 from courses.section_unit import MAX_SECTION_UNITS
-from forms import CampusCodeField, IdsField, choices
+from forms import CampusCodeField, IdsField, choices, fix_field
 from units.academic_unit import MAX_CAMPUS_LENGTH, AcademicUnit, institutions
 from users import MAX_PASSWORD_LENGTH
 
@@ -209,24 +209,11 @@ class SectionForm(flask_wtf.FlaskForm):
             del self.share_period
 
     def fix(self, names: set):
-        """ Make the fields of the given names read only: they take the values of the section,
-        whatever a request sends, also invalid ones (#179), so they are not validated, and
-        store_in() keeps the values of the section too """
+        """ Make the fields of the given names read only: they take the values of the section (the
+        obj of the form), whatever a request sends (#179), and store_in() keeps them too """
         self.fixed |= names
         for name in names:
-            field = getattr(self, name)
-            # The values of the section (the obj of the form), never the ones of the request nor
-            # their errors: a text that is not a number would fail int() later
-            field.data, field.raw_data, field.process_errors = field.object_data, [], []
-            field.validators = []
-            # The settings of the server may not have the value anymore, e.g. a currency
-            field.validate_choice = False
-            # A select and a checkbox have no read only state, so they are disabled (not sent)
-            state = 'disabled' if isinstance(field, (wtforms.SelectField, wtforms.BooleanField)) \
-                else 'readonly'
-            field.render_kw = { **(field.render_kw or {}), state: True }
-            # An example in an empty field that nobody fills would look like its value
-            field.render_kw.pop('placeholder', None)
+            fix_field(self[name])
 
     def choose_repo(self, section: CourseSection, courses: list):
         """ Offer the given courses of repos (RepoCourse) for the section, and none if a unit offers

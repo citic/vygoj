@@ -75,6 +75,7 @@ from courses.course_controller import CourseController
 from db import db
 from problems import problem_controller, problem_version
 from resumes.resume import Resume
+from units.institution_request import InstitutionRequest
 # pylint: enable=wrong-import-position
 
 app = main.app
@@ -325,10 +326,10 @@ def fixture_site(client, professor, student, admin, course_repo):
     enrolled, offered by a unit of an institution, which has a professor and a former one, a study
     plan of that unit with courses, and another one without them, an offer of the first plan, and
     another one in preparation, with sections that no professor opened, two of them assigned to
-    the professor, the student in the first plan, a single sign-on provider, and the public
-    résumé of the student. Return the
-    client, the ids of the section and of the assigned one of the published offer, and the user of
-    each kind (None for visitors) """
+    the professor, the student in the first plan, a single sign-on provider, the request of an
+    institution of the professor, and the public résumé of the student. Return the client, the ids
+    of the section and of the assigned one of the published offer, and the user of each kind (None
+    for visitors) """
     assert course_repo
     institution_id = support.add_unit(app, 'Universidad de Costa Rica', acronym='UCR')
     unit_id = support.add_unit(app, 'Escuela de Computación', institution_id, head=professor)
@@ -360,6 +361,8 @@ def fixture_site(client, professor, student, admin, course_repo):
             'education': [{ 'start_year': 2020, 'title': 'Bachelor', 'institution': 'UCR' }] })
         Resume.store_sharing(student.id, public_guid=support.RESUME_GUID,
             shows_contact=True, shows_record=True)
+        InstitutionRequest.send(professor.id, { 'name': 'Programming courses', 'acronym': None,
+            'institution_type': 'private', 'website': None, 'message': 'Courses for teachers' })
         db.session.commit()
     return { 'client': client, 'section_id': section_id, 'assigned_id': assigned_id,
         'visitor': None, 'student': student,

@@ -442,7 +442,7 @@ Set two settings in `config/config.py`, and restart the frontend:
 [[users]]
 === Users
 
-The header of every page has a gear for the administrators, the _Site settings_: the users, the reports of what they should fix, the monitor of the backends, and two downloads, all explained below.
+The header of every page has a gear for the administrators, the _Site settings_: the users, the reports of what they should fix, the institutions that professors request (<<institution_requests>>), the monitor of the backends, and two downloads, all explained below.
 
 Administrators manage the users in the users page, _Users_ in the _Site settings_. Each user has one or more roles: student, assistant, professor, administrative staff, and administrator, e.g. a professor who is also a student of a course of another professor. The administrative staff are the users who head an academic unit (<<academic_units>>): the role is given and taken there, not in the form of the user. Users log in with their username and password, or with the account of their institution (<<sso>>).
 
@@ -510,9 +510,22 @@ The units that you head are in the _Units_ menu of the header, in _My units_. _A
 
 Heads also close the sections of professors who left. The number of sections of a unit that they head, or of one inside it, is a link to the list of those sections, with their professors, dates, and number of students. The trash can of each one deletes it if nobody has worked in it, or else archives it (<<section_closing>>). Heads see how many students worked in a section, but neither who they are nor their grades.
 
-Only administrators add and change institutions, import units from a file, and change the calendar of an institution. When you choose another head for a unit, the previous one loses the access at once.
+Who heads a whole institution, its rector, also changes its settings, such as its website, logo, and campus, imports units from a file, and changes its calendar. Its name, acronym, type, and head are only changed by administrators, who are also the only ones who add and delete institutions. When you choose another head for a unit, the previous one loses the access at once.
 
 To choose a head, administrators find any active user by their name. The heads find the professors and the administrative staff by their names, and any other person only by their whole email.
+
+[[institution_requests]]
+==== Request an institution
+
+If you are a professor who teaches by yourself, or your institution is not in VygOJ, ask for yours:
+
+. Open _All the institutions_ in the _Units_ menu of the header, and press _Request an institution_, below the list.
+. Write its name, which may be yours, e.g. _Programming with Ana Mora_, its type, and, if you want, its acronym, its website, and a message for the administrators, e.g. which courses you will offer.
+. The same page tells how your request goes. VygOJ sends no emails, so come back to it. If an administrator rejects the request, you see the reason there: correct the request and send it again, or discard it.
+
+Once it is accepted, the institution is in _My units_, in the _Units_ menu, and you head it: you offer courses in it (<<offers>>), and add its units and professors. It is an institution as any other one, and students see what it offers in the list. You have one request at a time, and may ask for another institution when the first one is accepted.
+
+Administrators see how many requests wait in the gear of the header. _Institution requests_, in its menu, goes to the list, and the name of each one opens its page, with who sent it and what they will be able to do if you accept it. Read it before: who heads an institution finds the professors and the administrative staff by their names, knows whether an email has an account, and gives the professor role to others. To take it back, choose another head for the institution.
 
 [[unit_page]]
 ==== Page of a unit
@@ -524,7 +537,7 @@ Each unit has a public page, whose address, e.g. `https://vygoj.example.com/unit
 * The courses that it offers each term, once it publishes them (<<offers>>).
 * Its professors, current and former, with their name, base unit, and appointment (<<unit_professors>>). Users who log in also get a link to the page of each professor. The hours per week and the status of a professor are only seen by who manages the unit, and by the professor themself. Suspended accounts, and the ones without a full name, are not listed.
 
-Administrators, the head of the unit, and the heads of the units that contain it see the buttons that change all of it in the same page, and the _Students_ tab, which nobody else sees (<<plan_students>>). The _Settings_ tab, with the data of the unit, is for administrators and for the heads of the units that contain it.
+Administrators, the head of the unit, and the heads of the units that contain it see the buttons that change all of it in the same page, and the _Students_ tab, which nobody else sees (<<plan_students>>). The _Settings_ tab, with the data of the unit, is for administrators and for the heads of the units that contain it, or for the head of an institution.
 
 [[unit_professors]]
 ==== Professors of a unit

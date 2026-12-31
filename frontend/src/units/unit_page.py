@@ -33,7 +33,7 @@ class UnitPageController:
         page again with the errors of the form """
         access = UnitAccess.for_change()
         unit = UnitController.find_unit(unit_id)
-        access.require(access.manages(unit))
+        access.require(access.configures(unit))
         form = UnitController.make_form(unit, access)
         if form.validate_on_submit():
             head, logo = UnitController.check_form(form, unit, access)

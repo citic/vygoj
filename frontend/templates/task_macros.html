@@ -16,7 +16,7 @@
     and notes are fields that save themselves (static/js/section/task-grades.js), with the state of
     their saves and their messages above the components; otherwise they are read only, the Others
     tab of the course page. heading is the level of the headings of the components #}
-{%- import 'concept_macros.html' as concept_macros with context %}
+{%- import 'macros.html' as macros %}
 
 {#- How many tasks of the component count #}
 {%- macro counted_text(component) %}
@@ -209,7 +209,7 @@
                     <td class="student_notes"><textarea name="student_notes" rows="1" maxlength="4000" aria-label="{{ _('Notes for the student of task %(number)d of %(component)s', number=task.number, component=component.name) }}">{{ task.student_notes }}</textarea></td>
                     <td class="professor_notes"><textarea name="professor_notes" rows="1" maxlength="4000" aria-label="{{ _('Notes for the professor of task %(number)d of %(component)s', number=task.number, component=component.name) }}">{{ task.professor_notes }}</textarea></td>
 {%-   else %}
-                    <td class="student_notes">{{ concept_macros.notes_text(task.student_notes) }}</td>
+                    <td class="student_notes">{{ macros.paragraphs(task.student_notes) }}</td>
 {%-   endif %}
                     <td class="date">{% if task.time %}<time datetime="{{ task.time }}">{{ task.utc }}</time>{% endif %}</td>
                   </tr>

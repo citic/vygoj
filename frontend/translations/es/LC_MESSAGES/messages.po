@@ -471,6 +471,12 @@ msgstr[1] ""
 "ver el curso."
 
 #, python-format
+msgid "%(num)d institution request"
+msgid_plural "%(num)d institution requests"
+msgstr[0] "%(num)d solicitud de institución"
+msgstr[1] "%(num)d solicitudes de instituciones"
+
+#, python-format
 msgid "%(num)d minute without answer"
 msgid_plural "%(num)d minutes without answer"
 msgstr[0] "%(num)d minuto sin respuesta"
@@ -720,6 +726,14 @@ msgstr ""
 #, python-format
 msgid "%(used)s of %(total)s"
 msgstr "%(used)s de %(total)s"
+
+#, python-format
+msgid ""
+"%(user)s is not an active professor anymore, so the institution cannot be"
+" theirs."
+msgstr ""
+"%(user)s ya no es docente con una cuenta activa, así que la institución "
+"no puede ser suya."
 
 #, python-format
 msgid "%(version)s does not have this page."
@@ -1057,6 +1071,9 @@ msgstr "Unidad académica que lo imparte"
 msgid "Academic units"
 msgstr "Unidades académicas"
 
+msgid "Accept"
+msgstr "Aceptar"
+
 #, python-format
 msgid "According to VygOJ, you lack %(courses)s"
 msgstr "Según VygOJ, le falta %(courses)s"
@@ -1256,6 +1273,11 @@ msgstr ""
 msgid "Add to the offer"
 msgstr "Incorporar a la oferta"
 
+msgid "Add units, and choose their heads, who manage them in the same way."
+msgstr ""
+"Agregar unidades y escoger quién está a cargo de ellas, que las "
+"administra de la misma forma."
+
 msgid "Added"
 msgstr "Se agrega"
 
@@ -1334,6 +1356,21 @@ msgid ""
 msgstr ""
 "Un administrador ocultó su currículo, así que nadie más lo ve, tampoco "
 "con el enlace. Escríbale para mostrarlo de nuevo."
+
+#, python-format
+msgid ""
+"An administrator rejected your request of %(name)s. Correct it and send "
+"it again, or discard it."
+msgstr ""
+"Un administrador rechazó su solicitud de %(name)s. Corríjala y envíela de"
+" nuevo, o descártela."
+
+msgid ""
+"An administrator reviews the request. If they accept it, the institution "
+"appears in the list, as any other one, and you head it."
+msgstr ""
+"Un administrador revisa la solicitud. Si la acepta, la institución "
+"aparece en la lista, como cualquier otra, y usted queda a cargo de ella."
 
 msgid ""
 "An assessment closes after these minutes without changes. More minutes "
@@ -1673,6 +1710,13 @@ msgstr "Suficiencia"
 msgid "Challenge exam (students already master the subject and take an exam)"
 msgstr "Suficiencia (ya domina las nociones y hace examen)"
 
+msgid ""
+"Change its website, logo, campus, and calendar, but not its name, "
+"acronym, type, nor head."
+msgstr ""
+"Cambiar su sitio web, logotipo, campus y calendario, pero no su nombre, "
+"siglas, tipo ni la persona encargada."
+
 msgid "Change password"
 msgstr "Cambiar contraseña"
 
@@ -1939,6 +1983,9 @@ msgstr "Correquisitos"
 #, python-format
 msgid "Corequisites: %(courses)s"
 msgstr "Correquisitos: %(courses)s"
+
+msgid "Correct"
+msgstr "Corregir"
 
 msgid "Cost"
 msgstr "Costo"
@@ -2352,6 +2399,13 @@ msgstr "¿Desactivar el enlace? Quien lo tenga ya no verá su currículo."
 msgid "Disabled"
 msgstr "Desactivado"
 
+msgid "Discard"
+msgstr "Descartar"
+
+#, python-format
+msgid "Discard the request of %(name)s?"
+msgstr "¿Descartar la solicitud de %(name)s?"
+
 msgid "Disconnected"
 msgstr "Desconectado"
 
@@ -2648,6 +2702,14 @@ msgstr ""
 msgid "Every year"
 msgstr "Cada año"
 
+#, python-format
+msgid ""
+"Everybody sees the institution, and %(name)s heads it and joins the "
+"administrative staff. They will be able to:"
+msgstr ""
+"Todos ven la institución, y %(name)s queda a cargo de ella, con el rol "
+"administrativo. Podrá:"
+
 msgid "Exercises"
 msgstr "Ejercicios"
 
@@ -2740,6 +2802,13 @@ msgstr "Filtrar, p. ej. student:ana o exercise:2.3"
 msgid "Filter, e.g. student:ana or task:3.2"
 msgstr "Filtrar, p. ej. student:ana o task:3.2"
 
+msgid ""
+"Find the professors and the administrative staff of every institution by "
+"their names, and know whether an email has an account in VygOJ."
+msgstr ""
+"Encontrar por su nombre a los docentes y al personal administrativo de "
+"todas las instituciones, y saber si un correo tiene cuenta en VygOJ."
+
 msgid "Finished without a grade"
 msgstr "Terminado sin calificación"
 
@@ -2820,6 +2889,13 @@ msgstr ""
 "Dé al frontend y a los backends los mismos límites en su config.py, y "
 "arránquelos de nuevo."
 
+msgid ""
+"Give the professor role to other users, who may then add course "
+"repositories to VygOJ."
+msgstr ""
+"Dar el rol de docente a otros usuarios, que entonces pueden agregar "
+"repositorios de cursos a VygOJ."
+
 msgid "Given by the team of the provider"
 msgstr "Lo entrega el equipo del proveedor"
 
@@ -2871,6 +2947,9 @@ msgstr "Aún no ha impartido cursos en VygOJ."
 
 msgid "Head"
 msgstr "Persona encargada"
+
+msgid "Heads"
+msgstr "A cargo de"
 
 msgid "Help"
 msgstr "Ayuda"
@@ -2947,6 +3026,9 @@ msgstr "Lo imparto"
 msgid "I trust this computer (it is my personal device)"
 msgstr "Confío en esta computadora (es mi dispositivo personal)"
 
+msgid "If you accept it"
+msgstr "Si la acepta"
+
 msgid ""
 "If you archive the section, its students can only read it from today on: "
 "they keep their grades and solutions, but they cannot solve anything "
@@ -2957,6 +3039,18 @@ msgstr ""
 "conservan sus calificaciones y soluciones, pero no podrán resolver nada "
 "más, y nadie más se podrá matricular. Su docente puede volver a abrirlo "
 "si cambia la fecha de archivado."
+
+msgid "If you reject it"
+msgstr "Si la rechaza"
+
+msgid ""
+"If you teach by yourself, or your institution is not here, request yours."
+" When an administrator accepts it, you head it: you offer courses in it, "
+"and add its units and professors."
+msgstr ""
+"Si enseña por su cuenta, o su institución no está aquí, solicite la suya."
+" Cuando un administrador la acepte, usted queda a cargo de ella: ofrece "
+"sus cursos y agrega sus unidades y docentes."
 
 msgid "Import"
 msgstr "Importar"
@@ -3160,6 +3254,9 @@ msgstr "Institución"
 
 msgid "Institution and campus"
 msgstr "Institución y recinto"
+
+msgid "Institution requests"
+msgstr "Solicitudes de instituciones"
 
 msgid "Institutions"
 msgstr "Instituciones"
@@ -3454,6 +3551,9 @@ msgstr "Menú de %(name)s"
 
 msgid "Menus"
 msgstr "Menús"
+
+msgid "Message"
+msgstr "Mensaje"
 
 msgid "Minimum"
 msgstr "Mínimo"
@@ -3918,6 +4018,13 @@ msgstr ""
 "La oferta %(offer)s del plan %(plan)s no se eliminó, porque estos grupos "
 "tienen o tuvieron estudiantes: %(sections)s."
 
+msgid ""
+"Offer courses in it, which the students see, and admit students to its "
+"degrees."
+msgstr ""
+"Ofrecer cursos en ella, que los estudiantes ven, y admitir estudiantes en"
+" sus carreras."
+
 msgid "On leave"
 msgstr "Con permiso"
 
@@ -3951,6 +4058,13 @@ msgstr ""
 #, python-format
 msgid "Only %(unit)s, which teaches this course, changes its name: %(name)s"
 msgstr "Solo %(unit)s, que imparte este curso, puede cambiar su nombre: %(name)s"
+
+msgid ""
+"Only administrators change the name, acronym, type, and head of an "
+"institution."
+msgstr ""
+"Solo los administradores cambian el nombre, las siglas, el tipo y la "
+"persona encargada de una institución."
 
 msgid "Only drafts cover this concept, and students do not see them"
 msgstr "Solo borradores cubren este concepto, y los estudiantes no los ven"
@@ -4028,6 +4142,11 @@ msgstr "Abrir el currículo público"
 
 msgid "Open the résumé"
 msgstr "Abrir el currículo"
+
+msgid "Open the résumés that their users share with the administrative staff."
+msgstr ""
+"Abrir los currículos que sus dueños comparten con el personal "
+"administrativo."
 
 msgid "Opened"
 msgstr "Abrió"
@@ -4176,6 +4295,13 @@ msgstr ""
 "cada una, y escójala. El logotipo de la primera representa al grupo. Una "
 "unidad puede incorporar el grupo a su oferta de cursos, y entonces lo "
 "administra."
+
+msgid ""
+"Optional. What helps the administrator to accept it, e.g. which courses "
+"you will offer, and for whom. Only administrators see it."
+msgstr ""
+"Opcional. Lo que ayude al administrador a aceptarla, p. ej. qué cursos "
+"ofrecerá y para quién. Solo lo ven los administradores."
 
 msgid "Optional. With a name, other sections may use the rubric."
 msgstr "Opcional. Con un nombre, otros grupos pueden usar la rúbrica."
@@ -4610,6 +4736,9 @@ msgstr "Solo lectura: el grupo de este esquema se eliminó. Cópielo para cambia
 msgid "Reading the picture"
 msgstr "Leyendo la imagen"
 
+msgid "Reason"
+msgstr "Motivo"
+
 msgid "Recommended time"
 msgstr "Tiempo recomendado"
 
@@ -4633,6 +4762,9 @@ msgstr "Regular"
 
 msgid "Regular (lessons with a professor)"
 msgstr "Regular (mediado con lecciones con docente)"
+
+msgid "Reject"
+msgstr "Rechazar"
 
 msgid "Rejected"
 msgstr "Rechazado"
@@ -4754,6 +4886,32 @@ msgstr "Repositorio del grupo %(number)s"
 msgid "Repository of the section"
 msgstr "Repositorio del grupo"
 
+msgid "Request an institution"
+msgstr "Solicitar una institución"
+
+#, python-format
+msgid "Request of %(name)s"
+msgstr "Solicitud de %(name)s"
+
+#, python-format
+msgid "Request of %(name)s discarded."
+msgstr "Se descartó la solicitud de %(name)s."
+
+#, python-format
+msgid "Request of %(name)s rejected."
+msgstr "Se rechazó la solicitud de %(name)s."
+
+#, python-format
+msgid ""
+"Request sent. This page will show %(name)s when an administrator accepts "
+"it, or why they reject it."
+msgstr ""
+"Solicitud enviada. Esta página mostrará %(name)s cuando un administrador "
+"la acepte, o el motivo si la rechaza."
+
+msgid "Requests"
+msgstr "Solicitudes"
+
 msgid "Required test case of mine: click to write it"
 msgstr "Caso de prueba mío requerido: clic para escribirlo"
 
@@ -4825,6 +4983,9 @@ msgstr "Revisar"
 
 msgid "Review first:"
 msgstr "Repasar antes:"
+
+msgid "Review the request"
+msgstr "Revisar la solicitud"
 
 msgid "Review the table before importing it."
 msgstr "Revise la tabla antes de importarla."
@@ -5246,6 +5407,12 @@ msgstr "Autoaprendizaje (a su ritmo sin mediación)"
 msgid "Semester"
 msgstr "Semestral"
 
+msgid "Send request"
+msgstr "Enviar solicitud"
+
+msgid "Sent"
+msgstr "Enviada"
+
 msgid "Separated by spaces, e.g. openid profile email"
 msgstr "Separados por espacios, p. ej. openid profile email"
 
@@ -5546,6 +5713,13 @@ msgstr ""
 "que está dentro de cada uno y no define las suyas. Las fechas límite que "
 "usted definió a mano no cambian."
 
+msgid ""
+"Students see it in the list of institutions. If you teach by yourself, it"
+" may be your name, e.g. Programming with Ana Mora"
+msgstr ""
+"Los estudiantes lo ven en la lista de instituciones. Si enseña por su "
+"cuenta, puede ser su nombre, p. ej. Programación con Ana Mora"
+
 msgid "Students with work"
 msgstr "Estudiantes con trabajo"
 
@@ -5704,6 +5878,13 @@ msgstr "Ejemplo de texto"
 
 msgid "Thank you for your answer."
 msgstr "Gracias por su respuesta."
+
+msgid ""
+"That request is not pending anymore: another administrator answered it, "
+"or its professor discarded it."
+msgstr ""
+"Esa solicitud ya no está pendiente: otro administrador la respondió, o "
+"quien la envió la descartó."
 
 msgid ""
 "The achievement of a concept weighs the last value of each criterion by "
@@ -6886,8 +7067,20 @@ msgstr ""
 "El problema tiene más de %(count)s casos de prueba, así que nadie puede "
 "ejecutarlo"
 
+msgid ""
+"The professor changed the request while you were reading it. Review it "
+"again."
+msgstr "El docente cambió la solicitud mientras usted la leía. Revísela de nuevo."
+
 msgid "The professor is already in the list."
 msgstr "El docente ya está en la lista."
+
+msgid ""
+"The professor reads it in the list of institutions, and may correct the "
+"request and send it again."
+msgstr ""
+"El docente lo lee en la lista de instituciones, y puede corregir la "
+"solicitud y enviarla de nuevo."
 
 msgid ""
 "The professors are the current ones, and the degrees and courses the ones"
@@ -8440,6 +8633,9 @@ msgstr "Ajuste de línea"
 msgid "Work experience"
 msgstr "Experiencia laboral"
 
+msgid "Works in"
+msgstr "Trabaja en"
+
 msgid "Write a claim name, or names separated by dots"
 msgstr "Escriba el nombre de un claim, o nombres separados por puntos"
 
@@ -8621,6 +8817,14 @@ msgstr ""
 "Usted agrega a los estudiantes en la pestaña Estudiantes del grupo, con "
 "sus correos o con un archivo CSV o TSV."
 
+msgid ""
+"You also change the settings of the institution, but its name, acronym, "
+"type, and head, which only administrators change."
+msgstr ""
+"También puede cambiar la configuración de la institución, excepto su "
+"nombre, siglas, tipo y persona encargada, que solo cambian los "
+"administradores."
+
 #, python-format
 msgid "You are enrolled in %(name)s already."
 msgstr "Ya está matriculado en %(name)s."
@@ -8761,6 +8965,10 @@ msgstr[1] ""
 "minutos."
 
 #, python-format
+msgid "You requested %(name)s on %(date)s. An administrator has to accept it."
+msgstr "Usted solicitó %(name)s el %(date)s. Falta que un administrador la acepte."
+
+#, python-format
 msgid "You see section %(number)s: its version of the course and its dates."
 msgstr "Usted ve el grupo %(number)s: su versión del curso y sus fechas."
 
@@ -8801,6 +9009,9 @@ msgstr "Su error"
 
 msgid "Your hours per week"
 msgstr "Sus horas por semana"
+
+msgid "Your institution"
+msgstr "Su institución"
 
 msgid "Your output"
 msgstr "Su salida"

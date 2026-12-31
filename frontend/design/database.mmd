@@ -21,6 +21,7 @@ erDiagram
     course_sections ||--o{ section_units : "is offered by"
     academic_units ||--o{ academic_units : "contains"
     users ||--o{ academic_units : "heads"
+    users ||--o| institution_requests : "asks for"
     academic_units ||--o{ lesson_breaks : "has no lessons in"
     academic_units ||--o{ unit_professors : "has"
     users ||--o{ unit_professors : "works as"
@@ -209,6 +210,17 @@ erDiagram
         string logo_url "empty if none"
         string logo_guid UK "empty if none"
         bool skips_holy_week "false but in institutions"
+    }
+    institution_requests {
+        int id PK
+        int requester_id FK "unique"
+        string name "of the institution, as the next ones"
+        string acronym "empty if none"
+        string institution_type
+        string website "empty if none"
+        string message "for the administrators, maybe empty text"
+        string reject_reason "empty while it is pending"
+        datetime sent_at "the last time"
     }
     lesson_breaks {
         int id PK

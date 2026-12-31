@@ -11,17 +11,20 @@ from flask_babel import gettext, lazy_gettext
 from flask_wtf.file import FileField
 from wtforms import validators
 
-from db import db
-from forms import CampusCodeField, check_website, choices, clean_line, none_if_empty
+from forms import (CampusCodeField, check_website, choices, clean_line, fix_field,
+    none_if_empty)
 from pictures import MAX_PICTURE_BYTES, MAX_PICTURE_SIDE, PictureError
 from units.academic_unit import (INSTITUTION_TYPES, MAX_ACRONYM_LENGTH, MAX_CAMPUS_LENGTH,
     MAX_LEVELS, MAX_LOGO_URL_LENGTH, MAX_NAME_LENGTH, MAX_PREFIX_LENGTH, MAX_PREFIXES,
     MAX_UNIT_CODE_LENGTH, MAX_UNITS, MAX_WEBSITE_LENGTH, MIN_PREFIX_LENGTH, AcademicUnit,
-    code_units, prefix_units, unit_tree)
+    code_units, has_same_name, prefix_units, unit_tree)
 from units.head_search import find_head
 from units.unit_access import UnitAccess
 from units.unit_logo import is_logo_url, make_logo
 from users import MAX_USERNAME_LENGTH, User
+
+# The fields of an institution that its head does not change (UnitAccess.manages())
+IDENTITY_FIELDS = frozenset(('name', 'acronym', 'institution_type', 'head'))
 
 def logo_url_error() -> str:
     """ Return why an address is not the one of a logo, with the servers that the administrator
@@ -61,14 +64,28 @@ class PrefixesField(wtforms.StringField):
         if valuelist:
             self.data = list(dict.fromkeys(re.findall(r'[^\s,;]+', valuelist[0].upper())))
 
-class UnitForm(flask_wtf.FlaskForm):
-    """ The data of a unit. Sizes are the ones of the columns """
+class InstitutionForm(flask_wtf.FlaskForm):
+    """ What identifies an institution, which a professor also writes to ask for one
+    (units/request_form.py). Sizes are the ones of the columns """
     name = wtforms.StringField(lazy_gettext('Name'), filters=[clean_line],
         validators=[validators.DataRequired(), validators.Length(max=MAX_NAME_LENGTH)])
     acronym = wtforms.StringField(lazy_gettext('Acronym'), filters=[clean_line, none_if_empty],
         validators=[validators.Optional(), validators.Length(max=MAX_ACRONYM_LENGTH)])
-    # Only in the form of an institution, which must have one
     institution_type = InstitutionTypeField()
+    website = wtforms.StringField(lazy_gettext('Website'), filters=[clean_line, none_if_empty],
+        validators=[validators.Optional(), validators.Length(max=MAX_WEBSITE_LENGTH),
+            check_website])
+
+    def check_name(self, unit: AcademicUnit):
+        """ Add an error to the form if another unit in the place of the given one has the name """
+        parent_id = self['parent_id'].data if 'parent_id' in self else unit.parent_id
+        if has_same_name(self.name.data, parent_id, unit.id):
+            self.name.errors.append(gettext('Another institution has this name.')
+                if parent_id is None else gettext('Another unit has this name in the same place.'))
+
+class UnitForm(InstitutionForm):
+    """ The data of a unit. Only the institutions have a type, whose field the form of the others
+    does not have """
     code = wtforms.StringField(lazy_gettext('Code'), filters=[clean_line, none_if_empty],
         validators=[validators.Optional(), validators.Length(max=MAX_UNIT_CODE_LENGTH)])
     course_prefixes = PrefixesField(lazy_gettext('Course prefixes'))
@@ -82,9 +99,6 @@ class UnitForm(flask_wtf.FlaskForm):
     # The username or the email of a user, not a list: there may be thousands of them
     head = wtforms.StringField(lazy_gettext('Head'), filters=[clean_line],
         validators=[validators.Length(max=MAX_USERNAME_LENGTH)])
-    website = wtforms.StringField(lazy_gettext('Website'), filters=[clean_line, none_if_empty],
-        validators=[validators.Optional(), validators.Length(max=MAX_WEBSITE_LENGTH),
-            check_website])
     # The logo: a new picture, the address of an image, or the box that removes the picture sent
     logo = FileField(lazy_gettext('Choose a picture'))
     logo_url = wtforms.StringField(lazy_gettext('Address of the logo'),
@@ -92,6 +106,15 @@ class UnitForm(flask_wtf.FlaskForm):
             validators.Length(max=MAX_LOGO_URL_LENGTH)])
     remove_logo = wtforms.BooleanField(lazy_gettext('Remove the logo'))
     save = wtforms.SubmitField(lazy_gettext('Save'))
+    # The names of the fields that the user does not change
+    fixed = frozenset()
+
+    def fix_identity(self):
+        """ Make read only what tells an institution from the others, and who heads it: only
+        administrators change them, not its head """
+        self.fixed = IDENTITY_FIELDS
+        for name in self.fixed:
+            fix_field(self[name])
 
     def check_room(self, parent: AcademicUnit | None) -> bool:
         """ Return whether the institution of the parent may have a new unit there, or else add
@@ -107,18 +130,6 @@ class UnitForm(flask_wtf.FlaskForm):
                 count=MAX_UNITS))
             return False
         return True
-
-    def check_name(self, unit: AcademicUnit):
-        """ Add an error to the form if another unit in the place of the given one has the name """
-        parent_id = self.parent_id.data if 'parent_id' in self else unit.parent_id
-        same_name = db.select(AcademicUnit.id).where(AcademicUnit.parent_id.is_(None)
-            if parent_id is None else AcademicUnit.parent_id == parent_id,
-            db.func.lower(AcademicUnit.name) == db.func.lower(self.name.data))
-        if unit.id is not None:
-            same_name = same_name.where(AcademicUnit.id != unit.id)
-        if db.session.scalar(same_name.limit(1)) is not None:
-            self.name.errors.append(gettext('Another institution has this name.')
-                if parent_id is None else gettext('Another unit has this name in the same place.'))
 
     def validate_course_prefixes(self, field: PrefixesField):
         """ Check that each prefix has only letters, and that they are not too many. WTForms calls

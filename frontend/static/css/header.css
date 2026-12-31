@@ -106,6 +106,10 @@
     background: var(--reject-bg);
   }
 
+  &[data-severity="info"] {
+    background: var(--neutral-bg);
+  }
+
   /* A point, for what the menu of a narrow window has inside */
   &:empty {
     min-width: 0.75rem;

@@ -23,6 +23,7 @@ from units.calendar_controller import CalendarController
 from units.head_search import HeadController
 from units.import_controller import ImportController
 from units.professor_controller import ProfessorController
+from units.request_controller import RequestController
 from units.unit_controller import UnitController
 from units.unit_page import UnitPageController
 from units.unit_sections import UnitSectionController
@@ -61,9 +62,36 @@ def import_institutions():
     """ Administrator sent a file with institutions and their units, or confirmed it """
     return ImportController.import_units()
 
+@route('/institutions/request', methods=['GET', 'POST'])
+def request_institution():
+    """ Professor asked for the form that asks for an institution of their own, or sent it """
+    return RequestController.edit()
+
+@route('/institutions/request/discard', methods=['POST'])
+def discard_institution_request():
+    """ Professor discards their request of an institution """
+    return RequestController.discard()
+
+@route('/admin/institution-requests/<int:request_id>')
+def review_institution_request(request_id):
+    """ Administrator asked for a pending request of an institution """
+    log_visit()
+    return RequestController.review(request_id)
+
+@route('/admin/institution-requests/<int:request_id>/accept', methods=['POST'])
+def accept_institution_request(request_id):
+    """ Administrator accepts a request of an institution """
+    return RequestController.accept(request_id)
+
+@route('/admin/institution-requests/<int:request_id>/reject', methods=['POST'])
+def reject_institution_request(request_id):
+    """ Administrator rejects a request of an institution """
+    return RequestController.reject(request_id)
+
 @route('/admin/institutions/<int:unit_id>/import', methods=['POST'])
 def import_units(unit_id):
-    """ Administrator sent a file with the units of an institution, or confirmed it """
+    """ Administrator, or the head of an institution, sent a file with its units, or confirmed
+    it """
     return ImportController.import_units(unit_id)
 
 @route('/institutions/<int:unit_id>')
@@ -77,7 +105,8 @@ def get_institution(unit_id):
 
 @route('/admin/institutions/<int:unit_id>/calendar', methods=['POST'])
 def save_calendar(unit_id):
-    """ Administrator sent the form of the calendar of an institution, or confirmed it """
+    """ Administrator, or the head of an institution, sent the form of its calendar, or confirmed
+    it """
     return CalendarController.save(unit_id)
 
 @route('/admin/units/heads')
@@ -96,8 +125,8 @@ def get_unit(unit_id):
 
 @route('/unit/<int:unit_id>', methods=['POST'])
 def edit_unit(unit_id):
-    """ Administrator, or the head of a unit that contains it, sent the form of the page of an
-    academic unit """
+    """ Administrator, the head of a unit that contains it, or the one of an institution, sent the
+    form of the page of an academic unit """
     return UnitPageController.edit_unit(unit_id)
 
 @route('/admin/units/<int:unit_id>/new', methods=['GET', 'POST'])

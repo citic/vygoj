@@ -1,18 +1,18 @@
 """ The import of academic units from a file (units/unit_import.py), in the page of the institutions
-and in the one of an institution: the administrator sends the file, sees the tree that it leaves,
-with the new units and the ones that exist, or its errors, and confirms it. Nothing is stored
-before """
+and in the one of an institution: an administrator, or the head of the institution, sends the file,
+sees the tree that it leaves, with the new units and the ones that exist, or its errors, and
+confirms it. Nothing is stored before """
 import flask
 from flask_babel import gettext, ngettext
 from sqlalchemy.exc import IntegrityError
 
 from db import db
 from table_file import TableFileError, is_confirmed, sent_text
-from units.academic_unit import AcademicUnit, lock_units
+from units.academic_unit import AcademicUnit
+from units.unit_access import UnitAccess
 from units.unit_controller import UnitController
 from units.unit_file import read_units
 from units.unit_import import UnitImport
-from users import require_admin
 
 class ImportController:
     """ Imports the units of a file inside an institution, or as institutions """
@@ -20,13 +20,12 @@ class ImportController:
     @staticmethod
     def import_units(unit_id: int = None):
         """ Show what the units of the file of the form change in the institution of the given id,
-        or in the list of institutions without it, or store them if the administrator confirmed
-        it (confirm=1), with the text of the file that the page showed """
-        require_admin()
+        or in the list of institutions without it, only for administrators, or store them if the
+        user confirmed it (confirm=1), with the text of the file that the page showed """
         confirmed = is_confirmed()
-        if confirmed:
-            lock_units()
+        access = UnitAccess.for_change() if confirmed else UnitAccess()
         institution = None if unit_id is None else UnitController.find_institution(unit_id)
+        access.require(access.configures(institution) if institution else access.is_admin)
         try:
             text, filename = sent_text('units')
             units = UnitImport(read_units(text, filename), institution)

@@ -98,10 +98,10 @@ def test_other_units(client, units, name):
         assert send(client, f'{url}/new', name='Mine').status_code == 403
     assert tree() == TREE
 
-def test_actions_of_administrators(client, units, dean):
-    """ The head of a whole institution manages its units, but only administrators change the
-    institution, its calendar, and the list of institutions, and import units """
-    set_head(units['UCR'], dean.id)
+def test_actions_of_administrators(client, units):
+    """ Who heads a unit inside an institution changes neither the institution nor its calendar nor
+    the list of institutions, and imports no units. The head of the whole institution does some of
+    them (test_institution_requests.py) """
     institution = f'/admin/institutions/{units["UCR"]}'
     for url, data in (('/admin/institutions/new', { 'name': 'Mine' }),
             ('/admin/institutions/import', { 'text': 'Mine', 'confirm': '1' }),
@@ -111,7 +111,6 @@ def test_actions_of_administrators(client, units, dean):
         assert client.post(url, data=data).status_code == 403, url
     assert client.get('/admin/institutions/new').status_code == 403
     assert tree() == TREE
-    assert 'settings_tab' in client.get(f'/unit/{units["FC"]}').text
 
 def test_move_only_inside(client, units):
     """ A head moves a unit only to the places that they manage, or to their own unit """

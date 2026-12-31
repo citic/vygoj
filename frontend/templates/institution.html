@@ -3,6 +3,8 @@
 {% import 'unit_macros.html' as unit_macros with context %}
 {#- An institution without units inside it has nothing to filter #}
 {%- set has_units = it.rows|length > 1 %}
+{#- The administrators, and who heads the institution, change its calendar and import its units #}
+{%- set configures = it.access.configures(it.institution) %}
 {%- block styles %}
     <link rel="stylesheet" href="/css/admin.css">
 {%- endblock %}
@@ -42,7 +44,7 @@
         <details open>
           <summary><h3>{{ _('Academic units') }}</h3></summary>
 {%- if it.headed %}
-          <p class="hint" id="headed_units">{{ _('You head %(units)s: you may add units inside, change the ones that are there, choose their heads, and manage the degrees of all of them.', units=it.headed|map(attribute='name')|join(', ')) }}</p>
+          <p class="hint" id="headed_units">{{ _('You head %(units)s: you may add units inside, change the ones that are there, choose their heads, and manage the degrees of all of them.', units=it.headed|map(attribute='name')|join(', ')) }}{% if it.access.heads(it.institution) %} {{ _('You also change the settings of the institution, but its name, acronym, type, and head, which only administrators change.') }}{% endif %}</p>
 {%- endif %}
           {#- The tree of the units: the institution first, and each unit followed by the ones inside
               it, with its name indented by its level (data-level, admin.css). Each one has the
@@ -85,8 +87,10 @@
 {%-   if it.access.may_add(unit) %}
                     <a class="button small quiet confirm material-symbols-outlined" href="{{ url_for('get_unit', unit_id=unit.id, _anchor='degrees') }}" title="{{ _('Degrees') }}" aria-label="{{ _('Degrees of %(unit)s', unit=unit.full_name()) }}">school</a>
 {%-   endif %}
-{%-   if it.access.manages(unit) %}
+{%-   if it.access.configures(unit) %}
                     <a class="button small quiet confirm material-symbols-outlined" href="{{ url_for('get_unit', unit_id=unit.id, _anchor='settings') }}" title="{{ _('Edit') }}" aria-label="{{ _('Edit %(unit)s', unit=unit.full_name()) }}">edit</a>
+{%-   endif %}
+{%-   if it.access.manages(unit) %}
 {{- delete_button(unit, it.inside[unit.id], it.obstacles.get(unit.id)) }}
 {%-   endif %}
                   </td>
@@ -100,7 +104,7 @@
 {%- endif %}
           </div>
         </details>
-{%- if it.access.is_admin %}
+{%- if configures %}
 {{- unit_macros.import_form(url_for('import_units', unit_id=it.institution.id), _('Import units'), _('The units of the first level go inside this institution, which may also be the first unit of the file.'), 'units') }}
         {#- The days without lessons of the institution. institution-calendar.js shows the buttons that
             add and remove breaks; without scripts, the last row is empty to add one, and a row
@@ -160,7 +164,7 @@
 {%-   if has_units %}
     <script src="/js/admin/unit-filter.js" type="module" async></script>
 {%-   endif %}
-{%-   if it.access.is_admin %}
+{%-   if configures %}
     <script src="/js/admin/admin.js" type="module" async></script>
     <script src="/js/admin/institution-calendar.js" type="module" async></script>
 {%-   endif %}

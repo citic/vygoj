@@ -1,11 +1,11 @@
 """ The public directory of the academic units (units/academic_unit.py): the list of the
-institutions, and the page of each one, with the tree of its units. There administrators manage
-them, and the heads of the units the ones inside theirs (units/unit_access.py), with the form of the
-calendar of the institution, only for administrators (units/calendar_controller.py stores it), and
-the form of a unit, a new one or the one of its page (units/unit_page.py), which has the user who
-heads it. A change of the heads changes who has the staff role. A unit is deleted with the ones
-inside it, unless one of them offers sections or degrees, or has professors. See "Academic units"
-in design/readme.adoc """
+institutions, with the requests of new ones (units/request_controller.py), and the page of each one,
+with the tree of its units. There administrators manage them, and the heads of the units the ones
+inside theirs (units/unit_access.py), with the form of the calendar of the institution, only for
+administrators and its head (units/calendar_controller.py stores it), and the form of a unit, a new
+one or the one of its page (units/unit_page.py), which has the user who heads it. A change of the
+heads changes who has the staff role. A unit is deleted with the ones inside it, unless one of them
+offers sections or degrees, or has professors. See "Academic units" in design/readme.adoc """
 
 import collections
 
@@ -24,6 +24,7 @@ from units.academic_unit import (MAX_LEVELS, AcademicUnit, branch, institutions,
     unit_choices, unit_tree, update_staff)
 from units.calendar_form import CalendarForm
 from units.institution_calendar import MAX_BREAKS, InstitutionCalendar
+from units.institution_request import request_view
 from units.institution_stats import STAT_NAMES, institution_stats
 from units.unit_access import UnitAccess
 from units.unit_form import UnitForm
@@ -38,7 +39,8 @@ class UnitController:
     @staticmethod
     def get_institutions():
         """ Show the public list of institutions, with their types and statistics, and, for
-        administrators, their heads """
+        administrators, their heads and the pending requests of others. A professor also sees
+        theirs """
         stats = institution_stats()
         return flask.render_template('institutions.html', it={
             'title': gettext('Institutions'),
@@ -47,6 +49,7 @@ class UnitController:
             'stat_names': STAT_NAMES,
             'institutions': [{ 'unit': institution, 'stats': stats[institution.id] }
                 for institution in institutions()],
+            **request_view(),
         })
 
     @staticmethod
@@ -63,8 +66,8 @@ class UnitController:
         """ Show the page of the institution, with its type and statistics, and the tree of its
         units, as links to their pages.
         Only who manages it or a unit of it sees also their heads, how many sections each one
-        offers, and the actions of the units that they manage, and only administrators the given
-        form of its calendar """
+        offers, and the actions of the units that they manage, and only administrators and its head
+        the given form of its calendar """
         rows = unit_tree(institution)
         is_manager = access.sees(rows)
         sections = unit_section_counts() if is_manager else {}
@@ -138,7 +141,8 @@ class UnitController:
 
     @staticmethod
     def make_form(unit: AcademicUnit, access: UnitAccess) -> UnitForm:
-        """ Return the form of the unit, which exists, with its data or the ones of the request """
+        """ Return the form of the unit, which exists, with its data or the ones of the request.
+        The head of an institution does not change what identifies it """
         # Not from the unit itself, whose head is a user and not their username. A unit without the
         # code of a campus has an empty field, not 00
         form = UnitForm(data={ **unit.values(), 'campus_code': unit.campus_code or None })
@@ -148,6 +152,8 @@ class UnitController:
             del form.institution_type
             form.parent_id.choices = choices(unit_choices(
                 UnitController.possible_parents(unit, access)))
+        if not access.manages(unit):
+            form.fix_identity()
         return form
 
     @staticmethod

@@ -51,6 +51,22 @@ class IdsField(wtforms.Field):
         self.data = [int(value) if value.isdecimal() and is_id(int(value[:20])) else 0
             for value in valuelist]
 
+def fix_field(field: wtforms.Field):
+    """ Make a field of a form read only: it takes the value of the object or of the data that the
+    form was made with, whatever a request sends, also invalid ones, so it is not validated """
+    # Never the value of the request nor its errors: a text that is not a number would fail int()
+    # later
+    field.data, field.raw_data, field.process_errors = field.object_data, [], []
+    field.validators = []
+    # The value may not be an option anymore, e.g. a currency of the settings
+    field.validate_choice = False
+    # A select and a checkbox have no read only state, so they are disabled (not sent)
+    state = 'disabled' if isinstance(field, (wtforms.SelectField, wtforms.BooleanField)) \
+        else 'readonly'
+    field.render_kw = { **(field.render_kw or {}), state: True }
+    # An example in an empty field that nobody fills would look like its value
+    field.render_kw.pop('placeholder', None)
+
 def choices(options) -> list:
     """ Return the options of a SelectField, RadioField, or SelectMultipleField from tuples of
     (value, label), e.g. the items of a dictionary of names, or of (value, label, attributes of the

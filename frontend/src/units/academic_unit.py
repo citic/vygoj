@@ -169,6 +169,16 @@ class UnitRow(typing.NamedTuple):
     # Its level in the tree, 0 for the institution
     level: int
 
+def has_same_name(name: str, parent_id: int | None, unit_id: int = None) -> bool:
+    """ Return whether a unit inside the one of the given id, or an institution without it, has the
+    name, without regard to case, other than the unit of the last id, which is changing """
+    same_name = db.select(AcademicUnit.id).where(AcademicUnit.parent_id.is_(None)
+        if parent_id is None else AcademicUnit.parent_id == parent_id,
+        db.func.lower(AcademicUnit.name) == db.func.lower(name))
+    if unit_id is not None:
+        same_name = same_name.where(AcademicUnit.id != unit_id)
+    return db.session.scalar(same_name.limit(1)) is not None
+
 def institutions() -> list:
     """ Return the institutions, the units without parent, by their names """
     return db.session.scalars(db.select(AcademicUnit).where(AcademicUnit.parent_id.is_(None))
