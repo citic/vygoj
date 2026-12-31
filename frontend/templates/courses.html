@@ -108,7 +108,7 @@
 {%- endif %}
 {%- endif %}
 {%- for plan in it.plans %}
-{{- plan_macros.plan_panel(plan, it.selected_list == plan.id, it.attempt_states) }}
+{{- plan_macros.plan_panel(plan, it.selected_list == plan.id, it.attempt_states, it.days) }}
 {%- endfor %}
             {#- The courses where the user is enrolled, each one with the section that they see, the
                 next one, if any, and their progress. Who takes two sections at once has both below

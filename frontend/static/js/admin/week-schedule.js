@@ -1,24 +1,12 @@
 import _ from '../i18n.js';
-import transposeButton from '../transpose-button.js';
+import WeekGrid, { overlap } from '../week-grid.js';
 
-// The keys of localStorage with the kinds of courses that the schedule shows, separated by spaces,
-// whether the user folded it (yes), and where its days are (rows, the first ones, or columns), the
-// same ones for every offer
-const PARTS_KEY = 'offers/schedule/parts';
-const FOLDED_KEY = 'offers/schedule/folded';
-const DAYS_KEY = 'offers/schedule/days';
+// The start of the keys of localStorage of the schedule, the same ones for every offer, and the one
+// with the kinds of courses that it shows, separated by spaces
+const KEY = 'offers/schedule';
+const PARTS_KEY = `${KEY}/parts`;
 // The kinds that show until the user chooses others: the ones that should not clash
 const DEFAULT_PARTS = 'neighbors corequisites';
-// The hours that the schedule has at least, which other lessons extend
-const FIRST_HOUR = 7;
-const LAST_HOUR = 21;
-
-// Returns the hour of the minutes since midnight, e.g. 9:00, as the schedules of the sections
-const timeOf = (minutes) => `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
-
-// Whether two lessons, [day, start, end], are at the same time at some moment
-const overlap = ([day, start, end], [otherDay, otherStart, otherEnd]) => day === otherDay
-  && start < otherEnd && otherStart < end;
 
 // Whether a lesson of the section is at the same time as one of each of the others, so a student
 // who takes it can take none of them. A section without lessons, e.g. a virtual one, clashes with
@@ -36,13 +24,7 @@ const nameOf = (course, section) => `${course.code} ${section?.number ?? course.
 // corequisites. The server tells them in each answer (offers/week_schedule.py). It marks the
 // lessons that clash with the chosen ones, and warns about the neighbors whose sections clash all,
 // since a student cannot take both courses
-export default class WeekSchedule {
-  // The part of the page with the views of the offer, HTMLElement, and the schedule inside it,
-  // which the server answers again after each change
-  section;
-
-  element;
-
+export default class WeekSchedule extends WeekGrid {
   // The courses of the offer, by their ids: Map<number, { id, code, name, neighbors: number[],
   // corequisites: number[], sections: { id, number, details, lessons: number[][] }[] }>
   courses = new Map();
@@ -52,80 +34,32 @@ export default class WeekSchedule {
   chosen = null;
 
   constructor(section) {
-    this.section = section;
+    super(section, KEY);
   }
 
   start() {
+    super.start();
     this.section.addEventListener('click', ({ target }) => {
-      const button = target.closest('.week_schedule button');
-      if (button?.dataset.part) {
+      const button = target.closest('.week_schedule [data-part]');
+      if (button) {
         button.setAttribute('aria-pressed', button.ariaPressed !== 'true');
         window.localStorage.setItem(PARTS_KEY, this.parts().join(' '));
         this.show();
-      } else if (button?.matches('.transpose')) {
-        this.transpose();
-      } else if (button) {
-        window.localStorage.setItem(FOLDED_KEY, button.ariaExpanded === 'true' ? 'yes' : '');
-        this.fold();
       }
     });
   }
 
   // Prepares the schedule that the section has now, for the course or section that was chosen
   setup() {
-    this.element = this.section.querySelector('.week_schedule');
-    this.courses = new Map(JSON.parse(this.element.dataset.courses)
-      .map((course) => [course.id, course]));
+    const { courses } = this.section.querySelector('.week_schedule').dataset;
+    this.courses = new Map(JSON.parse(courses).map((course) => [course.id, course]));
+    super.setup([...this.courses.values()].flatMap(({ sections }) => sections)
+      .flatMap(({ lessons }) => lessons));
     const parts = (window.localStorage.getItem(PARTS_KEY) ?? DEFAULT_PARTS).split(' ');
     this.element.querySelectorAll('[data-part]').forEach((button) => {
       button.setAttribute('aria-pressed', parts.includes(button.dataset.part));
     });
-    this.element.hidden = false;
-    this.setHours();
-    this.orient();
-    this.fold();
     this.show();
-  }
-
-  // Shows only the title if the user folded the schedule
-  fold() {
-    const isFolded = window.localStorage.getItem(FOLDED_KEY) === 'yes';
-    this.element.querySelector('h4 button').setAttribute('aria-expanded', !isFolded);
-    this.element.querySelector('.week').hidden = isFolded;
-  }
-
-  // Puts the days in the rows or in the columns, as the user chose, with the button that transposes
-  // them in the corner
-  orient() {
-    const inColumns = window.localStorage.getItem(DAYS_KEY) === 'columns';
-    this.element.dataset.days = inColumns ? 'columns' : 'rows';
-    this.element.querySelector('.corner').replaceChildren(transposeButton(inColumns
-      ? _('Show the days in the rows') : _('Show the days in the columns')));
-  }
-
-  // Puts the days in the columns and the hours in the rows, or the other way around, and keeps the
-  // focus on the button
-  transpose() {
-    window.localStorage.setItem(DAYS_KEY, this.element.dataset.days === 'rows' ? 'columns' : 'rows');
-    this.orient();
-    this.element.querySelector('.transpose').focus();
-  }
-
-  // Gives the days the hours of all the lessons of the offer, so choosing others does not move them
-  setHours() {
-    const times = [...this.courses.values()].flatMap(({ sections }) => sections)
-      .flatMap(({ lessons }) => lessons);
-    this.firstHour = Math.min(FIRST_HOUR, ...times.map(([, start]) => Math.floor(start / 60)));
-    this.lastHour = Math.max(LAST_HOUR, ...times.map(([, , end]) => Math.ceil(end / 60)));
-    const count = this.lastHour - this.firstHour;
-    const hours = Array.from({ length: count }, (_value, index) => {
-      const hour = document.createElement('span');
-      hour.className = 'hour';
-      hour.textContent = timeOf((this.firstHour + index) * 60);
-      return hour;
-    });
-    this.element.style.setProperty('--hours', count);
-    this.element.querySelector('.hours').replaceChildren(...hours);
   }
 
   // What shows ------------------------------------------------------------------------------------
@@ -163,12 +97,9 @@ export default class WeekSchedule {
       // The chosen course shows all its sections
       this.element.querySelector('[data-part="same"]').disabled = !section;
       const shown = this.shownSections(course, sections);
-      const lessons = WeekSchedule.lessonsOf(shown, sections);
-      this.element.querySelectorAll('.day').forEach((day) => {
-        const number = Number(day.dataset.day);
-        this.showDay(day, lessons.filter(({ time }) => time[0] === number));
-      });
-      this.showUnscheduled(shown);
+      this.showLessons(WeekSchedule.lessonsOf(shown, sections), shown
+        .filter((item) => !item.section.lessons.length)
+        .map((item) => nameOf(item.course, item.section)));
       this.showClashes(course, section, sections);
     }
   }
@@ -192,8 +123,8 @@ export default class WeekSchedule {
     return [...shown.values()];
   }
 
-  // The lessons of the shown sections, { time: number[], name, details, kind: string, isClash:
-  // boolean }[]. The ones that clash belong to sections that nobody can take with the chosen ones
+  // The lessons of the shown sections, as the ones of WeekGrid. The ones that clash belong to
+  // sections that nobody can take with the chosen ones
   static lessonsOf(shown, chosen) {
     const times = chosen.flatMap(({ lessons }) => lessons);
     return shown.flatMap(({ course, section, kind }) => {
@@ -207,57 +138,6 @@ export default class WeekSchedule {
         isClash: mayClash && times.some((other) => overlap(time, other)),
       }));
     });
-  }
-
-  // Shows the lessons in the row or column of a day. Each one takes the first line where no other
-  // one is at its time, the chosen ones first, but narrow pages and screen readers read them by
-  // their hours
-  showDay(day, lessons) {
-    const lines = [];
-    const items = lessons.map((lesson) => {
-      const free = lines.findIndex((line) => !line.some((other) => overlap(lesson.time, other)));
-      const line = free < 0 ? lines.length : free;
-      (lines[line] ??= []).push(lesson.time);
-      return { start: lesson.time[1], item: this.lessonItem(lesson, line) };
-    });
-    day.style.setProperty('--lines', Math.max(lines.length, 1));
-    day.querySelector('.day_lessons').replaceChildren(...items.sort((a, b) => a.start - b.start).map(({ item }) => item));
-  }
-
-  // Returns the element of a lesson, HTMLLIElement, in a line of its day
-  lessonItem({
-    time: [, start, end], name, details, kind, isClash,
-  }, line) {
-    const item = document.createElement('li');
-    item.className = 'week_lesson';
-    item.dataset.kind = kind;
-    item.toggleAttribute('data-clash', isClash);
-    const place = (minutes) => (minutes / 60 - this.firstHour) / (this.lastHour - this.firstHour);
-    item.style.setProperty('--start', place(start));
-    item.style.setProperty('--end', place(end));
-    item.style.setProperty('--line', line);
-    const texts = Object.entries({
-      time: `${timeOf(start)}-${timeOf(end)}`,
-      name,
-      clash: isClash ? _('Clash') : '',
-      details,
-    }).filter(([, text]) => text);
-    item.title = texts.map(([, text]) => text).join(' · ');
-    texts.forEach(([type, text]) => {
-      const span = document.createElement('span');
-      span.className = type;
-      span.textContent = text;
-      item.append(span, ' ');
-    });
-    return item;
-  }
-
-  // Names the sections that would show if they had lessons
-  showUnscheduled(shown) {
-    const names = shown.filter(({ section }) => !section.lessons.length)
-      .map(({ course, section }) => nameOf(course, section));
-    this.element.querySelector('.unscheduled').textContent = names.length
-      ? _('Without schedule: %(sections)s', { sections: names.join(', ') }) : '';
   }
 
   // Warns who manages the unit about the neighbors that no student can take with the chosen

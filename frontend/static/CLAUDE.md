@@ -212,7 +212,9 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
 - `js/<page>/<page>.js`: one module per page (`problem/`, `course/`, `courses/` for the home page,
   `page/` for the pages of courses, `user/`). The home page of a student also has the grids of their
   study plans (`CurriculumGrid` below, `templates/student_plan_macros.html`), whose colors tell the
-  state of each course (`data-state`, `css/student-plan.css`), not its unit. `course/course.js` opens the version of the course
+  state of each course (`data-state`, `css/student-plan.css`), not its unit, and below each plan
+  `StudentSchedule` (`courses/student-schedule.js`), the `WeekGrid` with the lessons of the student in
+  a term, the one of the attempt (`data-attempt`) that they press in the plan. `course/course.js` opens the version of the course
   that the professor chooses below its header, the last one or the one of a section
   (`section_choice`), at the same position of the page, and selects the tab of the course page,
   Exercises, Concepts, or Others, by the fragment of the URL (`#concepts`, `#concept=<code>`,
@@ -259,9 +261,8 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   tables of the professors (`templates/professor_macros.html`), which the server answers again after
   each change. `WeekSchedule` (`js/admin/week-schedule.js`) is the schedule of the week of the
   section or course that the user chooses in `OfferedSections`, with the lessons of its neighbors and
-  corequisites and their clashes, from the `data-courses` that the server answers, and with the
-  days in its rows or columns (`data-days`), which `transposeButton()` (`js/transpose-button.js`)
-  changes, as in the tables of the progress of a section. `ProfessorSearch` (`js/admin/professor-search.js`) is the `HeadSearch` of a new professor,
+  corequisites and their clashes, from the `data-courses` that the server answers, a `WeekGrid`
+  (below). `ProfessorSearch` (`js/admin/professor-search.js`) is the `HeadSearch` of a new professor,
   which also tells their base unit to the form, and `ProfessorFilter` (`js/admin/professor-filter.js`)
   the search that filters both tables, which stays after a change. `PlanStudents`
   (`js/admin/plan-students.js`) is the tab of the students of the study plans
@@ -285,6 +286,11 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   the requisites and corequisites of each course, in an SVG image over the boxes, from the ids that
   they have (`data-requisites`, `data-corequisites`, `data-late`), and highlights the ones of the
   course under the pointer or with the focus (`data-linked`) (see "Requisites" there).
+- `js/week-grid.js`: `WeekGrid`, the schedule of a week (`templates/week_schedule_macros.html`,
+  `css/week-schedule.css`), which draws the lessons that the classes that extend it choose, folds,
+  and has the days in its rows or columns (`data-days`), which `transposeButton()`
+  (`js/transpose-button.js`) changes, as in the tables of the progress of a section. Extend it, and
+  call its macro, for another schedule (see "Week schedule" in `design/readme.adoc`).
 - `js/tree-table.js`: `TreeTable`, a table whose rows are a tree (`data-level`), where the titles
   fold the rows inside them and the header all of them, with the folded ones in `localStorage`, and
   its styles, `css/tree-table.css` (`tree_table` class): the contents of a course and the degrees

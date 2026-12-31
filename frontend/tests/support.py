@@ -15,6 +15,7 @@ import flask
 import flask.testing
 import itsdangerous
 import requests
+import sqlalchemy
 import urllib3
 
 import vyg
@@ -727,6 +728,21 @@ def cells(response, name: str, tag: str = 'td') -> list:
     pattern = rf'<{tag} [^>]*class="?{name}"?[^>]*>(.*?)</{tag}>'
     return [html.unescape(re.sub('<[^>]*>', '', text)).strip()
         for text in re.findall(pattern, response.text, re.DOTALL)]
+
+def count_queries(app: flask.Flask, request) -> int:
+    """ Return the number of statements that the database runs in the call of the function, which
+    sends a request """
+    statements = []
+    def keep(*args):
+        statements.append(args[2])
+    with app.app_context():
+        engine = db.engine
+    sqlalchemy.event.listen(engine, 'before_cursor_execute', keep)
+    try:
+        request()
+    finally:
+        sqlalchemy.event.remove(engine, 'before_cursor_execute', keep)
+    return len(statements)
 
 # Lists of courses of the home page, in the order of the page
 COURSE_LISTS = ('prepared_courses', 'taught_courses', 'coordinated_courses', 'enrolled_courses',

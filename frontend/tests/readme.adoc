@@ -255,7 +255,7 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | The grades of the students of a study plan in its courses (#256): the courses of the table, with the ones of the emphases once and the electives that somebody took, the last grade of each student, the sections that count, also the deleted ones, and the ones that do not, when a course is passed, and who sees the grades.
 
 | `test_student_plan.py`
-| The study plans of a student in their home page (#256): the state of each course, the requisites and corequisites that they lack, the times that they took a course, also two at once, the emphasis that shows, who sees the plans, and the list of the free courses.
+| The study plans of a student in their home page (#256): the state of each course, the requisites and corequisites that they lack, the times that they took a course, also two at once, the emphasis that shows, the terms of their schedule and the one that it shows at first, who sees the plans, and the list of the free courses.
 
 | `test_requisites.py`
 | The texts of the requisites of the courses of the study plans (#246): how they are read, in both languages, and written, and the codes that they cannot have.
@@ -517,7 +517,7 @@ The tests of the client are in `browser/` (<<browser>>):
 | The table of the grades of the students of a study plan (#256): the averages, weighed by the credits and without the courses in progress, the titles of the cells, the search by student or course, and the orientation, which a change of a student keeps.
 
 | `browser/test_student_plan.py`
-| The study plans of a student in their home page (#256): the tabs of the plans, which the browser remembers, and of the times that they took a course, the arrows, the button that enters the course, the emphases, and a phone.
+| The study plans of a student in their home page (#256): the tabs of the plans, which the browser remembers, and of the times that they took a course, the arrows, the button that enters the course, the emphases, the schedule of the current term and of the one of a previous section, its place at the bottom of a wide window, and a phone.
 
 | `browser/test_degrees.py`
 | The degrees in the page of a unit (#246): its tabs, the forms that float over the table, with the values of their rows, the keyboard, the focus, the errors of the server and of the network, and a phone, the degrees that fold, which the browser remembers, the confirmations, the free courses, whose degree comes and goes with its plans, and the page of the head of the unit.

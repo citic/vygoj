@@ -1,0 +1,24 @@
+{#- The schedule of a week, which the scripts that extend static/js/week-grid.js fill with lessons: a
+    row per day, or a column if the user transposes it, whose lessons are in the scale of the hours
+    (css/week-schedule.css). The offer of an academic unit has one (offered_section_macros.html),
+    and so does each study plan of a student (student_plan_macros.html). It takes the id of its
+    title, the names of the days (day_names()), and the attribute with the data of its script. The
+    call block goes above the days #}
+{%- macro week_schedule(id, days, data) %}
+              <section class="week_schedule"{{ data }} aria-labelledby="{{ id }}" hidden>
+                <h4 id="{{ id }}"><button type="button" aria-expanded="true">{{ _('Weekly schedule') }}</button> <output class="chosen_name"></output></h4>
+                <div class="week">
+{{- caller() }}
+                  <div class="week_grid">
+                    <div class="corner"></div>
+                    <div class="hours" aria-hidden="true"></div>
+                    <ol class="days">
+{%- for day in days %}
+                      <li class="day" data-day="{{ loop.index }}"><h5>{{ day }}</h5><ul class="day_lessons" aria-label="{{ day }}"></ul></li>
+{%- endfor %}
+                    </ol>
+                  </div>
+                  <p class="unscheduled"></p>
+                </div>
+              </section>
+{%- endmacro %}

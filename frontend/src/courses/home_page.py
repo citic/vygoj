@@ -8,6 +8,7 @@ from courses.course_controller import CourseController
 from courses.course_section import CourseSection, Enrollment, current_section, section_code
 from courses.instructor import load_instructors
 from courses.repo_course import RepoCourse
+from courses.section_schedule import day_names
 from courses.section_team import add_teams, coordinated_sections
 from courses.student_sections import StudentSections
 from students.student_plan import ATTEMPT_STATES, student_plans
@@ -98,6 +99,7 @@ def get_index():
         # The study plans of the careers of the user (StudentPlan), each one in a tab
         'plans': plans,
         'attempt_states': ATTEMPT_STATES,
+        'days': day_names(),
         # Cards of the courses of each list. The ones of the professors are None for others
         **lists, **({} if professor else dict.fromkeys(('prepared_courses', 'taught_courses'))),
         # The grade of the user in each of the courses where they are enrolled, in the section of

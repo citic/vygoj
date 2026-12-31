@@ -340,6 +340,12 @@
       var(--box-color);
   }
 
+  /* The course that the schedule of the week shows (week-schedule.css) */
+  & .course[data-chosen] .box:where(:not(.floating_form *)) {
+    border-color: var(--unit-color);
+    box-shadow: 0 0 0 1px var(--unit-color), 0 2px 6px rgb(0 0 0 / 25%);
+  }
+
   & .electives .needs {
     display: block;
     grid-column: 1 / -1;

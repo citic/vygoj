@@ -8,7 +8,6 @@ import re
 from urllib.parse import parse_qsl, urlsplit
 
 import pytest
-import sqlalchemy
 
 import conftest
 import support
@@ -356,17 +355,10 @@ def test_queries_do_not_grow_with_the_students(client, professor, make_user, cou
     client.login(professor)
     def queries() -> int:
         """ Return the number of statements that the page runs """
-        statements = []
-        def count(*args):
-            statements.append(args[2])
-        with app.app_context():
-            engine = db.engine
-        sqlalchemy.event.listen(engine, 'before_cursor_execute', count)
-        try:
+        def open_page():
+            """ Open the page of the section """
             assert client.get(f'/section/{section_id}').status_code == 200
-        finally:
-            sqlalchemy.event.remove(engine, 'before_cursor_execute', count)
-        return len(statements)
+        return support.count_queries(app, open_page)
     def enroll(name: str):
         """ Enroll a new student with a grade """
         user = make_user(name)

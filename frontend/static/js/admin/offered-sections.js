@@ -138,16 +138,15 @@ export default class OfferedSections extends EditableTree {
   // Schedule --------------------------------------------------------------------------------------
 
   // Shows in the schedule the section of the row of the element, or its course, or the tab that the
-  // course of its box shows. Other elements, and the slots of the plan, change nothing. The page
-  // scrolls if the schedule, which stays at the bottom of wide windows, covers the row or the box
+  // course of its box shows. Other elements, and the slots of the plan, change nothing. The row or
+  // the box is not left behind the schedule
   choose(element) {
     const item = element.closest('.section_list :is(tr, .course)[data-course]');
     if (item) {
       const { course, section } = item.dataset;
       this.schedule.choose(course, item.matches('tr') ? section : this.chosen.get(course));
       this.markChosen();
-      const { top } = this.schedule.element.getBoundingClientRect();
-      window.scrollBy(0, Math.max(item.getBoundingClientRect().bottom - top, 0));
+      this.schedule.uncover(item);
     }
   }
 

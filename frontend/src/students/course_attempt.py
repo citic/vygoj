@@ -31,6 +31,12 @@ class CourseAttempt:
         """ The section, or None if it was deleted """
         return self.data if isinstance(self.data, CourseSection) else None
 
+    @property
+    def id(self) -> str:
+        """ What tells the attempt from the other ones of its student in a page, e.g. section_12, or
+        grade_5 if the section was deleted """
+        return f'{"section" if self.section else "grade"}_{self.data.id}'
+
     def code(self) -> str:
         """ Return the code of the section, e.g. 2026b11002 """
         return section_code(self.section) if self.section else self.data.section_code
@@ -72,16 +78,18 @@ def course_index(courses: list) -> dict:
     course_taken() """
     return { key: course.id for course in courses for key in (course.id, bare_code(course.code)) }
 
-def attempts_of(user_ids, institution_id: int) -> list:
+def attempts_of(user_ids, institution_id: int, options: tuple = ()) -> list:
     """ Return the attempts of the users, given their ids or a query of them, in the courses of the
     institution of the given id, from the first one that started to the last. The sections that they
-    withdrew from, and the ones of the free courses, which are of no study plan, are left out """
+    withdrew from, and the ones of the free courses, which are of no study plan, are left out. The
+    options of the query load what the caller needs of all the sections at once """
     enrolled = db.session.execute(db.select(Enrollment.user_id, CourseGrade.grade, CourseSection)
         .join(CourseSection, CourseSection.id == Enrollment.section_id)
         .outerjoin(CourseGrade, db.and_(CourseGrade.section_id == Enrollment.section_id,
             CourseGrade.user_id == Enrollment.user_id))
         .where(Enrollment.user_id.in_(user_ids), Enrollment.is_active(),
-            CourseSection.institution_id == institution_id, CourseSection.is_free.is_(False)))
+            CourseSection.institution_id == institution_id, CourseSection.is_free.is_(False))
+        .options(*options))
     deleted = db.session.scalars(db.select(CourseGrade).where(CourseGrade.user_id.in_(user_ids),
         CourseGrade.section_id.is_(None), CourseGrade.institution_id == institution_id))
     attempts = [*(CourseAttempt(*row) for row in enrolled),

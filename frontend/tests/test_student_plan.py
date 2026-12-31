@@ -1,9 +1,10 @@
 """ The study plans of a student in their home page (#256): the state of each course, with the times
-that they took it, the requisites that they lack, the emphasis that shows, who sees the plans, and
-the list of the free courses. The grid of the page is in tests/browser/test_student_plan.py. See
-"Study plans of a student" in design/readme.adoc """
+that they took it, the requisites that they lack, the emphasis that shows, the schedule of their
+terms, who sees the plans, and the list of the free courses. The grid and the schedule of the page
+are in tests/browser/test_student_plan.py. See "Study plans of a student" in design/readme.adoc """
 import datetime
 import html
+import json
 import re
 
 import pytest
@@ -163,6 +164,108 @@ def test_two_sections_at_once(client, school, course_repo):
     assert panel.count('/course/CI0112') == 1 and '/section/1/enter' in panel
     assert client.post('/section/1/enter').location.endswith('/course/CI0112')
     assert '/section/2/enter' in client.get('/').text.partition('</ol>')[0]
+
+# Schedule -----------------------------------------------------------------------------------------
+
+def schedule(client) -> dict | None:
+    """ Return the data of the schedule of the plan 1 in the home page, or None without it """
+    found = re.search(r"data-schedule='([^']*)'", client.get('/').text)
+    return found and json.loads(html.unescape(found[1]))
+
+def term_courses(data: dict) -> dict:
+    """ Return the codes of the courses of each term of the schedule, as {name: [codes]} """
+    codes = { attempt['id']: attempt['code'] for attempt in data['attempts'] }
+    return { term['name']: [codes[id_] for id_ in term['attempts']] for term in data['terms'] }
+
+def shown_name(data: dict) -> str:
+    """ Return the name of the term that the schedule shows at first """
+    return data['terms'][data['shown']]['name']
+
+def test_schedule_of_the_terms(client, school, make_user):
+    """ The schedule has the lessons of each term where the student took courses, also the ones that
+    their plan does not have, and starts with the current one. Only the professors with a public
+    name show, and the sections that the student withdrew from do not """
+    client.login(school['student'])
+    assert schedule(client) is None
+    support.add_degree(app, school['unit'], code='4208', plans=[{ 'code': '09',
+        'start_year': 2017 }])
+    support.add_plan_courses(app, 2, [('MA-1001', 'Cálculo', 3, 1)])
+    ana = make_user('ana', roles=['professor'], fullname='Ana Mora')
+    nameless = make_user('nameless', roles=['professor'], fullname='')
+    failed = take(school, 2020, 'CI-0112', 30, schedule='L 7-8:50')
+    current = take(school, TODAY.year, 'CI-0112', None, schedule='K-V 9-10:50', number=2,
+        room='Lab 1', professors=(ana, nameless))
+    school['offers'][TODAY.year] = support.add_offer(app, 2, year=TODAY.year, term='I')
+    take(school, TODAY.year, 'MA-1001', None)
+    withdrawn = take(school, 2020, 'CI-0113', None, schedule='L 9-11')
+    with app.app_context():
+        db.session.execute(db.update(Enrollment).where(Enrollment.section_id == withdrawn)
+            .values(withdrawn_at=now()))
+        db.session.commit()
+    data = schedule(client)
+    assert term_courses(data) == { '2020-I': ['CI-0112'],
+        f'{TODAY.year}-I': ['CI-0112', 'MA-1001'] }
+    assert shown_name(data) == f'{TODAY.year}-I'
+    attempts = { attempt['id']: attempt for attempt in data['attempts'] }
+    assert attempts[f'section_{current}'] == { 'id': f'section_{current}', 'code': 'CI-0112',
+        'number': '002', 'details': 'Ana Mora · Lab 1 · In person', 'state': 'current',
+        'state_name': 'Course in progress', 'lessons': [[2, 540, 650], [5, 540, 650]] }
+    assert attempts[f'section_{failed}']['state'] == 'failed'
+    # The tabs of the course have the ids of the schedule
+    assert re.findall(r'data-attempt="?(\w+)', client.get('/').text) == [f'section_{failed}',
+        f'section_{current}']
+
+@pytest.mark.parametrize('periods, shown', [
+    # The last one in progress, though another one follows
+    ([(-400, -300), (-20, 20), (30, 90)], '2002-I'),
+    # Between two terms, the next one, or else the last one
+    ([(-400, -300), (-200, -100), (30, 90), (200, 300)], '2003-I'),
+    ([(-400, -300), (-200, -100)], '2002-I')])
+def test_term_that_shows_at_first(client, school, periods, shown):
+    """ The schedule starts with the term that the student takes now, or the nearest one """
+    for year, (start, end) in enumerate(periods, 2001):
+        take(school, year, 'CI-0112', None, start_date=TODAY + start * DAY,
+            end_date=TODAY + end * DAY)
+    client.login(school['student'])
+    assert shown_name(schedule(client)) == shown
+
+def test_sections_without_a_term(client, school):
+    """ An annual section is in the terms that share days with it, or else in its year. It does not
+    make current a term that ended """
+    dates = { 'start_date': datetime.date(2021, 3, 1), 'end_date': datetime.date(2021, 11, 30) }
+    take(school, 2021, 'CI-0112', 80, term='', **dates)
+    client.login(school['student'])
+    assert term_courses(schedule(client)) == { '2021': ['CI-0112'] }
+    take(school, 2021, 'CI-0113', 80)
+    take(school, 2021, 'CI-0114', 80, term='II', start_date=datetime.date(2021, 8, 1),
+        end_date=datetime.date(2021, 11, 30))
+    take(school, 2022, 'CI-0115', 80)
+    assert term_courses(schedule(client)) == { '2021-I': ['CI-0113', 'CI-0112'],
+        '2021-II': ['CI-0114', 'CI-0112'], '2022-I': ['CI-0115'] }
+
+def test_schedule_of_a_deleted_section(client, school):
+    """ A deleted section stays in its term, without lessons, which its grade does not keep """
+    section_id = take(school, 2020, 'CI-0112', 80, schedule='L 7-8:50')
+    with app.app_context():
+        db.session.delete(db.session.get(CourseSection, section_id))
+        db.session.commit()
+    client.login(school['student'])
+    data = schedule(client)
+    assert term_courses(data) == { '2020-I': ['CI-0112'] }
+    [attempt] = data['attempts']
+    assert (attempt['number'], attempt['lessons'], attempt['state']) == ('001', [], 'passed')
+
+def test_queries_do_not_grow_with_the_sections(client, school, make_user):
+    """ The schedule loads the lessons and professors of all the sections at once """
+    professors = [make_user(f'professor{number}', roles=['professor'], fullname=f'P {number}')
+        for number in range(3)]
+    client.login(school['student'])
+    take(school, 2015, 'CI-0112', 30, schedule='L 7-9', professors=professors[:1])
+    schedule(client) # The first request may load what the worker keeps
+    few = support.count_queries(app, lambda: schedule(client))
+    for year, professor in zip((2016, 2017), professors[1:]):
+        take(school, year, 'CI-0112', 30, schedule='L 7-9', professors=(professor,))
+    assert few and support.count_queries(app, lambda: schedule(client)) == few
 
 # Free courses -------------------------------------------------------------------------------------
 

@@ -1,22 +1,27 @@
 """ How a user advances in the study plans where they are a student (#256), for their home page: the
 curriculum of each plan (degrees/curriculum.py), whose courses have a box for each time that they
-took them (students/course_attempt.py), or tell whether they may take them. The page shows only the
-ones of the logged user. See "Study plans of a student" in design/readme.adoc """
+took them (students/course_attempt.py), or tell whether they may take them, and the schedule of the
+week of the student in each term. The page shows only the ones of the logged user. See "Study plans
+of a student" and "Schedule of a student" in design/readme.adoc """
 import collections
 import dataclasses
 
 import flask
 from flask_babel import lazy_gettext
+from sqlalchemy.orm import joinedload
 
 from courses.concept_assessment import grade_text
+from courses.course_section import CourseSection
 from degrees.curriculum import Curriculum
 from degrees.degree import StudyPlan
 from degrees.plan_course import PlanCourse, bare_code
 from degrees.plan_emphasis import PlanEmphasis
 from degrees.requisites import all_codes, parse_requisites
+from offers.week_schedule import section_view
 from students.course_attempt import (CURRENT, FAILED, PASSED, UNGRADED, CourseAttempt,
     attempts_by_course, attempts_of)
 from students.plan_student import plans_of
+from students.student_term import shown_term, student_terms
 
 # States of a course that the student has not taken: they passed its requisites, or lack some of
 # them. A slot, e.g. OPT-, is not a course, and has no state
@@ -69,6 +74,8 @@ class StudentPlan:
         self.boxes = { item.id: self.box(item) for item in curriculum.items }
         self.passed_credits = min(self.curriculum['credits'], sum(item.credits
             for item in curriculum.items if item.course and PASSED in self.states_of(item.code)))
+        self.schedule = self.week_schedule(attempts, { attempt: item.code
+            for item in curriculum.plan_items for attempt in self.of_course(item) })
 
     def of_course(self, item: PlanCourse) -> list:
         """ Return the attempts of the student in the course of the plan """
@@ -121,10 +128,38 @@ class StudentPlan:
         section = attempt.section
         student = section and self.students.get(section.course_name)
         may_enter = student is not None and section in student.at_once
-        return { 'when': attempt.short_code(), 'code': attempt.code(), 'state': attempt.state(),
+        return { 'id': attempt.id,
+            'when': attempt.short_code(), 'code': attempt.code(), 'state': attempt.state(),
             'grade': grade_text(attempt.grade), 'exact_grade': grade_text(attempt.grade, 2),
             'section': section if may_enter else None,
             'is_shown': may_enter and section == student.shown }
+
+    def week_schedule(self, attempts: list, codes: dict) -> dict | None:
+        """ Return what the schedule of the week of the student needs
+        (static/js/courses/student-schedule.js), given all their attempts in the institution, also
+        in courses that the plan does not have, and the codes of the ones of the plan: the attempts,
+        and the terms with the ids of theirs, and which one shows at first. None without them """
+        terms = student_terms(attempts)
+        if not terms:
+            return None
+        return { 'attempts': [lessons_view(attempt, codes.get(attempt)) for attempt in attempts],
+            'terms': [{ 'name': term.name, 'attempts': [attempt.id
+                for attempt in term.all_attempts()] } for term in terms],
+            'shown': terms.index(shown_term(terms)) }
+
+def lessons_view(attempt: CourseAttempt, code: str | None) -> dict:
+    """ Return an attempt for the schedule: its state, the code of its course, the given one of the
+    plan or else the one of the section, and the number, lessons, and details of the section, as in
+    the schedule of an offer. A deleted section has no lessons """
+    section, state = attempt.section, attempt.state()
+    if section is None:
+        view = { 'number': attempt.code()[-3:], 'details': '', 'lessons': [] }
+    else:
+        view = section_view(section,
+            [link for link in section.professor_links if link.user.has_public_name()])
+        code = code or section.offered_course and section.offered_course.code
+    return { **view, 'id': attempt.id, 'code': code or attempt.data.course_name, 'state': state,
+        'state_name': str(ATTEMPT_STATES[state][1]) }
 
 def lacking_codes(requisites: str, has_course) -> list:
     """ Return the codes of the requisites of the text that the student lacks, given a function that
@@ -137,9 +172,11 @@ def student_plans(user_id: int, students: list) -> list:
     """ Return the study plans where the user is a student (StudentPlan), with their courses, given
     their sections in each course (StudentSections) """
     plans, attempts = plans_of(user_id), {}
+    # What the schedule shows of each section
+    options = (*CourseSection.card_options(), joinedload(CourseSection.offered_course))
     for plan in plans:
         institution_id = plan.degree.institution_id
         if institution_id not in attempts:
-            attempts[institution_id] = attempts_of([user_id], institution_id)
+            attempts[institution_id] = attempts_of([user_id], institution_id, options)
     sections = { student.shown.course_name: student for student in students }
     return [StudentPlan(plan, attempts[plan.degree.institution_id], sections) for plan in plans]

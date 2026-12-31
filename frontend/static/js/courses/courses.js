@@ -2,6 +2,7 @@ import CurriculumGrid from '../admin/curriculum-grid.js';
 import '../components/tab-control.js';
 import { searchWords, setupPageFilter } from '../filter.js';
 import PagedList from '../paged-list.js';
+import StudentSchedule from './student-schedule.js';
 
 // Lists of courses of the home page
 
@@ -142,6 +143,13 @@ if (tabControl) {
 // The study plans of the user, whose grids are as the ones of the page of an academic unit
 document.querySelectorAll('.student_plan:has(.plan_grid)').forEach((plan) => {
   new CurriculumGrid(plan).setup();
+});
+
+// The schedules of the week below them, for the students who took some course
+document.querySelectorAll('.student_plan:has(.week_schedule)').forEach((plan) => {
+  const schedule = new StudentSchedule(plan);
+  schedule.setup();
+  schedule.start();
 });
 
 // Each section of the home page stays folded or unfolded as the user leaves it, by its id, because

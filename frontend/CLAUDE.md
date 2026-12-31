@@ -1007,8 +1007,11 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     in each course (`static/js/admin/plan-progress.js`), see "Grades of the students of the degrees"
     in `design/readme.adoc`.
   - `student_plan.py`: `StudentPlan`, a study plan in the home page of its student
-    (`templates/student_plan_macros.html`), with the state of each course (`ATTEMPT_STATES`) and the
-    requisites that they lack, see "Study plans of a student" in `design/readme.adoc`.
+    (`templates/student_plan_macros.html`), with the state of each course (`ATTEMPT_STATES`), the
+    requisites that they lack, and the schedule of the week of the student (`week_schedule()`), see
+    "Study plans of a student" and "Schedule of a student" in `design/readme.adoc`.
+  - `student_term.py`: `student_terms()`, the terms where a student took courses (`StudentTerm`),
+    with their attempts, and `shown_term()`, the one that their schedule shows at first.
   - `student_import.py`: `StudentImport`, the students of a CSV or TSV file as the plan would have
     them, read as the class lists (`courses/class_list.py`) and checked with `StudentForm`;
     `student_import_controller.py`: `StudentImportController`, which shows them first
@@ -1064,7 +1067,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     sections" in `design/readme.adoc`.
   - `week_schedule.py`: `week_schedule()`, the courses of the plan of an offer with their neighbors,
     the ones of the same term in an emphasis, their corequisites, and the lessons of their sections,
-    which the client draws. See "Week schedule" in `design/readme.adoc`.
+    which the client draws, and `section_view()`, a section with its lessons, which the schedule of
+    a student shares. See "Week schedule" in `design/readme.adoc`.
 - `src/repos/`: package with the git repos of the users (imported as `repos.git_repo`...).
   - `git_repo.py`: `GitRepo`, the operations on git repos shared by student repos and professor
     repos (commit files at the end of a branch, versions, read, archive, merge

@@ -676,6 +676,8 @@ The students of a degree see its study plan in a tab of their home page, once th
 
 Above the box there is a small tab for each time that the student took the course, with the term, e.g. `27a` for the first term of 2027, in the color of its result. The last one is open, and its _Enter_ button opens the course. Above the plan are the credits that they passed, and the links that choose the emphasis, if the plan has several.
 
+The _Weekly schedule_, below the plan, shows the lessons of all the sections of the student in the current term, with their professors, room, and level of virtuality. Between two terms, it shows the next one where they are enrolled, or else the last one that they took. To see another term, press the small tab of a course that they took in it, or its box: the lessons of that course stand out among the ones of the term, and the _Back_ button returns to the first one. The schedule also has the courses of the institution that are not in the plan, but not the open courses. It names at the end the sections whose lessons VygOJ does not know, because a professor offers them without the unit, or because they were deleted. As in the offers of the units (<<offers>>), its title folds it, and the button of its corner puts the days in the columns.
+
 The colors only inform the student: they do not stop them from enrolling. VygOJ knows only the courses that they took in it. A course that they passed in another way still shows as one that they have not taken.
 
 [[offers]]

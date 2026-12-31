@@ -1513,6 +1513,13 @@ msgstr "Tiempo promedio"
 msgid "Bachelor's degree"
 msgstr "Bachillerato"
 
+msgid "Back"
+msgstr "Volver"
+
+#, python-format
+msgid "Back to %(term)s"
+msgstr "Volver a %(term)s"
+
 msgid "Backend"
 msgstr "Backend"
 
@@ -7193,12 +7200,13 @@ msgstr ""
 " y entre ellas el carné, el nombre y el correo."
 
 msgid ""
-"The tabs of a course are the times that you took it. The requisites only "
-"inform you: enroll in your courses as your institution tells you."
+"The tabs of a course are the times that you took it. Press one to see "
+"your schedule of its term. The requisites only inform you: enroll in your"
+" courses as your institution tells you."
 msgstr ""
-"Las pestañas de un curso son las veces que lo ha llevado. Los requisitos "
-"son solo informativos: matricule sus cursos como lo indique su "
-"institución."
+"Las pestañas de un curso son las veces que lo ha llevado. Presione una "
+"para ver su horario de ese ciclo. Los requisitos son solo informativos: "
+"matricule sus cursos como lo indique su institución."
 
 #, python-format
 msgid ""
@@ -11162,4 +11170,17 @@ msgstr ""
 
 #~ msgid "Has not logged in yet"
 #~ msgstr "No ha ingresado todavía"
+
+#~ msgid ""
+#~ "The tabs of a course are the "
+#~ "times that you took it. The "
+#~ "requisites only inform you: enroll in"
+#~ " your courses as your institution "
+#~ "tells you."
+#~ msgstr ""
+#~ "Las pestañas de un curso son las"
+#~ " veces que lo ha llevado. Los "
+#~ "requisitos son solo informativos: matricule"
+#~ " sus cursos como lo indique su "
+#~ "institución."
 

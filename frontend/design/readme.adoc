@@ -949,6 +949,20 @@ The slots, e.g. `OPT-`, are not courses, and have no state, with a dashed border
 
 `src/courses/home_page.py` is apart from `course_controller.py` because the grades of the sections are calculated with the courses, so `course_grade.py` imports the latter.
 
+[[student_schedule]]
+==== Schedule of a student
+
+Below the plan, the schedule of the week has the lessons of all the sections of the student in a term, as the one of an offer (<<week_schedule>>), which shares its days, hours, and styles (`WeekGrid`). `StudentPlan.week_schedule()` gives the terms and their attempts in the `data-schedule` attribute, and `StudentSchedule` (`static/js/courses/student-schedule.js`) shows one of them, so choosing another one makes no request. A student who took no course has no schedule.
+
+* *Terms.* A term (`StudentTerm` of `src/students/student_term.py`) has the attempts in the sections of its year and name in the institution of the plan (`attempts_of()`), also in courses that the plan does not have, because their lessons take the time of the student too. The free courses and the sections that the student withdrew from are left out, as in the plan. A section without a term, e.g. an annual one, is in all the terms that share days with it, or else in one of its year.
+* *First term.* It is the last one in progress. Between two terms, it is the next one where the student is enrolled, or else the last one that they took (`shown_term()`). The title of the schedule names it, e.g. `2026-II`. A section without a term does not make current a term that ended.
+* *Choosing.* The tab of a time that the student took a course (`data-attempt`), or the box that it shows, chooses its section: the schedule goes to its term, its lessons stand out, and a button goes back to the first term. The courses that the student did not take change nothing. The focus of the keyboard alone does not either, unlike in the offers, since the schedule already has something to tell: the keys that press or move between the tabs do.
+* *Colors.* A lesson has the color of the state of its course, as its box, and its title names the state.
+* *Sections without lessons.* Only the units write the lessons of the sections, so the ones that the professors offer by themselves have none, nor the deleted ones, of which only the grade is left. The schedule names them. If no section of the term has lessons, it hides the days.
+* *Professors.* The lessons name only the ones with a public name (`has_public_name()`), as the header of a course.
+
+The browser remembers whether the student folded it (`home/schedule/folded`) and where its days are (`home/schedule/days`), apart from the ones of the offers.
+
 [[student_import]]
 ==== Import of students
 
@@ -1082,7 +1096,7 @@ The import is a `plan_offer` event of the activity log. The new sections have no
 [[week_schedule]]
 === Week schedule
 
-Below both views, the schedule of the week shows the lessons of the section that the user chose in them, or of all the sections of a course, together with the ones that should not be at the same time, so who makes the offer finds the clashes. `week_schedule()` (`src/offers/week_schedule.py`) gives the courses of the plan with their sections, the ones that the user sees, in the `data-courses` attribute of the fragment, and `WeekSchedule` (`static/js/admin/week-schedule.js`) draws them, so choosing another section makes no request.
+Below both views, the schedule of the week shows the lessons of the section that the user chose in them, or of all the sections of a course, together with the ones that should not be at the same time, so who makes the offer finds the clashes. `week_schedule()` (`src/offers/week_schedule.py`) gives the courses of the plan with their sections, the ones that the user sees, in the `data-courses` attribute of the fragment, and `WeekSchedule` (`static/js/admin/week-schedule.js`) chooses the ones that show, so choosing another section makes no request. It extends `WeekGrid` (`static/js/week-grid.js`), which draws the lessons in the days of `templates/week_schedule_macros.html`, with the styles of `static/css/week-schedule.css`. The schedule of a student (<<student_schedule>>) extends it too.
 
 * *Choosing.* A click in a row or in a box chooses its section, or its course in the row of a course or in the tab _C_. So does the focus of the keyboard, and the number of a section is a button for that in the table, also for who has no other buttons there. The focus of the pointer is ignored: it comes before the click, and the schedule would grow over the button before the click arrives. After a change, the section that was added or changed is the chosen one.
 * *Neighbors.* The courses of the plan in the same term as the chosen one, in an emphasis at least that has both (`share_students()`). A student who is up to date takes them at once. They are the ones of every emphasis, whichever the curriculum shows. The electives have no term, so they have no neighbors, nor do the slots, which are not courses, nor the service and free courses, whose levels nobody takes at once (<<service_courses>>).

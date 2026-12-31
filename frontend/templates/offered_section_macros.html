@@ -9,6 +9,7 @@
 {% import 'degree_macros.html' as degree_macros with context %}
 {% import 'macros.html' as macros %}
 {% import 'offer_macros.html' as offer_macros with context %}
+{% import 'week_schedule_macros.html' as schedule_macros %}
 
 {#- What the button that opens the form of a section has, in both views #}
 {%- macro edit_data(section, it) %} data-form="offered_section_form" data-url="{{ url_for('edit_offered_section', offer_id=it.offer.id, section_id=section.id, emphasis=it.emphasis_id) }}" data-values='{{ it.changeable[section.id]['values']|tojson }}' data-professors='{{ it.changeable[section.id].professors|tojson }}'
@@ -235,14 +236,13 @@
 {%- endmacro %}
 
 {#- The schedule of the week, which static/js/admin/week-schedule.js fills with the lessons of the
-    chosen course or section, and of the ones that the buttons show with it: a row per day, or a
-    column if the user transposes it, whose lessons are in the scale of the hours. Its courses and sections are in data-courses
-    (week_schedule() of offers/week_schedule.py). Only who manages the unit sees the warnings #}
+    chosen course or section, and of the ones that the buttons show with it. Its courses and
+    sections are in data-courses (week_schedule() of offers/week_schedule.py). Only who manages the
+    unit sees the warnings #}
 {%- macro week_schedule(it) %}
 {%- macro part(name, text, title) %}<button type="button" class="button small" data-part="{{ name }}" title="{{ title }}" aria-pressed="false">{{ text }}</button>{% endmacro %}
-              <section class="week_schedule" data-courses='{{ it.schedule|tojson }}' aria-labelledby="week_schedule_title" hidden>
-                <h4 id="week_schedule_title"><button type="button" aria-expanded="true">{{ _('Weekly schedule') }}</button> <output class="chosen_name"></output></h4>
-                <div class="week">
+{%- set data %} data-courses='{{ it.schedule|tojson }}'{% endset %}
+{%- call schedule_macros.week_schedule('week_schedule_title', it.days, data) %}
                   <p class="hint">{{ _('Choose a course or a section to see its lessons.') }}</p>
                   <div class="parts" role="group" aria-label="{{ _('Show also') }}">
 {{ part('same', _('Same course'), _('The other sections of the course')) }}
@@ -252,18 +252,7 @@
 {%- if it.can_edit %}
                   <ul class="clashes" aria-live="polite" aria-label="{{ _('Schedule clashes') }}"></ul>
 {%- endif %}
-                  <div class="week_grid">
-                    <div class="corner"></div>
-                    <div class="hours" aria-hidden="true"></div>
-                    <ol class="days">
-{%- for day in it.days %}
-                      <li class="day" data-day="{{ loop.index }}"><h5>{{ day }}</h5><ul class="day_lessons" aria-label="{{ day }}"></ul></li>
-{%- endfor %}
-                    </ol>
-                  </div>
-                  <p class="unscheduled"></p>
-                </div>
-              </section>
+{%- endcall %}
 {%- endmacro %}
 
 {#- The sections that professors offer by themselves, with the unit in their settings, of courses of
