@@ -628,7 +628,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     courses, which may include the file of each course (`{"include": "courses/progra1.yaml"}`,
     paths relative to the root, one level, `MAX_INCLUDES` files and `MAX_SIZE` bytes in all); the
     includes that cannot be used leave out their courses, and their errors go to the pull job
-    (`include_errors`). A course may include the file of its concept map, in the same limits
+    (`include_errors`). `ConfigIncludes` of `src/config_includes.py` reads the included files, also
+    the ones of a curriculum. A course may include the file of its concept map, in the same limits
     (`include_concept_maps()`), and one that cannot be used leaves the course without its map,
     with a warning.
   - `material_points.py`: the points and weights of the problems and pages of each version of a
@@ -1012,7 +1013,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `service_courses.py`: that rule (`service_units()`, `may_have()`, #252), and `career_courses()`,
     the careers that have the courses of a plan of service courses, only in the plans that are, or
     will be, in force, since visitors see them (see "Service courses" in `design/readme.adoc`).
-  - `plan_import.py`: `PlanImport`, the courses of a CSV or TSV file as a plan without courses would
+  - `plan_reader.py`: `PlanReader`, what the files that fill a plan share: the units, courses, and
+    emphases that they name, and the check of each course with `PlanCourseForm` (`check_form()`).
+  - `plan_import.py`: `PlanImport(PlanReader)`, the courses of a CSV or TSV file as a plan without courses would
     have them, each row checked with `PlanCourseForm`, so a new rule of the form is one of the file
     too, and a new field of a course needs its column; `plan_import_controller.py`:
     `PlanImportController`, which shows them first (`templates/plan_import.html`) and stores them
@@ -1026,6 +1029,22 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `curriculum_controller.py`: `CurriculumController`, the changes of the courses of a plan,
     logged as `plan_course`, which answer its curriculum, and the searches of the courses of the
     institution and of the units that teach them.
+- `src/outlines/`: package with the official programs of the courses (#262, imported as
+  `outlines.course_outline`...), see "Course outlines" in `design/readme.adoc`. Call them outlines
+  in the code, and _programa del curso_ in Spanish, never programs.
+  - `course_outline.py`: `CourseOutline` (`course_outlines` table), the versions of the outline of an
+    `InstitutionCourse`, each one in force from a term, and the one that is not published yet.
+  - `outline_content.py`: `read_content()`, the checks of its fields, whose errors stop the load, and
+    `outline_warnings()`, what it lacks, also the contents without objectives and the objectives
+    without contents. A new field goes to `OUTLINE_FIELDS`, `CHECKS`, and
+    `tools/schemas/outline.schema.json`. Its code, name, credits, and requisites are the ones of the
+    study plan: never store them in it.
+  - `curriculum_file.py`: `CurriculumFile(ConfigFile)`, the `curriculum.yaml` with the courses of a
+    plan and their outlines, from a repo or sent by the user. `curriculum_load.py`:
+    `CurriculumLoad(PlanReader)`, what it changes in its plan, and its storage;
+    `curriculum_load_controller.py`: `CurriculumLoadController`, which shows it first
+    (`templates/curriculum_load.html`) and stores it when the user confirms (see "Load of a
+    curriculum" in `design/readme.adoc`).
 - `src/students/`: package with the students of the degrees (#256, imported as
   `students.plan_student`...), see "Students of the degrees" in `design/readme.adoc`. Their student
   codes, names, and emails are personal data: only who manages the unit sees them, and never log

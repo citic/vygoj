@@ -330,8 +330,48 @@
   }
 }
 
+/* What the file of a curriculum changes in its study plan (curriculum_load.html): the courses without
+   changes, which most of them are, stand back */
+.curriculum_load {
+  & .change_state {
+    color: var(--warning);
+  }
+
+  & :is([data-state="new"] .plan_changes, [data-outline="new"] .outline_changes) .change_state {
+    color: var(--success);
+  }
+
+  & :is([data-state="same"] .plan_changes, [data-outline="same"] .outline_changes) .change_state {
+    color: var(--muted-text);
+  }
+
+  & :is(.changes, .warnings) {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  & .changes .field {
+    color: var(--muted-text);
+  }
+
+  & .changes del {
+    color: var(--muted-text);
+  }
+
+  & .changes ins {
+    text-decoration: none;
+  }
+
+  & .warnings li {
+    margin-top: 0.25rem;
+    padding-inline-start: 0.5rem;
+    border-inline-start: 3px solid var(--warning);
+  }
+}
+
 /* The table of the courses, students, or sections scrolls sideways in narrow pages */
-:is(.plan_import, .student_import, .section_import) {
+:is(.plan_import, .student_import, .section_import, .curriculum_load) {
   & :is(.course_list, .student_list, .section_list) {
     overflow-x: auto;
   }

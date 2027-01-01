@@ -1,0 +1,64 @@
+# Curriculum of a study plan, with the outlines of its courses: their official programs. Load it from
+# the page of the plan, in its academic unit. The courses and fields that it does not have stay as
+# they are in the plan, so it may have only some courses.
+#
+# In a git repository of yours, it is the file curriculum.yaml of the root, and each course, and each
+# concept map, may be in a file of its own, e.g.
+#   - include: curriculum/ci0113.yaml
+
+# The code of the plan
+plan: "420705"
+# The languages of the texts, the main one first
+locales: [es, en]
+
+courses:
+  - {code: CI-0110, name: Introducción a la Computación, credits: 4, term: 1}
+  - {code: CI-0112, name: Programación I, credits: 4, term: 2, requisites: CI-0110}
+  - {code: OPT-, name: Optativo, credits: 3, term: 4}
+
+  - code: CI-0113
+    name: Programación II
+    credits: 4
+    term: 3
+    requisites: CI-0112
+    corequisites: CI-0114
+    # Class hours per week: theory, practice, and laboratory
+    hours: {theory: 3, laboratory: 2}
+    # Paragraphs separated by blank lines, in Markdown
+    description:
+      es: |
+        En este curso se construyen programas de varias clases que resuelven problemas complejos.
+
+        Es la base de los cursos de diseño de software.
+      en: |
+        In this course, students build programs with several classes that solve complex problems.
+
+        It is the basis of the courses of software design.
+    general_objective:
+      es: Construir programas que resuelvan problemas complejos.
+      en: Build programs that solve complex problems.
+    # Specific objectives by their codes, in order
+    objectives:
+      reuse: {es: Reutilizar código mediante objetos., en: Reuse code with objects.}
+      test: {es: Probar las clases de un programa., en: Test the classes of a program.}
+    # The contents are the concept map of the course. Each topic tells the objectives that it
+    # contributes to, or else it has the ones of the topic that contains it
+    concept_map:
+      objects:
+        name: {es: Programación orientada a objetos, en: Object-oriented programming}
+        objectives: [reuse]
+        concepts:
+          class: {es: Clase, en: Class}
+          instance: {es: Instancia, en: Instance}
+        topics:
+          inheritance:
+            name: {es: Herencia, en: Inheritance}
+            concepts:
+              base_class: {es: Clase base, en: Base class}
+      testing:
+        name: {es: Pruebas, en: Testing}
+        objectives: [test]
+        concepts:
+          unit_test: {es: Prueba de unidad, en: Unit test}
+    references:
+      - "Stroustrup, B. (2013). *The C++ Programming Language*. 4th ed. Addison-Wesley."

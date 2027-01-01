@@ -178,6 +178,40 @@
           </div>
 {%- endmacro %}
 
+{#- The form that loads the curriculum of the plan, with the outlines of its courses
+    (CurriculumLoadController), from one of the repos of the user, the given ones, or from a file,
+    folded below the curriculum. The next page shows what it changes before it is loaded #}
+{%- macro load_form(plan, repos) %}
+            <details class="load_curriculum">
+              <summary><h4>{{ _('Load the curriculum and its course outlines') }}</h4></summary>
+              <p class="hint">{{ _('The file has the courses of the plan and their outlines, the official documents with their description, objectives, contents, and references. You see what it changes before you load it, and the outlines are not public until you publish them.') }}</p>
+{%-   if repos %}
+              <form class="from_repo" method="post" action="{{ url_for('load_curriculum', plan_id=plan.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <p class="repo">
+                  <label for="curriculum_repo">{{ _('From your repository') }}</label>
+                  <select id="curriculum_repo" name="repo_id">
+{%-     for repo in repos %}
+                    <option value="{{ repo.id }}">{{ repo.folder }}</option>
+{%-     endfor %}
+                  </select>
+{{- macros.review_button() }}
+                </p>
+              </form>
+{%-   endif %}
+              <form class="from_file" method="post" action="{{ url_for('load_curriculum', plan_id=plan.id) }}" enctype="multipart/form-data">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <p class="file">
+                  <label for="curriculum_file">{{ _('From a file') }}</label>
+                  <input type="file" id="curriculum_file" name="curriculum" accept=".yaml,.yml,.json" required aria-describedby="curriculum_file_hint">
+{{- macros.review_button() }}
+                </p>
+                <p class="hint" id="curriculum_file_hint">{{ _('A YAML or JSON file with the code of the plan and its courses. The courses and the data that it does not have stay as they are. In a repository, it is the file curriculum.yaml of its root, which may include others.') }}</p>
+                <p class="examples"><a class="button outline action small" href="/examples/curriculum.yaml" download>{{ _('YAML example') }}</a></p>
+              </form>
+            </details>
+{%- endmacro %}
+
 {#- The careers that have the service courses of the plan (CareerCourse), so the unit knows for which
     students it teaches each one #}
 {%- macro service_careers(careers) %}

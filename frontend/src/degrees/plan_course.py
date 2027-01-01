@@ -15,6 +15,7 @@ from db import db, is_id
 from degrees.degree import MAX_CODE_LENGTH, Degree, StudyPlan
 from degrees.plan_emphasis import PlanEmphasis, plan_course_emphases
 from degrees.requisites import MAX_REQUISITES_LENGTH, shown_requisites
+from outlines.course_outline import CourseOutline
 from units.academic_unit import AcademicUnit
 from units.unit_access import UnitAccess
 
@@ -35,8 +36,8 @@ ROMAN_UNITS = ('', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX')
 
 class InstitutionCourse(db.Model):
     """ A course of an institution, in one or several of its study plans. The ones that no plan has,
-    nor any section of an offer, are deleted (delete_unused_courses()), with their teams
-    (offers/teaching_team.py) """
+    nor any section of an offer, and without a published outline, are deleted
+    (delete_unused_courses()), with their teams (offers/teaching_team.py) """
     __tablename__ = 'institution_courses'
     __table_args__ = (
         db.CheckConstraint("code <> ''", name='institution_courses_code_check'),
@@ -251,12 +252,15 @@ def bare_code(code: str) -> str:
 def delete_unused_courses(institution_id: int):
     """ Delete the courses of the institution that no plan has, after a change that takes one from a
     plan, so a code with a typo does not stay. The ones that have sections in an offer stay with
-    them (offers/offered_course.py) """
+    them (offers/offered_course.py), and so do the ones with a published outline, which ruled their
+    sections. One that is not published is deleted with its course """
     db.session.flush()
     db.session.execute(db.delete(InstitutionCourse).where(
         InstitutionCourse.institution_id == institution_id,
         ~db.exists().where(PlanCourse.course_id == InstitutionCourse.id),
-        ~db.exists().where(CourseSection.offered_course_id == InstitutionCourse.id))
+        ~db.exists().where(CourseSection.offered_course_id == InstitutionCourse.id),
+        ~db.exists().where(CourseOutline.course_id == InstitutionCourse.id,
+            CourseOutline.start_year.is_not(None)))
         .execution_options(synchronize_session=False))
 
 db.Index('institution_courses_code_key', InstitutionCourse.institution_id,

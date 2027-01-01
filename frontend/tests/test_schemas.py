@@ -3,7 +3,7 @@ with the fields that the judge checks: the schema of the configuration file of a
 PROBLEM_FIELDS and TEST_FIELDS of problems/problem_config.py, and the schemas of the catalog of a
 course repo and of its courses with the fields that courses and sections set for their problems
 (vyg.INHERITED_FIELDS and vyg.INHERITED_TEST_FIELDS), the names of materials, and the paths of
-the included files (include_path() of courses/course_config.py), and the schema of concept maps with
+the included files (include_path() of config_includes.py), and the schema of concept maps with
 courses/concept_map.py. The judge does not read the schemas (see tools/schemas/readme.adoc) """
 import ast
 import copy
@@ -16,8 +16,8 @@ import conftest
 import support
 import vyg
 from check_repo import REGISTRY, SCHEMAS, VALIDATORS
+from config_includes import include_path
 from courses import concept_map
-from courses.course_config import include_path
 from courses.repo_course import check_course_defaults
 from problems.integer_ranges import MAX_LENGTH, IntegerRanges
 from problems.problem_config import (DIFFICULTIES, ENTRY_FIELDS, IGNORED_FIELDS,

@@ -77,6 +77,12 @@
           "description": "Name of the topic: its code by default.",
           "$ref": "#/$defs/localized_name"
         },
+        "objectives": {
+          "description": "Codes of the specific objectives of the outline of the course that the topic contributes to (outline.schema.json), e.g. [reuse]: the ones of the topic that contains it by default. Every topic contributes to an objective, and every objective has a topic.",
+          "type": "array",
+          "items": { "$ref": "course.schema.json#/$defs/name" },
+          "uniqueItems": true
+        },
         "reassess": { "$ref": "#/$defs/reassess" },
         "concepts": { "$ref": "#/$defs/concepts" },
         "topics": { "$ref": "#/$defs/topics" },

@@ -659,6 +659,23 @@ If you have the curriculum in a spreadsheet, save it as CSV or TSV, and choose t
 
 _Review_ shows the courses as the plan would have them, or the errors of the file by their lines, and nothing is stored until you press _Import_. A file with errors imports nothing: correct it and choose it again. The courses that other plans of the institution already have keep their name and academic unit, although the file has others. The courses of other units must be service courses of them, as in the form of a course.
 
+[[curriculum_load]]
+===== Load the course outlines
+
+The outline of a course is its official program: its class hours, description, objectives, contents, and references. You write the outlines of your unit in a file, with the courses of the study plan, and load it in _Load the curriculum and its course outlines_, below the curriculum. The form has an example to download, and link:../tools/schemas/readme.adoc[the schemas] describe its fields and help your editor to complete them. The file comes from one of two places:
+
+* _From a file_: a YAML or JSON file of your computer. If it is too long, load its courses in several files.
+* _From your repository_: if you are a professor too, one of your repositories (<<courses>>) with a file `curriculum.yaml` in its root, which may include a file for each course. Update the repository before, in _Repositories_. Updating it never changes the plan by itself.
+
+_Review_ shows what the file changes in each course of the plan and in its outline, and nothing is stored until you press _Load_:
+
+* The courses of the plan that the file does not have stay, and so do the data that the file does not tell. So a file may have only the outline of a course.
+* A file with errors changes nothing: the page tells where they are. Correct them and load it again.
+* The warnings do not stop the load. They tell what an outline lacks, the contents that contribute to no specific objective, and the objectives without contents that contribute to them. Each topic of the contents has the codes of its objectives (`objectives: [reuse]`), or else the ones of the topic that contains it.
+* You change the names and the outlines of the courses that your unit teaches. The ones of other units keep theirs, and the file only changes their credits, terms, and requisites in your plan.
+
+The outlines are stored without publishing them, so only who manages the unit sees them.
+
 [[plan_students]]
 ==== Students of the degrees
 

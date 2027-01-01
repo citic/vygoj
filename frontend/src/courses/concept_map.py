@@ -5,6 +5,7 @@ concept_map, an object of topics by their code, or an include of the file that h
 
     subroutines:
       name: {es: Subrutinas, en: Subroutines}
+      objectives: [reuse]                                    # of the outline of the course
       reassess:                                              # concepts of the courses it requires
         - subroutine_call
         - parameter: {weight: 0.5, depends_on: [overloading]}
@@ -18,11 +19,12 @@ concept_map, an object of topics by their code, or an include of the file that h
           depends_on: [parameter]                            # and is_a
       topics: {...}                                          # topics inside it
 
-Topics only order the concepts. Problems and pages cite concepts by their code, the key of each one
-in concepts (join_concepts()), and the professor of a section assesses them. Texts are a string,
-the same in every language, or one per language, in the locales of the course if it has them,
-whose first one is the language of the texts that lack the one of the user (localized(),
-ConceptMap.text()).
+Topics only order the concepts, and tell the objectives of the outline of the course that they
+contribute to, if the map is the one of an outline (outlines/outline_content.py). Problems and pages
+cite concepts by their code, the key of each one in concepts (join_concepts()), and the professor of
+a section assesses them. Texts are a string, the same in every language, or one per language, in the
+locales of the course if it has them, whose first one is the language of the texts that lack the one
+of the user (localized(), ConceptMap.text()).
 
 A course may require others of its catalog (its prerequisites and corequisites, found by
 courses/repo_course.py). Their concepts are known in it: its materials cite them, and its concepts
@@ -78,13 +80,22 @@ FALLBACK_LANGUAGE = 'en'
 RELATION_TYPES = ('is_a', 'depends_on')
 # Fields of a topic, of the long form of a concept, and of a concept of reassess. notes and todo are
 # metadata for the authors, which the judge ignores, as in the rest of the catalog
-TOPIC_FIELDS = ('name', 'reassess', 'concepts', 'topics', 'notes', 'todo')
+TOPIC_FIELDS = ('name', 'objectives', 'reassess', 'concepts', 'topics', 'notes', 'todo')
 CONCEPT_FIELDS = ('name', 'definition', 'synonyms', 'weight', *RELATION_TYPES, 'notes', 'todo')
 REASSESS_FIELDS = ('weight', *RELATION_TYPES, 'notes', 'todo')
 # Place of the warnings about the map itself, and the key of its include, which no topic of the map
 # may have as its code
 MAP_PLACE = 'concept_map'
 INCLUDE_KEY = 'include'
+
+def check_locales(value) -> list:
+    """ Return the value if it is a list of up to MAX_LANGUAGES different languages of the texts of
+    a course, the main one first, e.g. ['es', 'en']. Raise ValueError otherwise """
+    if (not isinstance(value, list) or not 0 < len(value) <= MAX_LANGUAGES
+            or not all(isinstance(code, str) and LANGUAGE_PATTERN.fullmatch(code) for code in value)
+            or len(set(value)) < len(value)):
+        raise ValueError(value)
+    return value
 
 def _string(value, max_length: int) -> str:
     """ Return the value if it is a string with a character that is not a space, of up to
@@ -121,8 +132,8 @@ def check_synonyms(value) -> list | dict:
     return _names(value) if isinstance(value, list) else _by_language(value, _names)
 
 def _codes(value) -> list:
-    """ Return the value if it is a list of texts, codes of concepts that may not exist. Raise
-    ValueError otherwise """
+    """ Return the value if it is a list of texts, codes of concepts or objectives that may not
+    exist. Raise ValueError otherwise """
     if not isinstance(value, list) or not all(isinstance(code, str) for code in value):
         raise ValueError(value)
     return value
@@ -160,6 +171,9 @@ class Topic:
     # The concepts of the courses that its course requires that it assesses again, with the weight
     # of each one, or None for the one of the course, as {code: weight}
     reassess: dict = dataclasses.field(default_factory=dict)
+    # The codes of the objectives of the outline of the course that it contributes to, or None if
+    # it does not tell them, so they are the ones of the topic that contains it
+    objectives: list | None = None
 
 class Relation(typing.NamedTuple):
     """ A relation between two concepts, by their codes: source is_a or depends_on target """
@@ -508,6 +522,7 @@ class MapReader:
             self._topic_count += 1
             self.check_fields(data, TOPIC_FIELDS, code)
             topic = Topic(code, self.read_text(data, 'name', code) or code, level)
+            topic.objectives = self.read_field(data, 'objectives', code, _codes, 'map_objectives')
             topic.reassess = self.read_reassess(data.get('reassess'), code)
             topic.concepts = self.read_concepts(data.get('concepts'), code)
             # Bounded by MAX_TOPIC_DEPTH, so the recursion cannot run out of stack

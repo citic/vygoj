@@ -6,35 +6,23 @@ See "Import of a curriculum" in design/readme.adoc """
 import collections
 import dataclasses
 import itertools
-import re
 
 from flask_babel import gettext
-from werkzeug.datastructures import MultiDict
 
 from activity_log import log_event
-from data_table import fold
 from db import db
 from degrees.degree import StudyPlan
 from degrees.plan_course import (ELECTIVES, MAX_PLAN_COURSES, MAX_TERMS, InstitutionCourse,
-    PlanCourse, is_slot, roman_number, term_name)
+    PlanCourse, is_slot, term_name)
 from degrees.plan_course_form import PlanCourseForm, repeated_error
-from degrees.plan_emphasis import MAX_EMPHASES, MAX_EMPHASIS_NAME_LENGTH, PlanEmphasis
-from forms import clean_line
+from degrees.plan_reader import CourseError, PlanReader
 from table_file import TableFileError, TableRow, read_rows
-from units.academic_unit import AcademicUnit, prefix_units, unit_tree
+from units.academic_unit import AcademicUnit
 from units.unit_access import UnitAccess
 
 # Columns of the file. The names of an existing course may be empty
 REQUIRED_COLUMNS = ('code', 'name', 'credits', 'term')
 OPTIONAL_COLUMNS = ('unit', 'requisites', 'corequisites', 'emphases')
-# The terms by the texts of the file, e.g. 4 or iv, as the official documents write them. An
-# elective has none
-TERM_NUMBERS = { '': ELECTIVES, **{ text: number for number in range(1, MAX_TERMS + 1)
-    for text in (str(number), roman_number(number).lower()) } }
-
-class CourseError(ValueError):
-    """ A course of the file that cannot be imported. Its message is for the user """
-
 @dataclasses.dataclass
 class ImportedCourse:
     """ A course of the file as the plan would have it """
@@ -49,28 +37,11 @@ class ImportedCourse:
         """ Return the name of its term in the plan, or the one of the electives """
         return term_name(self.item.term or ELECTIVES, plan)
 
-class PlanImport: # pylint: disable=too-many-instance-attributes
+class PlanImport(PlanReader):
     """ The courses that the rows of a file (read_courses()) add to a study plan without courses """
 
     def __init__(self, plan: StudyPlan, access: UnitAccess, rows: list):
-        self.plan, self.access = plan, access
-        institution = plan.unit.institution()
-        # The units of the institution by their names and acronyms, and by their prefixes
-        self.units = collections.defaultdict(list)
-        for unit, _ in unit_tree(institution):
-            names = (unit.name, unit.acronym or '', unit.full_name())
-            for name in set(map(fold, names)):
-                self.units[name].append(unit)
-        self.prefixes = prefix_units(institution)
-        # The courses of the file that the institution has, or that a row before adds, and the codes
-        # of all of them as the plan will write them, by their codes in lower case
-        codes = { row.values['code'].lower(): row.values['code'] for row in reversed(rows) }
-        self.courses = { course.code.lower(): course for course in db.session.scalars(
-            db.select(InstitutionCourse).where(InstitutionCourse.institution_id == institution.id,
-                db.func.lower(InstitutionCourse.code).in_(codes))) }
-        self.codes = codes | { key: course.code for key, course in self.courses.items() }
-        # The emphases of the plan, and the new ones, by their names in lower case
-        self.emphases = { emphasis.name.lower(): emphasis for emphasis in plan.emphases }
+        super().__init__(plan, access, [row.values['code'] for row in rows])
         # How many courses each term has
         self.places = collections.Counter()
         # The courses, as ImportedCourse, and the errors, as the rows of table_report of macros.html
@@ -85,11 +56,6 @@ class PlanImport: # pylint: disable=too-many-instance-attributes
     def rows(self) -> list:
         """ Return the courses by their terms, the electives at the end """
         return sorted(self.courses_read, key=lambda course: course.item.term or MAX_TERMS + 1)
-
-    @property
-    def new_emphases(self) -> list:
-        """ Return the emphases that the plan does not have, in the order of the file """
-        return [emphasis for emphasis in self.emphases.values() if emphasis.id is None]
 
     # Rows -----------------------------------------------------------------------------------------
 
@@ -126,63 +92,20 @@ class PlanImport: # pylint: disable=too-many-instance-attributes
             unit: AcademicUnit | None) -> PlanCourseForm:
         """ Return the form of the course with the values of its row, valid, or raise CourseError
         with its first error. An existing course goes without name, so its own one stays """
-        term = TERM_NUMBERS.get(values['term'].lower())
-        if term is None:
-            raise CourseError(gettext('its term is not a number from 1 to %(count)d, nor empty, as'
-                ' the one of an elective', count=MAX_TERMS))
+        term = self.read_term(values['term'])
         if course is None:
             name, unit = values['name'], unit or self.infer_unit(values['code'])
         else:
             name, unit = '' if course.id else course.name, course.unit
-        form = PlanCourseForm(self.plan, MAX_TERMS, meta={ 'csrf': False }, formdata=MultiDict({
-            'code': values['code'], 'name': name, 'credits': values['credits'], 'term': str(term),
-            'unit_id': str(unit.id), 'requisites': values['requisites'],
-            'corequisites': values['corequisites'] }))
-        if form.validate():
-            form.check(self.plan, item, self.access, self.codes)
-        if form.errors:
-            field, errors = next(iter(form.errors.items()))
-            raise CourseError(f'{form[field].label.text}: {errors[0]}')
+        form = self.check_form(item, { 'code': values['code'], 'name': name,
+            'credits': values['credits'], 'term': str(term), 'unit_id': str(unit.id),
+            'requisites': values['requisites'], 'corequisites': values['corequisites'] })
         # The form only knows the courses of the database, and the plan has none there
         error = course and repeated_error([other.item for other in self.courses_read
             if other.item.course is course], item.emphases)
         if error:
             raise CourseError(error)
         return form
-
-    def find_unit(self, name: str) -> AcademicUnit | None:
-        """ Return the unit of the institution with the name or acronym, None without a name, or
-        raise CourseError if there is none, or several ones """
-        if not name:
-            return None
-        found = self.units.get(fold(name), ())
-        if len(found) > 1:
-            raise CourseError(gettext('several units have the name or acronym %(unit)s: write one'
-                ' that only its unit has', unit=name))
-        if not found:
-            raise CourseError(gettext('no unit has the name or acronym %(unit)s', unit=name))
-        return found[0]
-
-    def infer_unit(self, code: str) -> AcademicUnit:
-        """ Return the unit that teaches the courses whose codes start with the letters of the given
-        one, or else the unit of the plan, as the form does (static/js/admin/teaching-unit.js) """
-        letters = re.match(r'[^\W\d_]*', code)[0].upper()
-        return self.prefixes.get(letters, self.plan.unit)
-
-    def find_emphases(self, text: str) -> list:
-        """ Return the emphases that the text names, between commas or semicolons, the ones of the
-        plan, or else new ones, or raise CourseError """
-        names = [name for name in map(clean_line, re.split('[,;]', text)) if name]
-        if names and not self.plan.is_career:
-            raise CourseError(gettext('this plan has no emphases'))
-        if any(len(name) > MAX_EMPHASIS_NAME_LENGTH for name in names):
-            raise CourseError(gettext('the name of an emphasis has more than %(count)d characters',
-                count=MAX_EMPHASIS_NAME_LENGTH))
-        if len(self.emphases.keys() | { name.lower() for name in names }) > MAX_EMPHASES:
-            raise CourseError(gettext('A study plan has at most %(count)d emphases.',
-                count=MAX_EMPHASES))
-        return list(dict.fromkeys(self.emphases.setdefault(name.lower(), PlanEmphasis(name=name))
-            for name in names))
 
     # Changes --------------------------------------------------------------------------------------
 

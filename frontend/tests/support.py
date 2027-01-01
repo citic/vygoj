@@ -502,6 +502,12 @@ def add_professor(app: flask.Flask, unit_id: int, user: TestUser, **fields) -> i
         db.session.commit()
         return professor.id
 
+def set_head(app: flask.Flask, unit_id: int, head: TestUser):
+    """ Make the user head the academic unit of the given id """
+    with app.app_context():
+        db.session.get(AcademicUnit, unit_id).head_id = head.id
+        db.session.commit()
+
 def add_degree(app: flask.Flask, unit_id: int, plans: list = (), **fields) -> int:
     """ Add a degree to the academic unit of the given id, with the plans of the given
     fields, and return its id """

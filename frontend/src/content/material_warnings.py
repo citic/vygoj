@@ -323,6 +323,8 @@ KIND_TEXTS = {
     'map_concepts': lazy_gettext('an object of concepts by their code, e.g. '
         '{loop: Loop, condition: {name: Condition}}'),
     'map_codes': lazy_gettext('a list of codes of concepts, e.g. [loop, condition]'),
+    'map_objectives': lazy_gettext('a list of codes of the objectives of the course, e.g. '
+        '[reuse]'),
     'map_reassess': lazy_gettext('a list of codes of concepts of the courses that this one '
         'requires, alone or with their fields, e.g. [loop, {condition: {weight: 0.5}}]'),
     # MAX_SYNONYMS and MAX_NAME_LENGTH of courses/concept_map.py
@@ -331,8 +333,8 @@ KIND_TEXTS = {
     # MAX_NAME_LENGTH and MAX_DEFINITION_LENGTH of courses/concept_map.py
     'map_text': lazy_gettext('a text, or one per language, e.g. {es: Ciclo, en: Loop}, of up '
         'to 200 characters, or 2000 in a definition'),
-    'map_topic': lazy_gettext('an object with the fields name, reassess, concepts, and '
-        'topics'),
+    'map_topic': lazy_gettext('an object with the fields name, objectives, reassess, '
+        'concepts, and topics'),
     'map_topics': lazy_gettext('an object of topics by their code, e.g. '
         '{loops: {name: Loops, concepts: {...}}}'),
     # MAX_INFO_ITEMS and MAX_INFO_TEXT_LENGTH of problems/problem_config.py

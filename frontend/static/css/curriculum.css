@@ -436,6 +436,18 @@
     margin-top: 1rem;
   }
 
+  /* The form that loads the file of the curriculum, below it */
+  & .load_curriculum {
+    margin-top: 1.5rem;
+
+    & :is(.repo, .file) {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+    }
+  }
+
   & :is(.requisite_warnings, .service_careers) {
     margin-top: 1.5rem;
 

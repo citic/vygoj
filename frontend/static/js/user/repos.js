@@ -54,7 +54,7 @@ const PROFESSOR_REASONS = {
   connect: _('could not connect to the host of the repository'),
   no_main: _('the repository has no main branch'),
   invalid_url: _('the URL of the repository is not valid anymore: change it'),
-  no_catalog: _('the repository has no vygoj.json, vygoj.yaml, info.json, or info.yaml file in its root'),
+  no_catalog: _('the repository has no vygoj.json, vygoj.yaml, info.json, or info.yaml file in its root, nor a curriculum.yaml'),
   invalid_catalog: _('the configuration file of the repository is not a valid JSON or YAML object'),
   folder_exists: _('the judge has a folder with the name of the repository that is not a clone: ask the administrator'),
   invalid_name: _('the name of the repository may only have letters, digits, dots, hyphens, and underscores'),

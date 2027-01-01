@@ -1,5 +1,6 @@
 """ Configuration files of course repos: the file in the root of a repo that lists its courses
-(courses/course_config.py), and the file of each problem folder (problems/problem_config.py).
+(courses/course_config.py), the one with the curriculum of a study plan
+(outlines/curriculum_file.py), and the file of each problem folder (problems/problem_config.py).
 The questions of pages are written in AsciiDoc instead (pages/question_reader.py). Each one may be
 written in JSON or YAML, with any of the names of CONFIG_FILES. ConfigFile finds, reads, and
 parses them, and each subclass interprets the object of its kind of file.
@@ -21,6 +22,9 @@ from repos.git_tree import GitTree, TreeEntry
 
 # Names of a configuration file, in the order they are searched. Only the first one found is read
 CONFIG_FILES = ('vygoj.json', 'vygoj.yaml', 'info.json', 'info.yaml')
+# Names of the file with the curriculum of a study plan and the outlines of its courses, in the root
+# of a repo (outlines/curriculum_file.py), in the same order
+CURRICULUM_FILES = ('curriculum.json', 'curriculum.yaml')
 
 # Largest size of a configuration file in bytes. YAML is parsed in Python, so larger files would
 # keep a server busy, and configuration is written by hand
@@ -61,11 +65,12 @@ _SafeYamlLoader.add_constructor('tag:yaml.org,2002:timestamp',
     yaml.SafeLoader.construct_yaml_str)
 _SafeYamlLoader.add_constructor('tag:yaml.org,2002:int', _SafeYamlLoader.construct_integer)
 
-def find(tree: GitTree, folder: str) -> tuple[str, TreeEntry] | None:
-    """ Return the name and entry of the first configuration file of the folder of the tree, or
-    None if it has none. Symbolic links are not configuration files """
+def find(tree: GitTree, folder: str,
+        names: tuple = CONFIG_FILES) -> tuple[str, TreeEntry] | None:
+    """ Return the name and entry of the first configuration file of the folder of the tree, with
+    one of the given names, or None if it has none. Symbolic links are not configuration files """
     entries = tree.entries(folder)
-    return next(((name, entries[name]) for name in CONFIG_FILES
+    return next(((name, entries[name]) for name in names
         if name in entries and entries[name].kind == 'file'), None)
 
 def parse(text: str, filename: str) -> dict:
@@ -104,6 +109,8 @@ class ConfigFile(abstract):
     """ A configuration file of a folder of a course repo. load() finds and reads the file, and
     gives its object to interpret(), which subclasses implement for their kind of file. Values that
     interpret() skips are kept in warnings """
+    # The names of this kind of file
+    FILENAMES = CONFIG_FILES
 
     def __init__(self, tree: GitTree):
         """ tree has the files of the commit of the repo """
@@ -119,7 +126,7 @@ class ConfigFile(abstract):
         """ Return what interpret() makes of the configuration file of the folder (a normal path
         of the repo, '' for its root), or None if the folder has none. Raise ConfigError if the
         file cannot be read or is not an object, or GitError if git fails """
-        found = find(self.tree, folder)
+        found = find(self.tree, folder, self.FILENAMES)
         if found is None:
             return None
         self.filename, entry = found

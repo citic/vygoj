@@ -23,7 +23,7 @@ from sqlalchemy.orm import joinedload
 
 import vyg
 from content.media_urls import MAX_MEDIA_URL_LENGTH, join_media_url
-from courses.concept_map import (LANGUAGE_PATTERN, MAX_LANGUAGES, CourseName,
+from courses.concept_map import (MAX_LANGUAGES, CourseName, check_locales,
     load_concept_map)
 from db import db
 from problems.problem_config import (ENTRY_FIELDS, check_defaults, check_entry_fields,
@@ -195,12 +195,11 @@ def read_locales(value, course: vyg.Course) -> list:
     ignored with a warning for the professor """
     if value is None:
         return []
-    if (isinstance(value, list) and 0 < len(value) <= MAX_LANGUAGES
-            and all(isinstance(code, str) and LANGUAGE_PATTERN.fullmatch(code) for code in value)
-            and len(set(value)) == len(value)):
-        return list(value)
-    course.add_warning('invalid_locales', {'count': MAX_LANGUAGES})
-    return []
+    try:
+        return check_locales(value)
+    except ValueError:
+        course.add_warning('invalid_locales', {'count': MAX_LANGUAGES})
+        return []
 
 def find_requisites(key: str, catalog: dict, courses: dict) -> list:
     """ Return the keys of the courses that the one of the given key requires, directly or through

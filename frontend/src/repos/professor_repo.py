@@ -34,7 +34,7 @@ from flask import current_app as app
 from flask.helpers import get_debug_flag
 from sqlalchemy.exc import IntegrityError
 
-from config_file import ConfigError
+from config_file import CURRICULUM_FILES, ConfigError, find
 from courses.course_config import CourseConfig
 from db import db, execute_apart, is_id
 from repos.git_repo import (AVATAR_FOLDER, CACHE_FOLDER, COMMIT_PATTERN, JOBS_FOLDER,
@@ -368,15 +368,19 @@ class CourseRepo(GitRepo):
         """ Return the courses of the configuration file of the root (courses/course_config.py) in
         the commit, as {key: course}, with the files that it includes, and the errors of the
         includes that could not be used, whose courses are left out (CourseConfig.include_errors).
-        Raise CloneError if it has none (no_catalog), or the file is too big or not a valid object
-        (invalid_catalog), ValueError if the commit is not a full hash, or GitError if git
-        fails """
-        config = CourseConfig(GitTree(self.path, commit))
+        A repo may have only the curriculum of a study plan (outlines/curriculum_file.py), without
+        courses for the judge. Raise CloneError if it has none (no_catalog), or the file is too big
+        or not a valid object (invalid_catalog), ValueError if the commit is not a full hash, or
+        GitError if git fails """
+        tree = GitTree(self.path, commit)
+        config = CourseConfig(tree)
         try:
             catalog = config.load('')
         except ConfigError as error:
             raise CloneError('invalid_catalog') from error
         if catalog is None:
+            if find(tree, '', CURRICULUM_FILES):
+                return {}, []
             raise CloneError('no_catalog')
         return catalog, config.include_errors
 

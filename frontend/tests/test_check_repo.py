@@ -115,6 +115,21 @@ def test_repo_without_catalog(tmp_path):
     errors = check(tmp_path, { 'sum/info.json': '{}' })
     assert 'none of vygoj.json' in errors['.'][0] and errors['sum/info.json']
 
+def test_curriculum(tmp_path):
+    """ The curriculum of a study plan is checked with its courses and their concept maps, in a repo
+    with a catalog or without it """
+    files = { 'curriculum.yaml': 'plan: "4207"\ncourses:\n  - {include: plan/ci0113.yaml}\n'
+            '  - {code: CI-0112, credits: many}\n  - {include: plan/ci0114.yaml}\n',
+        'plan/ci0113.yaml': 'code: CI-0113\nhours: {theory: 3}\nconcept_map: {include: io.yaml}',
+        'io.yaml': 'io: {objectives: [reuse], topic: {}}' }
+    errors = check(tmp_path / 'alone', files)
+    assert set(errors) == { 'curriculum.yaml', 'plan/ci0113.yaml', 'io.yaml' }
+    assert [error.partition(': ')[0] for error in errors['curriculum.yaml']] == [
+        'courses[1].credits', 'include']
+    assert not errors['plan/ci0113.yaml'] and "'topic' was unexpected" in errors['io.yaml'][0]
+    errors = check(tmp_path / 'both', { **files, 'vygoj.json': catalog_of() })
+    assert errors['vygoj.json'] == [] and len(errors['curriculum.yaml']) == 2
+
 def test_folder_that_is_not_a_repo(tmp_path, capsys):
     """ A folder that git cannot list, or no folder, give the status 2, without a stack trace """
     with pytest.raises(RepoError):

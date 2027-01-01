@@ -1,8 +1,9 @@
 """ Check the files that professors write in a course repo with the schemas of tools/schemas/: its
-catalog, the files of the courses and of the concept maps that it includes, and the configuration
-file of each problem, also of the ones that no course has yet. It reads the working folder of the
-repo, so it finds the mistakes before they are committed, as the judge reads a commit: the same
-names, formats, and sizes, without the files that git ignores nor following symbolic links.
+catalog, the files of the courses and of the concept maps that it includes, the curriculum of a
+study plan with its includes, and the configuration file of each problem, also of the ones that no
+course has yet. It reads the working folder of the repo, so it finds the mistakes before they are
+committed, as the judge reads a commit: the same names, formats, and sizes, without the files that
+git ignores nor following symbolic links.
 
 make check-repo REPO=~/dev/pexercises, in the folder of the frontend, runs it with the modules of
 the judge (PYTHONPATH) and jsonschema, a tool of development. It writes a line per error, and its
@@ -18,8 +19,11 @@ import jsonschema
 from jsonschema.exceptions import best_match
 from referencing import Registry, Resource
 
-from config_file import CONFIG_FILES, MAX_SIZE, ConfigError, find, read_object
-from courses.course_config import MAX_INCLUDES, include_path
+from config_file import (CONFIG_FILES, CURRICULUM_FILES, MAX_SIZE, ConfigError, find,
+    read_object)
+from config_includes import include_path, is_include
+from courses.course_config import MAX_INCLUDES
+from outlines.curriculum_file import MAX_INCLUDES as MAX_CURRICULUM_INCLUDES
 from problems.problem_config import entry_label
 from repos.git_tree import TreeEntry, join_path
 
@@ -42,7 +46,8 @@ def load_schema(name: str) -> dict:
     with open(os.path.join(SCHEMAS_FOLDER, f'{name}.schema.json'), encoding='utf-8') as file:
         return json.load(file)
 
-SCHEMAS = { name: load_schema(name) for name in ('problem', 'course', 'concepts', 'catalog') }
+SCHEMAS = { name: load_schema(name) for name in ('problem', 'course', 'concepts', 'catalog',
+    'outline', 'curriculum') }
 # The schemas refer to each other by URLs relative to their $id, which validators resolve from
 # the schemas that they have, without downloading them
 REGISTRY = Registry().with_resources((schema['$id'], Resource.from_contents(schema))
@@ -115,30 +120,50 @@ class RepoCheck:
         # Errors of each file, as {path: [text]}, in the order in which they are checked. A file
         # without errors has an empty list
         self.errors = {}
-        # Bytes of the catalog and of the files that it includes, and how many it includes
-        self.catalog_size = 0
+        # Bytes of the catalog, or of the curriculum, and of the files that it includes, and how
+        # many it includes
+        self.total_size = 0
         self.includes = 0
         self.check_catalog()
+        self.check_curriculum()
         self.check_problems()
 
     def check_catalog(self):
-        """ Check the catalog of the repo and the files that it includes """
+        """ Check the catalog of the repo and the files that it includes. A repo may have only the
+        curriculum of a study plan """
         found = find(self.tree, '')
-        if found is None:
+        if found:
+            filename, entry = found
+            self.total_size = entry.size
+            catalog = self.check_file(filename, 'catalog') or {}
+            self.check_courses(filename, catalog.values(), 'course', MAX_INCLUDES)
+        elif not find(self.tree, '', CURRICULUM_FILES):
             self.errors['.'] = [f'the root of the repo has none of {", ".join(CONFIG_FILES)}']
-            return
-        filename, entry = found
-        self.catalog_size = entry.size
-        for course in (self.check_file(filename, 'catalog') or {}).values():
+
+    def check_curriculum(self):
+        """ Check the curriculum of the repo, if it has one, and the files that it includes, apart
+        from the ones of the catalog """
+        found = find(self.tree, '', CURRICULUM_FILES)
+        if found:
+            filename, entry = found
+            self.total_size, self.includes = entry.size, 0
+            courses = (self.check_file(filename, 'curriculum') or {}).get('courses')
+            self.check_courses(filename, courses if isinstance(courses, list) else [], 'outline',
+                MAX_CURRICULUM_INCLUDES)
+
+    def check_courses(self, filename: str, courses, schema: str, max_includes: int):
+        """ Check the files that the file of the given name includes: the ones of its courses, with
+        the schema, and the ones of their concept maps, and their limits """
+        for course in courses:
             file = filename
             if is_include(course):
-                file, course = self.check_include(filename, course, 'course')
+                file, course = self.check_include(filename, course, schema)
             concept_map = course.get('concept_map') if isinstance(course, dict) else None
             if is_include(concept_map):
                 self.check_include(file, concept_map, 'concepts')
-        if self.includes > MAX_INCLUDES:
-            self.errors[filename].append(f'it includes more than {MAX_INCLUDES} files')
-        if self.catalog_size > MAX_SIZE:
+        if self.includes > max_includes:
+            self.errors[filename].append(f'it includes more than {max_includes} files')
+        if self.total_size > MAX_SIZE:
             self.errors[filename].append(
                 f'it has more than {MAX_SIZE} bytes together with the files that it includes')
 
@@ -155,12 +180,12 @@ class RepoCheck:
             reason = 'does not exist, or git ignores it' if entry is None else 'is not a file'
             self.errors[filename].append(f'include: {path} {reason}')
             return path, None
-        self.catalog_size += entry.size
+        self.total_size += entry.size
         return path, self.check_file(path, schema)
 
     def check_problems(self):
         """ Check the configuration file of each folder but the root, except the files that the
-        catalog includes, whose names may be the ones of configuration files """
+        catalog and the curriculum include, whose names may be the ones of configuration files """
         for folder in sorted(self.tree.folders):
             found = find(self.tree, folder) if folder else None
             if found and join_path(folder, found[0]) not in self.errors:
@@ -185,10 +210,6 @@ class RepoCheck:
             for error in errors]
         invalid = sum(1 for errors in self.errors.values() if errors)
         return [*lines, f'{len(self.errors)} files checked, {len(lines)} errors in {invalid} files']
-
-def is_include(value) -> bool:
-    """ True if the value of the catalog is an include of a file, valid or not """
-    return isinstance(value, dict) and 'include' in value
 
 def error_text(value: dict, error: jsonschema.ValidationError) -> str:
     """ Return the text of the error of the object of a file: where it is, and its message. A value

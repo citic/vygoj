@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/citic/vygoj/main/tools/schemas/outline.schema.json",
+  "title": "VygOJ course of a curriculum",
+  "description": "A course of the curriculum of a study plan (curriculum.schema.json), or the file that it includes: its place in the plan, and its outline, the official program of the course. The fields that it lacks stay as the plan has them. See tools/schemas/readme.adoc.",
+  "type": "object",
+  "required": ["code"],
+  "additionalProperties": false,
+  "properties": {
+    "code": {
+      "description": "Code of the course in its institution, e.g. CI-0112. The one of a course that each student chooses in a group ends with a hyphen, e.g. OPT-, and may be several times in the plan.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 16
+    },
+    "name": {
+      "description": "Official name of the course, e.g. Programación I. A new course needs it.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "credits": {
+      "description": "Credits of the course in the plan. A new course needs them.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 40
+    },
+    "term": {
+      "description": "Number of the term of the plan, or of the level of a course that is of no career, e.g. 4 or \"IV\", or nothing for an elective.",
+      "oneOf": [
+        { "type": "integer", "minimum": 1, "maximum": 20 },
+        { "type": "string", "pattern": "^([0-9]{1,2}|[IVXivx]{1,5})?$" },
+        { "type": "null" }
+      ]
+    },
+    "unit": {
+      "description": "Name or acronym of the academic unit that teaches it. In a new course, the letters of its code tell it, or else it is the unit of the plan.",
+      "type": ["string", "null"]
+    },
+    "requisites": {
+      "description": "Codes of the courses that it requires, separated by commas, \"and\", or \"or\", e.g. CI-0110, CI-0111 or CI-0112.",
+      "$ref": "#/$defs/codes"
+    },
+    "corequisites": {
+      "description": "Codes of the courses that students take before it or at the same time, as requisites.",
+      "$ref": "#/$defs/codes"
+    },
+    "emphases": {
+      "description": "Names of the emphases of the plan that have the course, or nothing if it is common to all of them.",
+      "oneOf": [
+        {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "maxItems": 10
+        },
+        { "type": ["string", "null"] }
+      ]
+    },
+    "hours": {
+      "description": "Class hours per week of each kind, e.g. {theory: 3, laboratory: 2}.",
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "theory": { "$ref": "#/$defs/hours" },
+        "practice": { "$ref": "#/$defs/hours" },
+        "laboratory": { "$ref": "#/$defs/hours" }
+      }
+    },
+    "description": {
+      "description": "Description of the course: paragraphs in Markdown, of up to 10000 characters, the same in every language, or one text per language.",
+      "$ref": "#/$defs/description"
+    },
+    "general_objective": {
+      "description": "General objective of the course, a paragraph of up to 2000 characters, in Markdown.",
+      "$ref": "#/$defs/objective"
+    },
+    "objectives": {
+      "description": "Specific objectives of the course by their codes, in their order, up to 50, e.g. {reuse: {es: Reutilizar código, en: Reuse code}}. The topics of concept_map tell the ones that they contribute to.",
+      "type": "object",
+      "maxProperties": 50,
+      "propertyNames": { "$ref": "course.schema.json#/$defs/name" },
+      "additionalProperties": { "$ref": "#/$defs/objective" }
+    },
+    "references": {
+      "description": "Bibliographic references, in their order, up to 100 of up to 1000 characters each one, in Markdown, e.g. \"Knuth, D. (1997). *The Art of Computer Programming*. Addison-Wesley.\"",
+      "type": "array",
+      "maxItems": 100,
+      "items": { "$ref": "#/$defs/reference" }
+    },
+    "concept_map": {
+      "description": "Contents of the course: its concept map, whose topics tell the objectives that they contribute to, written here (concepts.schema.json), or included from a file of its own.",
+      "if": { "type": "object", "required": ["include"] },
+      "then": { "$ref": "catalog.schema.json#/$defs/include" },
+      "else": { "$ref": "concepts.schema.json" }
+    },
+    "notes": {
+      "description": "Metadata: notes and comments for the authors. The judge ignores them.",
+      "$ref": "problem.schema.json#/$defs/texts"
+    },
+    "todo": {
+      "description": "Metadata: pending work, a text or a list of texts. The judge ignores it.",
+      "$ref": "course.schema.json#/$defs/text_or_texts"
+    }
+  },
+  "$defs": {
+    "codes": { "type": ["string", "null"], "maxLength": 400 },
+    "hours": { "type": "number", "minimum": 0, "maximum": 60 },
+    "description": {
+      "oneOf": [
+        { "$ref": "#/$defs/description_text" },
+        {
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 8,
+          "propertyNames": { "$ref": "course.schema.json#/$defs/locale" },
+          "additionalProperties": { "$ref": "#/$defs/description_text" }
+        }
+      ]
+    },
+    "description_text": { "type": "string", "minLength": 1, "maxLength": 10000, "pattern": "\\S" },
+    "objective": {
+      "oneOf": [
+        { "$ref": "#/$defs/objective_text" },
+        {
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 8,
+          "propertyNames": { "$ref": "course.schema.json#/$defs/locale" },
+          "additionalProperties": { "$ref": "#/$defs/objective_text" }
+        }
+      ]
+    },
+    "objective_text": { "type": "string", "minLength": 1, "maxLength": 2000, "pattern": "\\S" },
+    "reference": {
+      "oneOf": [
+        { "$ref": "#/$defs/reference_text" },
+        {
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 8,
+          "propertyNames": { "$ref": "course.schema.json#/$defs/locale" },
+          "additionalProperties": { "$ref": "#/$defs/reference_text" }
+        }
+      ]
+    },
+    "reference_text": { "type": "string", "minLength": 1, "maxLength": 1000, "pattern": "\\S" }
+  }
+}

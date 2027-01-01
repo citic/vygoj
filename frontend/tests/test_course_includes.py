@@ -9,6 +9,7 @@ import conftest
 import support
 from support import linked_courses
 from test_page_changes import warnings
+import config_includes
 from content.material_folder import material_path
 from courses import course_config
 from courses.course_config import MAX_INCLUDES, MAX_REPORTED_LENGTH, CourseConfig
@@ -97,7 +98,7 @@ def test_limits_of_the_includes(tmp_path, monkeypatch):
         'error': 'too_many_includes' }]
     catalog = json.dumps({ 'a': { 'include': 'a.yaml' }, 'b': { 'include': 'b.yaml' },
         'x' * 500: { 'include': 'y' * 500 } })
-    monkeypatch.setattr(course_config, 'MAX_SIZE', len(catalog) + 30)
+    monkeypatch.setattr(config_includes, 'MAX_SIZE', len(catalog) + 30)
     catalog, errors = load_catalog(tmp_path / 'other', { 'vygoj.json': catalog,
         'a.yaml': 'type: course\nname: A\n', 'b.yaml': 'type: course\nname: B\n' })
     assert list(catalog) == ['a']
@@ -172,7 +173,7 @@ def test_limits_of_the_included_concept_maps(tmp_path, monkeypatch):
         { 'file': 'm.yaml', 'reason': 'too_many_includes' })]
     monkeypatch.setattr(course_config, 'MAX_INCLUDES', MAX_INCLUDES)
     size = len(files['vygoj.json']) + sum(len(text) for text in courses.values())
-    monkeypatch.setattr(course_config, 'MAX_SIZE', size + len(concept_map))
+    monkeypatch.setattr(config_includes, 'MAX_SIZE', size + len(concept_map))
     catalog, errors = load_catalog(tmp_path / 'other', files)
     loaded = linked_courses(catalog)
     assert not errors and list(loaded['C0'].concept_map.concepts) == ['loop']

@@ -92,6 +92,9 @@
             <output class="move_error field_error"></output>
 {{- curriculum_macros.curriculum(it.curriculum) }}
             <p class="hint" hidden>{% if not it.curriculum.plan.is_career %}{% if it.can_edit %}{{ _('Press a course to change it. Drag it to move it, or press Shift and an arrow key.') }} {% endif %}{% if it.curriculum.plan.is_service %}{{ _('These are the courses that the unit teaches for the degrees of other units.') }} {% endif %}{{ _('The levels are for the courses that follow others, e.g. an introduction and an advanced course. The others go without a level.') }}{% else %}{% if it.can_edit %}{{ _('Press a course to change it. Drag it to move it, or press Shift and an arrow key. A code that ends with a hyphen, e.g. OPT-, is a course that each student chooses, and may be several times.') }}{% else %}{{ _('A code that ends with a hyphen, e.g. OPT-, is a course that each student chooses.') }}{% endif %} {{ _('The electives are the courses that the student may choose for such a code. Their credits do not count in the total.') }}{% endif %} <span class="arrows_hint">{{ _('A solid arrow goes from a requisite to the course that needs it, and a dashed one from a corequisite.') }}</span></p>
+{%-   if it.can_edit %}
+{{- curriculum_macros.load_form(it.curriculum.plan, it.curriculum.repos) }}
+{%-   endif %}
           </section>
 {%- endif %}
 {%- endmacro %}

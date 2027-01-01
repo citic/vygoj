@@ -1,0 +1,112 @@
+{% extends 'base.html' %}
+{% import 'macros.html' as macros %}
+{%- block styles %}
+    <link rel="stylesheet" href="/css/admin.css">
+{%- endblock %}
+
+{#- The warnings of a course, which do not stop the load #}
+{%- macro warning_list(warnings) %}
+{%- if warnings %}
+                  <ul class="warnings">
+{%-   for warning in warnings %}
+                    <li>{{ warning }}</li>
+{%-   endfor %}
+                  </ul>
+{%- endif %}
+{%- endmacro %}
+
+{%- block main %}
+      {#- Asks the user to confirm what a curriculum file changes in its study plan
+          (CurriculumLoadController): a row per course of the file, with what changes in the plan and
+          in its outline, and the warnings of this one. A file with errors changes nothing, so the
+          page has only them. The form is below the table, since the user reviews it before deciding #}
+      <main class="academic_unit curriculum_load">
+        <h2>{{ it.title }}</h2>
+{%- set load = it.load %}
+{%- if load.errors %}
+        <p class="import_summary">{{ _('Nothing was loaded, because the file has errors. Correct them and load it again.') }}</p>
+        <table class="data_table" id="errors">
+          <thead>
+            <tr>
+              <th scope="col">{{ _('Place') }}</th>
+              <th scope="col">{{ _('Code') }}</th>
+              <th scope="col">{{ _('Error') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+{%-   for place, code, error in load.errors %}
+            <tr class="row">
+              <th scope="row" class="place">{{ place }}</th>
+              <td class="code">{{ code }}</td>
+              <td class="error">{{ error }}</td>
+            </tr>
+{%-   endfor %}
+          </tbody>
+        </table>
+{%- else %}
+        <p class="import_summary">{{ _('Review what the file changes before loading it. The outlines are stored without publishing them.') if load.has_changes else _('The plan already has everything that the file has, so there is nothing to load.') }}
+{%-   if load.new_emphases %} {{ _('New emphases: %(emphases)s.', emphases=load.new_emphases|join(', ', attribute='name')) }}{% endif %}
+{%-   if load.missing %} {{ ngettext('The plan has %(num)d course that the file does not have, which stays: %(courses)s.', 'The plan has %(num)d courses that the file does not have, which stay: %(courses)s.', load.missing|length, courses=load.missing|join(', ', attribute='code')) }}{% endif %}</p>
+        <div class="course_list">
+          <table class="data_table" id="courses">
+            <thead>
+              <tr>
+                <th scope="col">{{ _('Code') }}</th>
+                <th scope="col">{{ _('Name') }}</th>
+                <th scope="col">{{ _('Study plan') }}</th>
+                <th scope="col">{{ _('Course outline') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+{%-   for row in load.rows %}
+              <tr class="course" data-state="{{ row.state }}" data-outline="{{ row.outline_state }}">
+                <th scope="row" class="code">{{ row.values.code }}</th>
+                <td class="name">{{ row.values.name }}</td>
+                <td class="plan_changes">
+{%-     if row.is_new %}
+                  <span class="change_state">{{ _('New') }}</span>
+{%-     elif row.changes %}
+                  <ul class="changes">
+{%-       for name, before, after in row.changes %}
+                    <li><span class="field">{{ name }}:</span> <del>{{ before or '—' }}</del> → <ins>{{ after or '—' }}</ins></li>
+{%-       endfor %}
+                  </ul>
+{%-     else %}
+                  <span class="change_state">{{ _('Unchanged') }}</span>
+{%-     endif %}
+                </td>
+                <td class="outline_changes">
+{%-     if row.outline_state == 'new' %}
+                  <span class="change_state">{{ _('New') }}</span>
+{%-     elif row.outline_state == 'changed' %}
+                  <span class="change_state">{{ _('It changes: %(fields)s', fields=row.outline_changes|join(', ')) }}</span>
+{%-     elif row.outline_state == 'same' %}
+                  <span class="change_state">{{ _('Unchanged') }}</span>
+{%-     endif %}
+{{- warning_list(row.warnings) }}
+                </td>
+              </tr>
+{%-   endfor %}
+            </tbody>
+          </table>
+        </div>
+{%- endif %}
+{%- if load.has_changes and not load.errors %}
+        <form method="post" action="{{ url_for('load_curriculum', plan_id=it.plan.id) }}" enctype="multipart/form-data">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="confirm" value="1">
+{%-   for name, value in it.fields.items() %}
+          <input type="hidden" name="{{ name }}" value="{{ value }}">
+{%-   endfor %}
+          <p class="actions">
+            <button type="submit" class="button confirm">{{ _('Load') }}</button>
+            <a class="button outline reject" href="{{ it.back_url }}">{{ _('Cancel') }}</a>
+          </p>
+        </form>
+{%- else %}
+        <p class="actions">
+          <a class="button outline reject" href="{{ it.back_url }}">{{ _('Return') }}</a>
+        </p>
+{%- endif %}
+      </main>
+{%- endblock %}

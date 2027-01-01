@@ -17,6 +17,7 @@ from offers.offer_controller import OfferController
 from offers.offered_section_controller import OfferedSectionController
 from offers.professor_search import find_professors as find_offer_professors
 from offers.section_import_controller import SectionImportController
+from outlines.curriculum_load_controller import CurriculumLoadController
 from students.student_controller import StudentController
 from students.student_import_controller import StudentImportController
 from units.calendar_controller import CalendarController
@@ -219,6 +220,12 @@ def import_plan(plan_id):
     """ Administrator, or the head of its unit or of one that contains it, sent a file with the
     courses of a study plan, or confirmed it """
     return PlanImportController.import_courses(plan_id)
+
+@route('/admin/plans/<int:plan_id>/load', methods=['POST'])
+def load_curriculum(plan_id):
+    """ Administrator, or the head of its unit or of one that contains it, chose the file with the
+    curriculum of a study plan and the outlines of its courses, or confirmed it """
+    return CurriculumLoadController.load(plan_id)
 
 @route('/admin/plans/<int:plan_id>/delete', methods=['POST'])
 def delete_plan(plan_id):
