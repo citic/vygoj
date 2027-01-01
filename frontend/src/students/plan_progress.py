@@ -2,9 +2,9 @@
 tab of the page of a unit (static/js/admin/plan-progress.js), which is the one of the progress
 of the students of a section (courses/section_progress.py) with the courses of the plan, in its
 terms, instead of the exercises, and their credits instead of their weights. Each cell has the
-last grade of the student in the course (students/course_attempt.py). Only who manages the unit
-sees them: they are personal data. See "Grades of the students of the degrees" in
-design/readme.adoc """
+last grade of the student in the course (students/course_attempt.py). Only who heads the unit
+sees them (UnitAccess.sees_grades()): they are confidential. See "Grades of the students of the
+degrees" in design/readme.adoc """
 from flask_babel import gettext
 
 from degrees.curriculum import Curriculum

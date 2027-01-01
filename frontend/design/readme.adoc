@@ -492,6 +492,25 @@ The pages of a section calculate the grades of its students from all of their wo
 * *Students who withdraw* keep their row, for when they enroll again. Who reads the table leaves them out by their enrollment.
 * *Errors.* If a request stops between its commit and the grade, e.g. the server stops, the stored one is old until the next change of that student. `make grades` corrects all of them, and tells the sections whose course cannot be loaded, which keep theirs. It is also needed once, to store the grades of the sections before the table existed. It may run while the servers do.
 
+[[grade_privacy]]
+=== Who sees the grades
+
+The grades of a student, the ones of the courses that they took and the current ones, are confidential (#255). Each page that shows them asks one of these rules, and nobody else gets them, whatever their role:
+
+[cols="2,3,2",options="header"]
+|===
+| Who | What they see | Rule
+| The student | All of theirs | The pages take the ones of the logged user
+| The professors of a section | The ones that its students get in it | `SectionController.own_section()` (<<section_professors>>)
+| Who heads the unit of a degree | The last one of each student of the degree in each course of their plan (<<plan_grades>>) | `UnitAccess.sees_grades()`
+| With whom the student shares their résumé, if they add their courses to it | The ones of the sections that ended (<<shared_resumes>>) | `Resume.shows_record`, off by default
+|===
+
+* *Heads of the units above.* The dean or the rector manages the degrees and the students of the units inside theirs, but does not see these grades: only who heads the unit that offers the degree answers for its students. Neither does a unit see the grades of the students of others who take its service courses, since no list of its sections tells who their students are (<<units_delegation>>).
+* *Administrators* do not see them in the pages either. This is not a barrier against them: they download the activity log, which has the grade of each run (<<activity_log>>), and may name themselves head of a unit, which the log tells.
+* *Coordinators* do not see the ones of the sections that others teach (<<teaching_teams>>).
+* *Advisors* and the registry office do not exist in VygOJ yet (#264, #258).
+
 [[academic_units]]
 == Academic units
 
@@ -652,6 +671,7 @@ In a large university, one administrator cannot know who heads each of its units
 | Add, change, and delete its degrees and their study plans (<<degrees>>) | Yes | Yes | Yes
 | Add, change, and remove its professors (<<unit_professors>>) | Yes | Yes | Yes
 | See, import, correct, and remove the students of its degrees (<<plan_students>>) | Yes | Yes | Yes
+| See the grades of those students (<<grade_privacy>>) | No | Yes | No
 | See the sections that it offers, delete the empty ones, and archive the others (<<section_closing>>) | Yes | Yes | Yes
 |===
 
@@ -659,7 +679,7 @@ In a large university, one administrator cannot know who heads each of its units
 * *The rector.* Nobody but the administrators manages an institution, so its head changes its settings, imports its units, and changes its calendar (#257, `UnitAccess.configures()`), or else every professor with an institution of their own would depend on an administrator for its logo or its holidays. What tells the institution from the others, i.e. its name, acronym, and type, and who heads it stay for the administrators, who accepted them: those fields are read only in the form of the rector, and keep their values whatever the request sends (`UnitForm.fix_identity()`, `fix_field()` of `src/forms.py`, which the form of a section shares). The rector does not delete the institution either.
 * *Only administrators* add institutions, one by one, from a file, or from the requests of the professors (<<institution_requests>>).
 * *By the units, not by the role.* The access comes from the `head_id` of the units in each request, never from the `staff` role of the session, which only shows the icon of the user. A user who no longer heads a unit loses its access in their next request, and the role alone gives none. A visitor has no id, and heads nothing, though many units have no head.
-* *Sections, not students.* Heads close the sections of professors who left. For that they see how many students each one has, and whether they worked in it, but the list of the sections never tells who they are nor their grades, and the page of the section is only for its professor. The students that they do know are the ones that their unit admitted to its degrees, with their last grade in each course of the study plan (<<plan_grades>>), and nothing else of their work.
+* *Sections, not students.* Heads close the sections of professors who left. For that they see how many students each one has, and whether they worked in it, but the list of the sections never tells who they are nor their grades, and the page of the section is only for its professor. The students that they do know are the ones of the degrees of their unit and of the ones inside it. Only who heads the unit of the degree also sees their last grade in each course of the study plan (<<plan_grades>>), and nothing else of their work.
 * *Checked in the server* in every request, whatever the page shows. The requests that change the units read the ones that the user heads again once they have the lock (`UnitAccess.for_change()`), so one that waits for the change that takes the unit from its user changes nothing. Whoever heads no unit is refused before the lock, so they cannot keep it busy.
 * *Moving.* A head moves a unit only inside the ones that they head: the list of the form has only those places, and the server accepts no other. Who heads two units may move the units of one to the other.
 * *Giving a role.* A head who names another one gives them the staff role, which reaches only the units inside the one that they head now. The `academic_unit` and `user_update` events have the head as their user. A head also gives the role of professor to whom they add to the professors of their unit (<<unit_professors>>).
@@ -938,7 +958,7 @@ The registry office of a university admits the students to its degrees (in the U
 The rules of the students:
 
 * *Accounts.* The import never creates accounts, as the invitations to the sections, so a mistyped email gives nobody an account. If the email has one already, the student gets it at once, and else with the first login of its owner (`link_students()`, called after every login by `after_login()` in `src/login_tasks.py`), by the email that their provider verified. An account is of one student in an institution. The account follows the email: if the unit corrects it, the student is the one of the account that has the new email, or of none. A provider that does not create users (<<sso>>) does not create the ones of the admitted students either: only the invitation of a professor does.
-* *Who sees them*, and their grades. Only who manages the unit (`UnitAccess.may_add()`, <<units_delegation>>). For the others, also for its professors, the tab does not exist: `student_tab()` returns nothing, so the page has no data to hide.
+* *Who sees them.* Only who manages the unit (`UnitAccess.may_add()`, <<units_delegation>>), and their grades only who heads it (<<grade_privacy>>). For the others, also for its professors, the tab does not exist: `student_tab()` returns nothing, so the page has no data to hide.
 * *Deleting.* A student who is removed from their last plan is deleted from the institution too (`delete_unused_students()`). Their account, enrollments, and grades stay. If their account is deleted, the unit keeps the student, whose data are from its own list.
 * *Log.* Each change is a `plan_student` event (<<activity_log>>), with ids and counts, never the code, name, nor email.
 
@@ -955,7 +975,7 @@ The changes are `POST`, with the lock, statuses, and errors of the ones of the d
 [[plan_grades]]
 === Grades of the students of the degrees
 
-The students of the chosen plan are in a table with their last grade in each course of the plan, so the unit sees how they advance. It is the table of the progress of a section (<<section_page>>) with another kind of contents: the terms of the plan are its units, the courses its exercises, and the credits their weights. `plan_progress()` in `src/students/plan_progress.py` makes its data (`data-progress`), and `PlanProgress` (`static/js/admin/plan-progress.js`), which extends `ProgressTable`, the table. The grades are the stored ones of the sections (<<final_grades>>), so the page calculates none.
+The students of the chosen plan are in a table with their last grade in each course of the plan, so who heads the unit sees how they advance. It is the table of the progress of a section (<<section_page>>) with another kind of contents: the terms of the plan are its units, the courses its exercises, and the credits their weights. `plan_progress()` in `src/students/plan_progress.py` makes its data (`data-progress`), and `PlanProgress` (`static/js/admin/plan-progress.js`), which extends `ProgressTable`, the table. The grades are the stored ones of the sections (<<final_grades>>), so the page calculates none.
 
 Each time that a student took a course is an _attempt_ (`CourseAttempt` in `src/students/course_attempt.py`): their enrollment in a section, with their grade, or the grade of a section that was deleted. `attempts_of()` reads all the ones of the students with two queries:
 
@@ -964,16 +984,18 @@ Each time that a student took a course is an _attempt_ (`CourseAttempt` in `src/
 * *Last grade.* The one of the last section that started where the student has a grade. A course that they take again shows the previous grade until they attempt something, and then the new one, though it is still in progress.
 * *Columns.* The courses of all the emphases, each one once, in the first term that has it, since VygOJ does not know the emphasis of each student. The electives are at the end, only the ones that some student took. The slots (e.g. `OPT-`) are not courses, and have no column.
 * *In progress.* The grade of a section that goes on is in italics and dimmed, and its title tells the section. It is out of the averages, as the courses without a grade: a grade of the second week, or a course of the last year, would sink the average of a student who passes everything. The averages of a student weigh the courses that they finished by their credits.
-* *Size.* The data have each section once (`sections`), and each grade the position of its own (`attempts`). With 1000 students and 38000 grades, `plan_progress()` takes about 0.6 seconds, and the data 1.5 MB, only in the page of who manages the unit.
+* *Size.* The data have each section once (`sections`), and each grade the position of its own (`attempts`). With 1000 students and 38000 grades, `plan_progress()` takes about 0.6 seconds, and the data 1.5 MB, only in the page of who heads the unit.
 
-*Privacy.* Before this table, only the professors of a section saw the grades of its students. Now who heads a unit, or one that contains it, also sees the last grade of each student of its degrees in the courses of their plan, also the ones that other units teach, as the units see the academic record of their students in the systems of their university. They see neither the exercises, the concepts, nor the solutions, nor the grades of the students that the unit did not admit, and the professors of the unit do not see the table. The unit chooses which students it adds, so who heads a unit could add the email of any user to see their grades in the courses of its plans: the heads are named by the administrators or by the heads above them, each addition is in the log with its user (`plan_student`), and only the sections of the same institution count.
+*Privacy.* Only who heads the unit that offers the degree gets the table (`UnitAccess.sees_grades()`, <<grade_privacy>>), also with the courses that other units teach, as the units see the academic record of their students in the systems of their university. They see neither the exercises, the concepts, nor the solutions, nor the grades of the students that the unit did not admit. The administrators and the heads of the units that contain it manage the same students, so they get a list without grades (`student_table` of `templates/student_macros.html`, `PlanStudentList` in `static/js/admin/plan-student-list.js`): `tab_view()` does not read the grades for them, so the page has none to hide.
+
+WARNING: The unit chooses which students it adds, so who heads a unit could add the email of any user to see their grades in the courses of its plans. The heads are named by the administrators or by the heads above them, each addition is in the log with its user (`plan_student`), only the sections of the same institution count, and the student finds it out: their home page gets a tab with the plan, which tells who sees their grades (<<student_plans>>).
 
 The names of the students are buttons that open their form. The frame of the table would crop it, so `PlanStudents` moves it out, over the table (`float()`). After each change, the server answers the table again, and the page makes it with the same search and orientation, which it keeps for each plan in `localStorage`, without any data of the students.
 
 [[student_plans]]
 === Study plans of a student
 
-Who is a student of a degree has a tab for its study plan in their home page (`student_plans()` in `src/students/student_plan.py`, `templates/student_plan_macros.html`): the curriculum of the plan (<<curriculum>>), with the grid, arrows, and emphases of the page of the unit (`CurriculumGrid`), but the boxes tell how the student goes in each course (`static/css/student-plan.css`). The plans in preparation, which only their unit sees, have no tab. The page takes the plans and attempts of the logged user, never the ones of an id of the request.
+Who is a student of a degree has a tab for its study plan in their home page (`student_plans()` in `src/students/student_plan.py`, `templates/student_plan_macros.html`): the curriculum of the plan (<<curriculum>>), with the grid, arrows, and emphases of the page of the unit (`CurriculumGrid`), but the boxes tell how the student goes in each course (`static/css/student-plan.css`). The plans in preparation, which only their unit sees, have no tab. The page takes the plans and attempts of the logged user, never the ones of an id of the request. Below the curriculum, a note tells the student who else sees their grades (<<grade_privacy>>).
 
 * *Times.* A course has a small tab for each time that the student took it (`CourseAttempt`, <<plan_grades>>), as the sections of a course in the offers. The last one is open at first. A tab has the end of the year and the letter of the term of the section, e.g. `27a` for 2027-I, or its number if it has no year, and its title the whole code. Its box has the stored grade of the section (<<final_grades>>), rounded, and _Enter_ if the page of the course shows that section, also after it ends. The other one of two sections taken at once has the button that chooses it (<<sections_at_once>>).
 * *States.* The color and the icon of a box, and the color of a tab, tell the state (`ATTEMPT_STATES`):

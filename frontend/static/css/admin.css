@@ -764,6 +764,17 @@
     z-index: 4;
   }
 
+  /* The students without their grades, for who manages the unit without heading it. The frame is the
+     border of the table, and scrolls it in narrow pages */
+  & .plan_students_table {
+    margin: 0;
+    border: 0;
+  }
+
+  & .table_frame:has(> .plan_students_table) {
+    overflow: auto clip;
+  }
+
   & .student > .open_form {
     min-width: 0;
     padding: 0;

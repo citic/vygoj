@@ -2,7 +2,8 @@
 for administrators and who heads the unit, or a unit that contains it, and what the Students tab of
 the page of the unit shows (units/unit_page.py). A file adds them
 (students/student_import_controller.py). Their data are personal: nobody else sees them, and the
-activity log never has them. See "Students of the degrees" in design/readme.adoc """
+activity log never has them. Their grades are only for who heads the unit itself
+(UnitAccess.sees_grades()). See "Students of the degrees" in design/readme.adoc """
 import flask
 from flask_babel import gettext
 
@@ -15,6 +16,7 @@ from students.plan_student import (PlanStudent, delete_unused_students, student_
     students_of)
 from students.student_form import StudentForm
 from units.academic_unit import AcademicUnit
+from units.unit_access import UnitAccess
 from units.unit_change import changed_values, find_for_change, refuse, refuse_form
 from units.unit_viewer import UnitViewer
 
@@ -35,11 +37,14 @@ def student_tab(viewer: UnitViewer) -> dict | None:
     return tab_view(viewer.unit, plans, plan)
 
 def tab_view(unit: AcademicUnit, plans: list, plan: StudyPlan | None) -> dict:
-    """ Return the plans of the tab (plans_with_students()), and the students of the chosen one with
-    their grades in its courses (plan_progress()), or None if it has no students """
+    """ Return the plans of the tab (plans_with_students()), and the students of the chosen one
+    (PlanStudent), with their grades in its courses (plan_progress()) only for who sees them, or
+    None for the others and if it has no students """
     students = students_of(plan) if plan else []
+    shows_grades = UnitAccess.sees_grades(unit)
     return { 'unit': unit, 'plans': plans, 'plan': plan, 'plan_states': PLAN_STATES,
-        'progress': plan_progress(plan, students) if students else None,
+        'students': students,
+        'progress': plan_progress(plan, students) if students and shows_grades else None,
         'form': StudentForm(formdata=None) }
 
 def plans_with_students(unit: AcademicUnit) -> list:

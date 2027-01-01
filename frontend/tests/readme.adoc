@@ -255,7 +255,7 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | The students of the study plans (#256): the import of the list of the admitted ones, with its review, the ones who are new, move from another plan, or change, the errors of the rows, which import nothing, the files that are not read, and the limits, the plans of the tab, who sees and changes them, the corrections and removals, the accounts that they get with an import or a login, and keep or lose, the plans that are not deleted because of them, and the events of the log, without their data.
 
 | `test_plan_progress.py`
-| The grades of the students of a study plan in its courses (#256): the courses of the table, with the ones of the emphases once and the electives that somebody took, the last grade of each student, the sections that count, also the deleted ones, and the ones that do not, when a course is passed, and who sees the grades.
+| The grades of the students of a study plan in its courses (#256): the courses of the table, with the ones of the emphases once and the electives that somebody took, the last grade of each student, the sections that count, also the deleted ones, and the ones that do not, when a course is passed, and who sees the grades: only who heads the unit, and neither the administrators nor the heads of the units above, who get the students without them (#255).
 
 | `test_student_plan.py`
 | The study plans of a student in their home page (#256): the state of each course, the requisites and corequisites that they lack, the times that they took a course, also two at once, the emphasis that shows, the terms of their schedule and the one that it shows at first, who sees the plans, and the list of the free courses.
@@ -523,7 +523,7 @@ The tests of the client are in `browser/` (<<browser>>):
 | The professors in the page of a unit (#248): the form that finds the user while somebody writes and tells their base unit, the values of the rows, the errors of the server, the question before the base unit moves, the confirmation that removes them, the forms and tables in a phone, the page of the head of the unit, and the search that filters both tables, also after a change.
 
 | `browser/test_plan_students.py`
-| The students of the study plans in the page of a unit (#256): the import of a file with its review, the plan that the user chooses, the form that the name of a student opens, with the errors of the server, the confirmation that removes them, the search, which stays after a change unless it hides who changed, and the tables and the form in a phone.
+| The students of the study plans in the page of a unit (#256): the import of a file with its review, the plan that the user chooses, the form that the name of a student opens, with the errors of the server, the confirmation that removes them, the search, which stays after a change unless it hides who changed, the list without grades of who does not head the unit, with its search and the same form (#255), and the tables and the form in a phone.
 
 | `browser/test_plan_progress.py`
 | The table of the grades of the students of a study plan (#256): the averages, weighed by the credits and without the courses in progress, the titles of the cells, the search by student or course, and the orientation, which a change of a student keeps.

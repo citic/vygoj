@@ -30,8 +30,34 @@
             </table>
 {%- endmacro %}
 
-{#- The plans, and the students of the chosen one with their last grade in each of its courses, and
-    the search that filters both #}
+{#- The students of a plan without their grades, for who manages the unit without heading it. Their
+    names open the form that corrects them, as the ones of the table with the grades
+    (plan-progress.js) #}
+{%- macro student_table(tab) %}
+                  <table id="plan_students_table" class="data_table plan_students_table">
+                    <caption>{{ _('Students of the plan, without their grades') }}</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">{{ _('Name') }}</th>
+                        <th scope="col">{{ _('Student code') }}</th>
+                        <th scope="col">{{ _('Email') }}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+{%- for place in tab.students %}
+{%-   set student = place.student %}
+                      <tr>
+                        <th scope="row" class="student"><button type="button" class="open_form" data-form="plan_student_form" data-url="{{ url_for('edit_plan_student', plan_student_id=place.id) }}" data-values='{{ student.values()|tojson }}' data-delete-url="{{ url_for('delete_plan_student', plan_student_id=place.id) }}" data-delete-question="{{ _('Remove %(name)s from the study plan? Their account, enrollments, and grades are kept.', name=student.fullname) }}"{% if not student.user_id %} data-no-account title="{{ _('Has not logged in yet') }}"{% endif %}>{{ student.fullname }}</button></th>
+                        <td class="student_code">{{ student.student_code }}</td>
+                        <td class="email">{{ student.email }}</td>
+                      </tr>
+{%- endfor %}
+                    </tbody>
+                  </table>
+{%- endmacro %}
+
+{#- The plans, and the students of the chosen one with their last grade in each of its courses, only
+    for who heads the unit, and the search that filters them #}
 {%- macro student_list(tab) %}
           <div class="student_list">
 {%- if tab.plan %}
@@ -52,6 +78,17 @@
                 </div>
                 <p class="empty" id="courses_empty" hidden>{{ _('Nothing matches the filter.') }}</p>
               </div>
+{%-   elif tab.students %}
+              <div class="filtered_table">
+                <form class="list_search" role="search" aria-controls="plan_students_table" hidden>
+{{- macros.search_field('', _('Filter, e.g. ana or b80001'), url_for('get_unit', unit_id=tab.unit.id, students=tab.plan.id, _anchor='students'), 'plan_students') }}
+                </form>
+                <div class="table_frame">
+{{- student_table(tab) }}
+                </div>
+                <p class="empty" id="plan_students_empty" hidden>{{ _('Nothing matches the filter.') }}</p>
+              </div>
+              <p class="hint">{{ _('Grades are confidential: only who heads %(unit)s sees the ones of its students.', unit=tab.unit.short_name()) }}</p>
 {%-   else %}
               <p class="empty">{{ _('The study plan has no students yet. Import their list below.') }}</p>
 {%-   endif %}

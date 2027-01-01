@@ -1025,8 +1025,10 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     ones of the courses of a plan, and `state()` whether the student passed it. Read the grades of
     the courses with them, never from `CourseGrade` alone.
   - `plan_progress.py`: `plan_progress()`, the table of that tab with the last grade of each student
-    in each course (`static/js/admin/plan-progress.js`), see "Grades of the students of the degrees"
-    in `design/readme.adoc`.
+    in each course (`static/js/admin/plan-progress.js`), only for who heads the unit
+    (`UnitAccess.sees_grades()`): the others who manage it get the list without grades
+    (`static/js/admin/plan-student-list.js`). See "Grades of the students of the degrees" in
+    `design/readme.adoc`.
   - `student_plan.py`: `StudentPlan`, a study plan in the home page of its student
     (`templates/student_plan_macros.html`), with the state of each course (`ATTEMPT_STATES`), the
     requisites that they lack, and the schedule of the week of the student (`week_schedule()`), see
@@ -1353,6 +1355,9 @@ backend and the engine image (see the root `CLAUDE.md`).
 The frontend is exposed to the Internet and handles untrusted input from students. In addition
 to the general rules in the root `CLAUDE.md`:
 
+- The grades of the students are confidential (#255): before showing one in a new place, take the rule
+  from the table of "Who sees the grades" in `design/readme.adoc`, and add the place there. Neither
+  administrators nor the heads of the units above the one of a degree see them.
 - Validate and bound sizes of form fields, JSON bodies, query strings, and URL parameters (e.g.
   course/problem names) before using them.
 - Never build file system paths from user input without normalizing them and checking they stay

@@ -676,7 +676,7 @@ If the file has errors, the page tells them by their lines, and nothing is impor
 
 VygOJ does not create the accounts of the students. The ones who have an account with that email are linked to it, and the others when they log in for the first time with it. Meanwhile their names are in italics.
 
-The table of the students has the courses of the plan, in its terms, and the last grade of each student in each one, in the sections of VygOJ of your institution, also the ones that other units teach:
+If you head the unit, the table of the students has the courses of the plan, in its terms, and the last grade of each student in each one, in the sections of VygOJ of your institution, also the ones that other units teach:
 
 * The grade is the one of the last section that started. The title of the cell tells which one. While the section goes on, the grade is dimmed, because it still changes.
 * The averages weigh the grades by the credits of the courses, and count only the ones that each student finished: neither the missing ones nor the ones in progress.
@@ -684,7 +684,7 @@ The table of the students has the courses of the plan, in its terms, and the las
 * An elective has a column once some student takes it.
 * The button in the corner switches the rows and the columns, and the edges of the headers change their widths. The filter finds students by their names, codes, or emails, and courses, e.g. `student:ana` or `course:ci-0112`.
 
-These grades are personal data: use them only to guide the students and to plan the courses. The professors of the unit do not see them.
+These grades are confidential: use them only to guide the students and to plan the courses. Only the head of the unit sees them. The administrators and the heads of the units that contain it see the list of the students without their grades, and the professors of the unit see neither. The students read in their study plan who sees their grades (<<student_plans>>).
 
 Press the name of a student to correct their code, name, or email, also for the other units of the institution where they study, or to remove them from the plan, e.g. if they left the degree. Their account, enrollments, and grades are kept.
 
@@ -700,7 +700,7 @@ The students of a degree see its study plan in a tab of their home page, once th
 * White with a turquoise border, a person with a check: they have not taken it, and have its requisites.
 * Gray, a padlock: they lack some of its requisites. The title of the box, which shows when the pointer is over it, names them.
 
-Above the box there is a small tab for each time that the student took the course, with the term, e.g. `27a` for the first term of 2027, in the color of its result. The last one is open, and its _Enter_ button opens the course. Above the plan are the credits that they passed, and the links that choose the emphasis, if the plan has several.
+Above the box there is a small tab for each time that the student took the course, with the term, e.g. `27a` for the first term of 2027, in the color of its result. The last one is open, and its _Enter_ button opens the course. Above the plan are the credits that they passed, and the links that choose the emphasis, if the plan has several. A note below the plan tells who else sees these grades: the head of the academic unit of the degree, and the professors of each section the ones of theirs. If you find the plan of a degree that you do not study, ask its academic unit to remove you from it.
 
 The _Weekly schedule_, below the plan, shows the lessons of all the sections of the student in the current term, with their professors, room, and level of virtuality. Between two terms, it shows the next one where they are enrolled, or else the last one that they took. To see another term, press the small tab of a course that they took in it, or its box: the lessons of that course stand out among the ones of the term, and the _Back_ button returns to the first one. The schedule also has the courses of the institution that are not in the plan, but not the open courses. It names at the end the sections whose lessons VygOJ does not know, because the unit did not write them, or because they were deleted. As in the offers of the units (<<offers>>), its title folds it, and the button of its corner puts the days in the columns.
 

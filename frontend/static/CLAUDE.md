@@ -266,9 +266,10 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   which also tells their base unit to the form, and `ProfessorFilter` (`js/admin/professor-filter.js`)
   the search that filters both tables, which stays after a change. `PlanStudents`
   (`js/admin/plan-students.js`) is the tab of the students of the study plans
-  (`templates/student_macros.html`), whose names open the form that changes them, and
-  `PlanProgress` (`js/admin/plan-progress.js`) its table, with their grades in the courses of the
-  plan: a `ProgressTable` (`js/section/progress-table.js`) that changes its `storageKey()`,
+  (`templates/student_macros.html`), whose names open the form that changes them,
+  `PlanStudentList` (`js/admin/plan-student-list.js`) its table for who does not head the unit, and
+  `PlanProgress` (`js/admin/plan-progress.js`) the one of who does, with their grades in the courses
+  of the plan: a `ProgressTable` (`js/section/progress-table.js`) that changes its `storageKey()`,
   `counts()` (the grades that the averages take), `completeCell()`, and `studentLabel()`. The styles
   of both tables are in `css/progress-table.css`, which `courses.css` and `admin.css` import.
 - `js/admin/curriculum.js`: `Curriculum`, the curriculum of a study plan in that page

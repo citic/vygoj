@@ -2700,6 +2700,9 @@ msgstr ""
 msgid "Filter"
 msgstr "Filtrar"
 
+msgid "Filter, e.g. ana or b80001"
+msgstr "Filtrar, p. ej. ana o b80001"
+
 msgid "Filter, e.g. ana or pending"
 msgstr "Filtrar, p. ej. ana o pendiente"
 
@@ -2848,6 +2851,14 @@ msgstr "Calificación del estudiante en este problema"
 msgid "Grade: %(grade)s"
 msgstr "Calificación: %(grade)s"
 
+#, python-format
+msgid ""
+"Grades are confidential: only who heads %(unit)s sees the ones of its "
+"students."
+msgstr ""
+"Las calificaciones son confidenciales: solo quien dirige %(unit)s ve las "
+"de sus estudiantes."
+
 msgid "Grades of the students in the courses of the plan"
 msgstr "Calificaciones de los estudiantes en los cursos del plan"
 
@@ -2856,6 +2867,9 @@ msgstr "Escalas de calificación"
 
 msgid "Hard"
 msgstr "Difícil"
+
+msgid "Has not logged in yet"
+msgstr "Aún no ha ingresado"
 
 msgid "Has not taught any course in VygOJ yet."
 msgstr "Aún no ha impartido cursos en VygOJ."
@@ -5543,6 +5557,9 @@ msgstr ""
 #, python-format
 msgid "Students of plan %(plan)s of %(degree)s"
 msgstr "Estudiantes del plan %(plan)s de %(degree)s"
+
+msgid "Students of the plan, without their grades"
+msgstr "Estudiantes del plan, sin sus calificaciones"
 
 #, python-format
 msgid ""
@@ -8791,6 +8808,16 @@ msgstr "Su correo no está verificado por %(provider)s."
 
 msgid "Your error"
 msgstr "Su error"
+
+#, python-format
+msgid ""
+"Your grades are confidential. Who heads %(unit)s sees the ones of the "
+"courses of this plan, and the professors of each section the ones that "
+"you get in it."
+msgstr ""
+"Sus calificaciones son confidenciales. Quien dirige %(unit)s ve las de "
+"los cursos de este plan, y los docentes de cada grupo, las que usted "
+"obtiene en él."
 
 msgid "Your hours per week"
 msgstr "Sus horas por semana"

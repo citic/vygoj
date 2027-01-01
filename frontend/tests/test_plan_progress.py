@@ -162,15 +162,37 @@ def test_states(grade, year, state):
 # Privacy ------------------------------------------------------------------------------------------
 
 def test_who_sees_the_grades(client, school, make_user, admin):
-    """ Only who manages the unit sees the grades of its students: neither its professors, nor the
-    students themselves, nor visitors """
+    """ Only who heads the unit sees the grades of its students (#255): neither the administrators
+    nor the heads of the units that contain it, though they see and change the students, nor its
+    professors, the students themselves, and visitors, who do not see the tab """
     section_id = add_section(PAST)
     support.add_course_grade(app, school['ann'], section_id, 81.0625)
     professor = make_user('teacher', roles=('professor',))
     support.add_professor(app, school['unit'], professor)
-    for user in (school['dean'], admin):
+    rector = make_user('rector', roles=('staff',))
+    with app.app_context():
+        support.AcademicUnit.find(1).head_id = rector.id
+        db.session.commit()
+    url = f'/unit/{school["unit"]}?students=1'
+    client.login(school['dean'])
+    assert '81.0625' in client.get(url).text
+    student = { 'student_code': 'B1', 'fullname': 'Ann', 'email': 'ann' }
+    for user in (admin, rector):
         client.login(user)
-        assert '81.0625' in client.get(f'/unit/{school["unit"]}?students=1').text
+        # A change answers the students again, and neither answer has the grades
+        for response in (client.get(url), client.post('/admin/plan-students/1', data={ **student,
+                'email': 'ann@example.com' })):
+            assert response.status_code == 200 and 'plan_students_table' in response.text
+            assert 'Eva' in response.text
+            assert not any(text in response.text for text in ('81.0625', '81.06', 'data-progress'))
+    # An administrator who heads the unit sees them as its head
+    with app.app_context():
+        support.AcademicUnit.find(school['unit']).head_id = admin.id
+        db.session.commit()
+    client.login(admin)
+    assert 'data-progress' in client.get(url).text
+    client.login(school['dean'])
+    assert 'data-progress' not in client.get(url).text
     for user in (professor, school['ann'], school['eve'], None):
         client.logout()
         if user:

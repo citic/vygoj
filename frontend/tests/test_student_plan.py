@@ -327,7 +327,9 @@ def test_who_sees_the_plans(client, school, make_user, admin):
         client.login(user)
         assert 'student_plan' not in client.get('/').text
     client.login(school['student'])
-    assert '91.88' in client.get('/').text
+    page = client.get('/').text
+    # The student finds out who else sees them (#255)
+    assert '91.88' in page and 'Who heads Escuela de Computación (ECCI) sees' in page
     with app.app_context():
         StudyPlan.find(1).start_year = None
         db.session.commit()

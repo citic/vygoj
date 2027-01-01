@@ -66,6 +66,13 @@ class UnitAccess:
         change the calendar of an institution, and import its units """
         return self.manages(unit) or unit.parent_id is None and self.heads(unit)
 
+    @staticmethod
+    def sees_grades(unit: AcademicUnit) -> bool:
+        """ Return whether the user sees the grades of the students of the degrees of the unit: only
+        who heads the unit itself (#255). They are confidential, so neither the administrators nor
+        the heads of the units that contain it see them, though they manage its students """
+        return unit.head_id is not None and unit.head_id == User.logged_id()
+
     def sees(self, rows: list) -> bool:
         """ Return whether the user may see the institution of the rows (unit_tree()): they manage
         it or a unit of it """
