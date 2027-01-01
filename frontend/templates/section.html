@@ -216,7 +216,8 @@
     of the concepts open a new assessment with the CSRF token of the table, and the menu above it
     hides the column of the contents of the course that cover each concept, which the table shows
     also without students. Else, without students or items, it says why there is no table
-    (no_items) #}
+    (no_items). Who coordinates the course without teaching the section gets the grades without
+    links to the students, and assesses nothing #}
 {%- macro progress_panel(kind, caption, hint, no_items='') %}
 {%- set progress = it.progress[kind] if it.progress else none %}
 {%- if progress is none %}
@@ -234,10 +235,10 @@
 {%-   if kind == 'concepts' %}
 {{ macros.column_menu([('materials', _('Course contents'))]) }}
 {%-   endif %}
-{{- macros.search_field('', hint, url_for('get_section', section_id=it.section.id, _anchor=kind), kind) }}
+{{- macros.search_field('', hint, url_for('get_section' if it.team.teaches else 'get_section_grades', section_id=it.section.id, _anchor=kind), kind) }}
               </form>
               <div class="table_frame" id="{{ kind }}_frame">
-                <table id="{{ kind }}_table" class="progress_table" data-kind="{{ kind }}" data-section="{{ it.section.id }}"{% if kind == 'concepts' %} data-csrf-token="{{ csrf_token() }}"{% endif %} data-progress='{{ progress|tojson }}'>
+                <table id="{{ kind }}_table" class="progress_table" data-kind="{{ kind }}" data-section="{{ it.section.id }}"{% if kind == 'concepts' and it.team.teaches %} data-csrf-token="{{ csrf_token() }}"{% endif %} data-progress='{{ progress|tojson }}'>
                   <caption>{{ caption }}</caption>
                 </table>
               </div>
@@ -257,7 +258,8 @@
           settings that the professor has not saved yet, or the tab of a form after it was sent, and section-page.js the one of the URL, e.g.
           /section/5#settings from the Edit icon of the home page, #assessment, or #concepts and
           #others from the page of a student. Who coordinates the course of the section without
-          teaching it only gets the last two tabs (coordinator_page() of section_controller.py) #}
+          teaching it only gets the last two tabs, and the first three ones in the page of its
+          grades, if they may see them (coordinator_page() of section_controller.py) #}
       <main class="section_page">
         {#- The header of the course page, with the average of the students of the section instead of
             the grade of the user, and the number of its students in the title of the average. Its
@@ -281,12 +283,21 @@
 {%-   if it.sees_course %}
 {{- headers.view_button(url_for('get_course', name=it.course_name, section=it.section.id), _('Switch to the student view'), 'person') }}
 {%-   endif %}
-{{- headers.section_choice(it.course_name, it.sections, it.section_labels, it.section, professor_view=true) }}
+{%-   if it.team.sees_grades and not it.shows_progress %}
+{{- headers.view_button(url_for('get_section_grades', section_id=it.section.id), _('See the grades of the students'), 'visibility') }}
+{%-   endif %}
+{{- headers.section_choice(it.course_name, it.sections, it.section_labels, it.section, professor_view=true, shows_grades=it.shows_progress) }}
+{%-   if it.team.sees_grades and it.shows_progress %}
+        <p class="hint">{{ _('The grades are confidential: use them only to coordinate the course. The professors and the students of the section know that you see them, and VygOJ logs each time that you do.') }}</p>
+{%-   endif %}
 {%- endif %}
 {{- headers.archive_notice(it.section, professor_view=true, may_configure=it.team.may_configure) }}
+{%- if it.team.teaches %}
+{{- headers.grades_notice(it.team.grades_viewer, professor_view=true) }}
+{%- endif %}
         <tab-control class="section_tabs">
           <div class="tabs" role="tablist" aria-label="{{ _('Parts of the section') }}">
-{%- if it.team.teaches and it.section.course %}
+{%- if it.shows_progress and it.section.course %}
             <button type="button" id="exercises_tab" role="tab" aria-controls="exercises" aria-selected="{{ 'true' if it.selected_tab == 'exercises' else 'false' }}">{{ _('Exercises') }}</button>
 {%- endif %}
 {%- if it.progress and it.progress.concepts %}
@@ -301,7 +312,7 @@
             <button type="button" id="settings_tab" role="tab" aria-controls="settings" aria-selected="{{ 'true' if it.selected_tab == 'settings' else 'false' }}">{{ _('Settings') }}</button>
             <button type="button" id="assessment_tab" role="tab" aria-controls="assessment" aria-selected="{{ 'true' if it.selected_tab == 'assessment' else 'false' }}">{{ _('Assessment') }}</button>
           </div>
-{%- if it.team.teaches and it.section.course %}
+{%- if it.shows_progress and it.section.course %}
           <section id="exercises" class="student_progress" role="tabpanel" aria-labelledby="exercises_tab"{% if it.selected_tab != 'exercises' %} hidden{% endif %}>
 {{- progress_panel('exercises', _('Progress of the students in the exercises of the course'), _('Filter, e.g. student:ana or exercise:2.3'), _('The course has no graded exercises yet: problems with test cases or pages with questions.')) }}
           </section>

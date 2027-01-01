@@ -12,9 +12,11 @@ concept, so the professor finds the concepts that no content of the course cover
 has the components that the professor added to the assessment scheme of the section (#229), the
 components of their nested schemes inside them, and the tasks of the components of tasks, and the
 scores of the students in them (courses/task_grade.py); the page averages the best tasks that count
-of each component of tasks, and weighs the components of each scheme by their weights """
+of each component of tasks, and weighs the components of each scheme by their weights. Who
+coordinates the course gets the same tables with less data of the students, if they may see their
+grades (coordinator_progress()) """
 
-from flask_babel import get_locale
+from flask_babel import get_locale, gettext
 
 from avatars import avatar_url
 from courses.assessment_scheme import MAX_DEPTH, TASKS
@@ -49,6 +51,24 @@ def section_progress(section: CourseSection) -> dict | None:
         'concepts': concept_progress(course, section, students),
         'others': task_progress(section.assessment_scheme, course, code, students),
     }
+
+def coordinator_progress(section: CourseSection, sees_course: bool) -> dict | None:
+    """ Return the progress of the students of the section (section_progress()) for who coordinates
+    its course without teaching it, and may see their grades (SectionTeam.sees_grades): of each
+    student only their name and grades. Their usernames may be their emails, and their ids would
+    link to their pages, which only the professors of the section open. The materials that cover
+    each concept are links only for who sees the contents of the course (sees_course) """
+    progress = section_progress(section)
+    if progress is None:
+        return None
+    for table in filter(None, (progress[kind] for kind in ('exercises', 'concepts', 'others'))):
+        table['students'] = [{ 'username': row['fullname'] or gettext('Student %(number)s',
+            number=number), 'fullname': '', 'grades': row['grades'] }
+            for number, row in enumerate(table['students'], 1)]
+    if progress['concepts'] and not sees_course:
+        for material in progress['concepts']['materials'].values():
+            del material['url']
+    return progress
 
 def has_progress(section: CourseSection) -> bool:
     """ Return whether a student enrolled in the section has a grade, also 0, in an exercise of its

@@ -1,7 +1,7 @@
 """ The form of an academic unit (units/unit_controller.py): its name, the type of an institution,
 its code, the prefixes of its courses, its campus, the unit that contains it, the user who heads it,
-its website, and its logo, a picture sent with the form or the address of an image in a server of
-MEDIA_HOSTS (units/unit_logo.py) """
+its website, its logo, a picture sent with the form or the address of an image in a server of
+MEDIA_HOSTS (units/unit_logo.py), and whether an institution lets coordinators see grades """
 import re
 
 import flask
@@ -25,6 +25,8 @@ from users import MAX_USERNAME_LENGTH, User
 
 # The fields of an institution that its head does not change (UnitAccess.manages())
 IDENTITY_FIELDS = frozenset(('name', 'acronym', 'institution_type', 'head'))
+# The fields that the units inside an institution do not have
+INSTITUTION_FIELDS = ('institution_type', 'coordinators_see_grades')
 
 def logo_url_error() -> str:
     """ Return why an address is not the one of a logo, with the servers that the administrator
@@ -84,8 +86,8 @@ class InstitutionForm(flask_wtf.FlaskForm):
                 if parent_id is None else gettext('Another unit has this name in the same place.'))
 
 class UnitForm(InstitutionForm):
-    """ The data of a unit. Only the institutions have a type, whose field the form of the others
-    does not have """
+    """ The data of a unit. The form of a unit inside an institution does not have the fields that
+    only the institutions have (remove_institution_fields()) """
     code = wtforms.StringField(lazy_gettext('Code'), filters=[clean_line, none_if_empty],
         validators=[validators.Optional(), validators.Length(max=MAX_UNIT_CODE_LENGTH)])
     course_prefixes = PrefixesField(lazy_gettext('Course prefixes'))
@@ -105,9 +107,16 @@ class UnitForm(InstitutionForm):
         filters=[clean_line, none_if_empty], validators=[validators.Optional(),
             validators.Length(max=MAX_LOGO_URL_LENGTH)])
     remove_logo = wtforms.BooleanField(lazy_gettext('Remove the logo'))
+    coordinators_see_grades = wtforms.BooleanField(lazy_gettext('Who coordinates a course may see'
+        ' the grades of the sections that others teach'))
     save = wtforms.SubmitField(lazy_gettext('Save'))
     # The names of the fields that the user does not change
     fixed = frozenset()
+
+    def remove_institution_fields(self):
+        """ Take out the fields that the units inside an institution do not have """
+        for name in INSTITUTION_FIELDS:
+            del self[name]
 
     def fix_identity(self):
         """ Make read only what tells an institution from the others, and who heads it: only

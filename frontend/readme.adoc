@@ -512,7 +512,7 @@ The units that you head are in the _Units_ menu of the header, in _My units_. _A
 
 Heads also close the sections of professors who left. The number of sections of a unit that they head, or of one inside it, is a link to the list of those sections, with their professors, dates, and number of students. The trash can of each one deletes it if nobody has worked in it, or else archives it (<<section_closing>>). Heads see how many students worked in a section, but neither who they are nor their grades.
 
-Who heads a whole institution, its rector, also changes its settings, such as its website, logo, and campus, imports units from a file, and changes its calendar. Its name, acronym, type, and head are only changed by administrators, who are also the only ones who add and delete institutions. When you choose another head for a unit, the previous one loses the access at once.
+Who heads a whole institution, its rector, also changes its settings, such as its website, logo, and campus, imports units from a file, and changes its calendar. They also decide whether who coordinates a course may see the grades of the sections that other professors teach (_Confidentiality of the grades_, <<coordinator_grades>>). Its name, acronym, type, and head are only changed by administrators, who are also the only ones who add and delete institutions. When you choose another head for a unit, the previous one loses the access at once.
 
 To choose a head, administrators find any active user by their name. The heads find the professors and the administrative staff by their names, and any other person only by their whole email.
 
@@ -735,7 +735,7 @@ Below the table, the chosen offer has the sections (groups) of each course, whic
 
 * The (+) button of a course adds a section, with the next free number. The pencil of a section changes it, and its trash can deletes it, if it has not had students.
 * _Professors_: write a part of the name or the email of a professor, and choose them among the ones found, the ones of the unit first. A section has up to 5, or none while they are not known, _To be assigned_. They need an account of VygOJ with the role of professor. Once the offer is published, they find the section in their home page, and all of them teach it with the same permissions, so they see its students and their grades: check each name before you add it
-* _Coordinator_: who coordinates all the sections of the course in the term, whatever unit or campus offers them. Press the name, or _not assigned_, in the row of the course, write a part of the name or the email of a professor, and choose them. They may teach none of the sections. To leave the course without coordinator, mark _Remove the coordination_. Everybody sees who coordinates each course. Since then, only they change the settings of its sections and how they are graded, all at once, while the professors of each section go on with its students and their grades (<<coordinated_courses>>). Without a coordinator, the professors of each section configure it.
+* _Coordinator_: who coordinates all the sections of the course in the term, whatever unit or campus offers them. Press the name, or _not assigned_, in the row of the course, write a part of the name or the email of a professor, and choose them. They may teach none of the sections. To leave the course without coordinator, mark _Remove the coordination_. Everybody sees who coordinates each course. Since then, only they change the settings of its sections and how they are graded, all at once, while the professors of each section go on with its students and their grades (<<coordinated_courses>>). Without a coordinator, the professors of each section configure it. If your institution allows it, the form also lets the coordinator see the grades of those sections (<<coordinator_grades>>).
 * _Schedule_: write the days and hours of the lessons, e.g. `Mon 9:00-12:00, Thu 10:00-12:00`. The days may be whole names, their first letters, or, as in Costa Rica, the letters `L K M J V S D`, where `K` is Tuesday, and the days with the same hours may go together: `K-V 17-18:50` is a lesson on Tuesday and another one on Friday, not the days between them. The page shows the schedule in the language of each user.
 * _Room_ is a text, e.g. `Lab 102`, and the _Level of virtuality_ tells the students how much of the course is in person. VygOJ does nothing else with them.
 * _Reserved for the degrees_, optional: the degrees whose students are the only ones who enroll in the section by themselves, e.g. because their academic unit pays for it. Write a part of the name or the code of a degree, and choose it: it goes below the text, with a trash can that takes the reservation away. The list has the degrees with the course in their study plan, and a section is reserved for up to 10. Without them, the section is for all the students with the course in their plan (<<plan_enrollment>>). Everybody sees the reservation. The complementary and open courses have none.
@@ -1047,7 +1047,7 @@ An academic unit may name who coordinates a course in a term (<<offers>>), so al
 * The modality, the repository, how the students enroll, and the cost are the same in all the sections. You choose one of your own repositories: to use the one of a colleague, they give you access to it in the Git service, and you add it to your repositories.
 * The dates may be different, e.g. in the sections that start two weeks later for late enrollments. When you save the dates of a section, the ones with the same dates change too, unless you uncheck _Also change the period_. The others wait until you save their own: the list tells how many sections are left to configure.
 * _Update_ takes all the sections to the last _Pull_ of the repository at once. If a change moves the dates of students who have already worked, or takes from them something that they solved, VygOJ shows it first, for each section, and changes nothing until you accept it.
-* You see neither the students nor the grades of the sections that you do not teach, nor their passwords, unless the section has no professors, and then you choose its password.
+* You see neither the students nor the grades of the sections that you do not teach, unless you have the permission below, nor their passwords, unless the section has no professors, and then you choose its password.
 * _Archive_ closes one section, and the others go on.
 * The sections that the unit adds later take the same settings and the same assessment, and you only check their dates.
 
@@ -1056,7 +1056,7 @@ The complementary and open sections _Without a professor_ (<<free_courses>>) are
 
 * Choose a repository with the contents and exercises, because nobody else gives them anything to do. The modality that VygOJ suggests is _Self-paced_, and the exercises are 100% of the grade, since nobody assesses the concepts nor grades other tasks. If you apply an assessment with concepts or tasks to all the sections, the students of these ones only get a grade from the exercises.
 * The students only enroll by themselves, with the password that you choose, if any.
-* You do not see who they are, nor their grades. If the unit assigns a professor later, the professor sees them from then on, with all that they did.
+* You do not see who they are, nor their grades, unless you have the permission below (<<coordinator_grades>>). If the unit assigns a professor later, the professor sees them from then on, with all that they did.
 
 The _Assessment_ tab of the same page tells how the students of all the sections are graded: the components of the grade with their weights, the rubrics, and the scales (<<section_assessment>>).
 
@@ -1067,6 +1067,16 @@ The _Assessment_ tab of the same page tells how the students of all the sections
 The professors of each section see the settings and the assessment without changing them, but the enrollment password in the complementary and open courses, which each section has its own. They go on teaching as before: their students, assistants, deadlines, and the grades of each student. If the unit names somebody else in the same term, the new coordinator takes your place; you keep the sections of the past terms that you coordinated.
 
 If your unit names a coordinator after you configured your section, nothing changes in it until they save the settings or apply an assessment. If the unit later leaves the course without coordinator, your section keeps the assessment that all of them shared, read only: _Copy_ makes one of your own, unless it has grades of tasks already, which would be lost. Then ask the unit to name another coordinator for the change.
+
+[[coordinator_grades]]
+The grades of the students are confidential, so only the professors of a section see them. In some institutions, who coordinates a course supervises the grades of all its sections, e.g. because teaching assistants teach them. For them there is a permission, which needs two steps:
+
+. The head of the institution, or an administrator, checks _Who coordinates a course may see the grades of the sections that others teach_ in the _Settings_ of the institution (<<academic_units>>). It is unchecked at first.
+. Who names the coordinator of a course checks _Sees the grades of the sections that others teach_ in the same form (<<offers>>). Each term and each new coordinator need it again.
+
+If you have the permission, the page of each section that you coordinate has the button _See the grades of the students_. It shows their names and their grades in the exercises, the concepts, and the other assessments, only to read them. You do not see their solutions, emails, or student codes, nor the notes of their professors.
+
+The professors and the students of the section read in its page that you see the grades, and VygOJ logs each time that you open them. The permission ends when the section is archived, or when somebody else coordinates the course.
 
 [[section_professors]]
 All the professors of a section have the same permissions in it: they see its students, grade them, and change its settings, its assessment, and its deadlines, and the changes of one are the ones of all. The _Settings_ tab names them. The course is still in the repository of only one of them, its owner:

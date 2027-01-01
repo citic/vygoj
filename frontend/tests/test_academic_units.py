@@ -82,7 +82,8 @@ def test_add_units(manager, log_events):
     assert response.headers['Location'] == '/institutions/1#unit_2'
     assert tree() == ['UNA', ' Informática']
     empty = { 'institution_type': None, 'code': None, 'course_prefixes': [], 'campus': '',
-        'campus_code': 0, 'head': None, 'website': None, 'logo_url': None, 'logo_guid': None }
+        'campus_code': 0, 'head': None, 'website': None, 'logo_url': None, 'logo_guid': None,
+        'coordinators_see_grades': False }
     assert [event['data'] for event in log_events('academic_unit')] == [
         { 'action': 'add', 'unit_id': 1, 'name': 'Universidad Nacional', 'acronym': 'UNA',
             'parent_id': None, **empty, 'institution_type': 'public' },

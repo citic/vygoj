@@ -236,6 +236,9 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | `test_section_repository.py`
 | The repo that a section shows (#176): the ones that its professor may choose, the change of repo with its commit, weights, and events, the graded contents that it asks about first, the names that it checks, and a pull that takes the course meanwhile; and the sections without a repo: their pages, scheme, grades, and enrollment.
 
+| `test_coordinator_grades.py`
+| The permission of who coordinates a course to see the grades of the sections that others teach (#255): who allows it in the institution and who gives it, what the page of the grades has and what it hides, its event in the log, when it ends, who else cannot open it, the notices for the professors and the students, and the copy of an offer, which does not take it.
+
 | `test_team_assessment.py`
 | The assessment that the sections of a coordinated course share (#176): the scheme, rubrics, and scales that the coordinator applies to all of them, owned by the team, with an event for each section; what the professors see read only, and the requests of who does not configure the section; the grades of tasks and the assessed concepts that stop a change, with the sections that have them; the schemes with a name of the teams of the course in other terms, and the ones that it does not offer; the ones that also grade sections of others, read only until they are copied; the sections that the unit adds later; the removal of the coordinator, of the offer, and of the sections; and the grades that wait for a change of the assessment. It uses the fixtures of `test_section_team.py`.
 
@@ -553,7 +556,7 @@ The tests of the client are in `browser/` (<<browser>>):
 | A professor who finds a section of an offer in their home page and configures it with their repo, with the fields of the unit read only and the dates estimated from the ones of the offer (#249, #176), the scheme of a section without a repo, the question that the unit answers to remove them, and the pages in a phone.
 
 | `browser/test_section_team.py`
-| Who coordinates a course configures and updates all its sections, and applies their assessment, from the page of one that they do not teach (#176), or that has no professor, whose password they choose (#253), a professor of it only changes the password of their section and reads its assessment, and the pages in a phone.
+| Who coordinates a course configures and updates all its sections, and applies their assessment, from the page of one that they do not teach (#176), or that has no professor, whose password they choose (#253), gets the permission to see grades, which another coordinator does not take, and opens the ones of a section in tables without links (#255), a professor of it only changes the password of their section and reads its assessment, and the pages in a phone.
 
 | `browser/test_curriculum.py`
 | The curriculum of a study plan in the page of a unit (#246): the widths, height, and colors of its boxes, the names that lose words to fit in them, the form that adds, changes, and deletes a course, with the courses and units found while the user writes, and the unit that the code chooses, the boxes dragged with the mouse and moved with the keyboard, the moves that fail, the arrows of the requisites, which no box covers, and their highlight, the requisites to review, the emphases, whose changes the address of the page follows, and the dots of their courses, the electives, the list of a phone, the copy of a plan, and the import of its courses from a file.

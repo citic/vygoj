@@ -138,7 +138,8 @@ def test_accept_a_request(client, ana, request_sent, log_events):
         assert AcademicUnit.find(1).values() == { 'name': 'Programming with Ana',
             'acronym': 'PWA', 'institution_type': 'private', 'code': None, 'course_prefixes': [],
             'campus': '', 'campus_code': 0, 'parent_id': None, 'head': 'ana',
-            'website': 'https://ana.example.org', 'logo_url': None, 'logo_guid': None }
+            'website': 'https://ana.example.org', 'logo_url': None, 'logo_guid': None,
+            'coordinators_see_grades': False }
     assert log_events('institution_request')[-1]['data']['unit_id'] == 1
     assert log_events('academic_unit')[-1]['data']['action'] == 'add'
     assert log_events('user_update')[-1]['data']['username'] == 'ana'

@@ -330,6 +330,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     of its course in the term and of its kind (`in_term_of()` of
     `offered_section.py`), if somebody coordinates it (#176), or only itself, and what the
     logged user may do with it: `teaches` (its professors, who see its students), `coordinates`,
+    `sees_grades` (the coordinator with the permission to see the grades of the sections that they
+    do not teach, and `grades_viewer`, whom the notices of the section name, #255),
     and `may_configure` (the coordinator, or its professors without one), which the settings, the
     assessment, the update, and the archive ask. `find()` stops the others, and locks the team
     before a change (`lock_teams()`, after the units, if both). A new setting goes to
@@ -360,7 +362,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     (`POST /section/<id>/assessment/use`), and the check of the names of the schemes, rubrics, and
     scales while the professor types them (`GET /section/<id>/assessment/name`, by the kind of their
     ref) (`static/js/section/section-page.js`, `section.js`, and `assessment.js`), only its settings
-    and assessment for who coordinates its course without teaching it (`coordinator_page()`), and
+    and assessment for who coordinates its course without teaching it (`coordinator_page()`), the
+    grades of its students, in a page of their own, if they may see them (`show_grades()`,
+    `GET /section/<id>/grades`, the `grades_view` event, #255), and
     the enrollment in open sections (from their start date, password limited as logins).
   - `section_assistant.py`: `SectionAssistant` (`section_assistants` table), the users whom the
     professors of a section name as its assistants (#243), with a copy of the section for their
@@ -478,6 +482,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     or the scores of their tasks (`task_progress()`), which `static/js/section/progress-table.js`
     shows in a table each, the grades of the exercises as links to their reviews, and the names
     of the students as links to their pages (see "Page of a section" in `design/readme.adoc`).
+    `coordinator_progress()` gives the same tables to who coordinates the course, with only the
+    names and grades of the students: never send more of them there (see "Grades for who coordinates
+    a course" in `design/readme.adoc`).
   - `section_average.py`: `section_average()`, the average of the grades of the students of a
     section, with the ones of its components, for the header of its page, from the grades of every
     student loaded at once (`average_summary()` of `section_grade.py`).
@@ -1075,7 +1082,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     institution in a term (#176), whatever unit or campus offers its sections, another one for its
     sections of each `kind`, and `find_teams()`.
     They change the settings and assessment of all those sections (`courses/section_team.py`,
-    `courses/scheme_owner.py`), and see no students of the ones that they do not teach: keep it so.
+    `courses/scheme_owner.py`), and see no students of the ones that they do not teach, but their
+    names and grades if the institution and the unit let them (`gives_grades()`, #255): keep it so.
     `coordinator_controller.py`: `CoordinatorController`, which names
     the coordinator (`CoordinatorForm`, `coordinator_form.py`), logged as `teaching_team`. The teams
     are of no offer: `own_teams()` and `move_teams()` (`offered_course.py`) find the ones to delete

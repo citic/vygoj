@@ -63,6 +63,8 @@ class AcademicUnit(db.Model):
             name='academic_units_logo_check'),
         db.CheckConstraint('parent_id IS NULL OR institution_type IS NULL',
             name='academic_units_institution_type_check'),
+        db.CheckConstraint('parent_id IS NULL OR NOT coordinators_see_grades',
+            name='academic_units_coordinators_see_grades_check'),
     )
     id = db.Column(db.Integer, primary_key=True)
     # The unit that contains this one, or None for an institution. A unit is deleted with the ones
@@ -98,6 +100,11 @@ class AcademicUnit(db.Model):
     # Whether an institution has no lessons in Holy Week, part of the calendar that its units share
     # (units/institution_calendar.py). Always false in a unit inside another one
     skips_holy_week = db.Column(db.Boolean, nullable=False, default=False)
+    # Whether an institution lets its units give who coordinates a course the permission to see the
+    # grades of the sections that others teach (TeachingTeam.sees_grades). Always false in a unit
+    # inside another one
+    coordinators_see_grades = db.Column(db.Boolean, nullable=False, default=False,
+        server_default=db.false())
     parent = db.relationship('AcademicUnit', remote_side=[id])
     head = db.relationship(User)
 
@@ -158,7 +165,8 @@ class AcademicUnit(db.Model):
             'course_prefixes': self.course_prefixes, 'campus': self.campus,
             'campus_code': self.campus_code, 'parent_id': self.parent_id,
             'head': self.head and self.head.username, 'website': self.website,
-            'logo_url': self.logo_url, 'logo_guid': self.logo_guid }
+            'logo_url': self.logo_url, 'logo_guid': self.logo_guid,
+            'coordinators_see_grades': self.coordinators_see_grades }
 
 db.Index('academic_units_name_key', db.func.coalesce(AcademicUnit.parent_id, 0),
     db.func.lower(AcademicUnit.name), unique=True)

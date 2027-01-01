@@ -406,6 +406,14 @@ msgstr "%(name)s, grupo %(number)s"
 
 #, python-format
 msgid ""
+"%(name)s, who coordinates the course, also sees the grades of the "
+"students of this section."
+msgstr ""
+"%(name)s, quien coordina el curso, también ve las calificaciones de los "
+"estudiantes de este grupo."
+
+#, python-format
+msgid ""
 "%(num)d course has open sections only for the students of the degrees "
 "that have it. If you study one of them, ask your academic unit to add you"
 " to its students."
@@ -1700,6 +1708,19 @@ msgstr[1] ""
 "muestran en gris."
 
 msgid ""
+"Check it if the coordinators of your institution supervise the grades of "
+"all the sections of their course. Then who names the coordinator of a "
+"course decides whether they see them, only to read them, and the "
+"professors and students of its sections know it. Otherwise, the grades of"
+" a section are only for its professors."
+msgstr ""
+"Márquela si en su institución quien coordina un curso supervisa las "
+"calificaciones de todos los grupos. Así, quien nombra a la persona "
+"coordinadora de cada curso decide si puede verlas, solo para consulta, y "
+"los docentes y estudiantes de los grupos lo saben. Si no la marca, solo "
+"los docentes de un grupo ven sus calificaciones."
+
+msgid ""
 "Check these settings and save them. Until then, your students cannot "
 "enroll by themselves."
 msgstr ""
@@ -1862,6 +1883,9 @@ msgstr "Conceptos del curso"
 
 msgid "Concepts of the student"
 msgstr "Conceptos del estudiante"
+
+msgid "Confidentiality of the grades"
+msgstr "Confidencialidad de las calificaciones"
 
 msgid "Configured in config.py"
 msgstr "Configurado en config.py"
@@ -4012,6 +4036,13 @@ msgid "Only the study plans of the degrees that students complete have students.
 msgstr "Solo tienen estudiantes los planes de estudio de las carreras."
 
 msgid ""
+"Only to read them, until each section is archived. The professors and the"
+" students of the sections will know it."
+msgstr ""
+"Solo para consulta, hasta que se archive cada grupo. Los docentes y los "
+"estudiantes de los grupos lo sabrán."
+
+msgid ""
 "Only who coordinates the course changes the settings of its sections and "
 "updates them, all at once. Their professors only see the settings."
 msgstr ""
@@ -5234,6 +5265,9 @@ msgstr "Ver los cursos de la oferta"
 msgid "See the curriculum of the plan"
 msgstr "Ver la malla curricular del plan"
 
+msgid "See the grades of the students"
+msgstr "Ver las calificaciones de los estudiantes"
+
 #, python-format
 msgid "See the offer of %(unit)s"
 msgstr "Ver la oferta de %(unit)s"
@@ -5251,6 +5285,9 @@ msgstr "Ver la configuración del grupo %(number)s"
 
 msgid "See the students of the plan"
 msgstr "Ver los estudiantes del plan"
+
+msgid "Sees the grades of the sections that others teach"
+msgstr "Ve las calificaciones de los grupos que imparten otros docentes"
 
 msgid "Self-enrollment"
 msgstr "Autoinscripción"
@@ -5516,6 +5553,10 @@ msgstr "Quedarme"
 
 msgid "Student"
 msgstr "Estudiante"
+
+#, python-format
+msgid "Student %(number)s"
+msgstr "Estudiante %(number)s"
 
 msgid "Student code"
 msgstr "Carné"
@@ -6512,6 +6553,15 @@ msgstr ""
 "%(last_guid)s. La bitácora del servidor puede indicar la causa: "
 "journalctl -u vygoj-frontend, o data/error.log en la carpeta del frontend"
 " si corrió con make server."
+
+msgid ""
+"The grades are confidential: use them only to coordinate the course. The "
+"professors and the students of the section know that you see them, and "
+"VygOJ logs each time that you do."
+msgstr ""
+"Las calificaciones son confidenciales: úselas solo para coordinar el "
+"curso. Los docentes y los estudiantes del grupo saben que usted las ve, y"
+" VygOJ registra cada consulta."
 
 msgid ""
 "The grades are the ones in VygOJ of the courses that ended. They are not "
@@ -8350,6 +8400,13 @@ msgstr ""
 " a su personal. Internacional: un organismo de varios países."
 
 msgid ""
+"Who coordinates a course may see the grades of the sections that others "
+"teach"
+msgstr ""
+"Quien coordina un curso puede ver las calificaciones de los grupos que "
+"imparten otros docentes"
+
+msgid ""
 "Who is not a professor nor of the staff is found only by their whole "
 "email."
 msgstr ""
@@ -8808,6 +8865,14 @@ msgstr "Su correo no está verificado por %(provider)s."
 
 msgid "Your error"
 msgstr "Su error"
+
+#, python-format
+msgid ""
+"Your grades are confidential. In this section, its professors see them, "
+"and so does %(name)s, who coordinates the course."
+msgstr ""
+"Sus calificaciones son confidenciales. Las de este grupo las ven sus "
+"docentes y %(name)s, quien coordina el curso."
 
 #, python-format
 msgid ""

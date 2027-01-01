@@ -64,6 +64,13 @@
             <label class="remove">{{ it.form.remove_logo() }} {{ it.form.remove_logo.label.text }}</label>
 {%- endif %}
           </fieldset>
+{%- if 'coordinators_see_grades' in it.form %}
+          <fieldset class="grades">
+            {{ macros.fieldset_legend(_('Confidentiality of the grades')) }}
+            <p class="check">{{ it.form.coordinators_see_grades() }} {{ it.form.coordinators_see_grades.label }}</p>
+            <small class="hint">{{ _('Check it if the coordinators of your institution supervise the grades of all the sections of their course. Then who names the coordinator of a course decides whether they see them, only to read them, and the professors and students of its sections know it. Otherwise, the grades of a section are only for its professors.') }}</small>
+          </fieldset>
+{%- endif %}
           <p class="actions">
             {{ it.form.save(class="button confirm") }}
             <a class="button outline reject" href="{{ it.back_url }}">{{ _('Cancel') }}</a>

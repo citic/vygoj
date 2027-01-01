@@ -127,7 +127,7 @@ class UnitController:
         # The parent of a new unit is the one of the URL
         del form.parent_id
         if parent is not None:
-            del form.institution_type
+            form.remove_institution_fields()
         unit = AcademicUnit(parent_id=parent and parent.id)
         if form.validate_on_submit() and form.check_room(parent):
             head, logo = UnitController.check_form(form, unit, access)
@@ -149,7 +149,7 @@ class UnitController:
         if unit.parent_id is None:
             del form.parent_id
         else:
-            del form.institution_type
+            form.remove_institution_fields()
             form.parent_id.choices = choices(unit_choices(
                 UnitController.possible_parents(unit, access)))
         if not access.manages(unit):
@@ -251,6 +251,7 @@ class UnitController:
             unit.parent_id = form.parent_id.data
         if 'institution_type' in form:
             unit.institution_type = form.institution_type.data
+            unit.coordinators_see_grades = form.coordinators_see_grades.data
         unit.head, unit.website = head, form.website.data
         old_guid = unit.logo_guid
         try:

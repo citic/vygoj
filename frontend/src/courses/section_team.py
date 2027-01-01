@@ -4,8 +4,9 @@ institution in a term, whatever unit or campus offers them, but the complementar
 (offers/teaching_team.py), only they change the settings of its sections, their assessment
 (courses/scheme_owner.py), and their version, from any of them, and all of them change at once; the
 professors of each section only see it, and change its password, if it may have one. Without a
-coordinator, a section is configured alone by its professors. See "Settings of a team" in
-design/readme.adoc """
+coordinator, a section is configured alone by its professors. The coordinator may also see the
+grades of the sections that others teach, if their unit gives them the permission (#255). See
+"Settings of a team" in design/readme.adoc """
 import collections
 import functools
 
@@ -87,6 +88,22 @@ class SectionTeam:
         tell who enrolls in it """
         return not self.section.enrolls_by_plan and (self.teaches
             or (self.coordinates and not self.section.professor_links))
+
+    @functools.cached_property
+    def grades_viewer(self) -> User | None:
+        """ Who coordinates the course and sees the grades of the students of the section without
+        teaching it, or None. They only see them until the section is archived. Its professors and
+        its students know it (grades_notice of course_header.html) """
+        if (self.team is None or not self.team.gives_grades() or self.section.is_archived()
+                or self.section.is_taught_by(self.team.coordinator_id)):
+            return None
+        return self.team.coordinator
+
+    @property
+    def sees_grades(self) -> bool:
+        """ Whether the logged user is who coordinates the course and sees the grades of the section
+        without teaching it, only to read them: never its students nor their work """
+        return self.coordinates and self.grades_viewer is not None
 
     @functools.cached_property
     def sections(self) -> list:

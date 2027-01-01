@@ -300,7 +300,7 @@
     content: ', ';
   }
 
-  & td.materials a {
+  & td.materials :is(a, span) {
     color: var(--label-color);
 
     &[data-draft] {

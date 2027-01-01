@@ -65,7 +65,7 @@
         width: auto;
       }
 
-      & .remove {
+      & :is(.remove, .sees_grades) {
         display: flex;
         gap: 0.4rem;
         align-items: center;

@@ -350,6 +350,11 @@ def get_section(section_id):
     require_login()
     return SectionController.show(section_id)
 
+@app.route('/section/<int:section_id>/grades')
+def get_section_grades(section_id):
+    """ Show the grades of a section to who coordinates its course, if they may see them """
+    return SectionController.show_grades(section_id)
+
 @app.route('/section/<int:section_id>/assessment', methods=['POST'])
 def apply_assessment(section_id):
     """ The professor of a section changes its assessment scheme and its nested schemes """

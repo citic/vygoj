@@ -87,8 +87,10 @@ def offer_view(offer: PlanOffer, viewer: UnitViewer) -> dict:
                 'degrees': list(map(degree_view, section.reserved_degrees)) }
                 for section in sections if viewer.access.may_add(section.unit) },
             coordinator_form=CoordinatorForm(formdata=None),
+            # Whether the form may let the coordinators see the grades of the sections
+            gives_grades=offer.unit.institution().coordinators_see_grades,
             # What the form of the coordinator of each course starts with, by the id of the course
-            coordinated={ offered.course.id: coordinator_values(offered.coordinator)
+            coordinated={ offered.course.id: coordinator_values(offered.team)
                 for offered in courses if viewer.access.may_add(offered.course.unit) },
             # The courses with sections that nobody configures: without professors nor coordinator
             unattended=[offered.course.code for offered in courses if not offered.coordinator

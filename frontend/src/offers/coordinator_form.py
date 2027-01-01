@@ -7,7 +7,6 @@ from wtforms import validators, widgets
 
 from db import is_id
 from offers.professor_search import active_professors
-from users import User
 
 class CoordinatorForm(flask_wtf.FlaskForm):
     """ The professor who coordinates the course. Its ids are not the ones of the other forms of the
@@ -19,6 +18,10 @@ class CoordinatorForm(flask_wtf.FlaskForm):
         validators=[validators.Optional()])
     # Not only "remove", which would hide the method of the form with that name from its script
     remove_coordinator = wtforms.BooleanField(lazy_gettext('Remove the coordination'))
+    # Only if the institution lets coordinators see grades. A new coordinator does not take the
+    # permission of the previous one: the script clears the box
+    sees_grades = wtforms.BooleanField(lazy_gettext('Sees the grades of the sections that others'
+        ' teach'))
 
     def chosen_id(self) -> int | None:
         """ Return the id of the user who will coordinate the course, or None if nobody will """
@@ -33,8 +36,11 @@ class CoordinatorForm(flask_wtf.FlaskForm):
         if not is_id(user_id) or not active_professors({ user_id }):
             self.coordinator.errors = [gettext('Choose a professor in the list.')]
 
-def coordinator_values(user: User | None) -> dict:
-    """ Return the fields of the form of a course that the user coordinates, or nobody, for its
+def coordinator_values(team) -> dict:
+    """ Return the fields of the form of a course with the given TeachingTeam, or None, for its
     script """
+    user = team and team.coordinator
     return { 'coordinator': user and (user.fullname or user.username),
-        'coordinator_id': user and user.id }
+        'coordinator_id': user and user.id,
+        # The value of the box, in a list as the ones of a group of them (floating-form.js)
+        'sees_grades': ['y'] if user and team.sees_grades else [] }

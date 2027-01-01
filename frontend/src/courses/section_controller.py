@@ -5,7 +5,7 @@ section may use instead, and the enrollment of users in the open sections
 (courses/course_section.py). Who coordinates the course of a section without teaching
 it only sees its settings and its assessment, the ones of every section of its team
 (courses/section_team.py, courses/scheme_owner.py), which the professors of the sections only read
-then """
+then, and, in a page of its own, the grades of its students, if their unit lets them (#255) """
 
 import flask
 from flask_babel import gettext, ngettext
@@ -29,7 +29,7 @@ from courses.section_assistant import SectionAssistant
 from courses.section_average import section_average
 from courses.section_calendar import form_calendar
 from courses.section_form import SectionForm
-from courses.section_progress import section_progress
+from courses.section_progress import coordinator_progress, section_progress
 from courses.section_roster import SectionRoster
 from courses.section_settings import NO_STORE, save_settings
 from courses.section_team import SectionTeam
@@ -80,6 +80,23 @@ class SectionController:
             return answer
         return SectionController.render(form, section,
             tab='settings' if form.is_submitted() else None)
+
+    @staticmethod
+    def show_grades(section_id: int):
+        """ Show the page of a section with the grades of its students, only to read them, to who
+        coordinates its course without teaching it and has the permission to see them
+        (SectionTeam.sees_grades), and log each time that they do. They are confidential, so the
+        page of the section does not have them until the coordinator asks for them. The others who
+        open that page go to it """
+        team = SectionTeam.find(section_id)
+        section = team.section
+        if not team.sees_grades:
+            return flask.redirect(flask.url_for('get_section', section_id=section.id))
+        form = SectionForm.of_team(team, sent=False)
+        log_event('grades_view', { 'section_id': section.id, **team.log_values() },
+            course=section.course_name, section_code=section_code(section))
+        return coordinator_page(form, assessment_form(SchemeOwner(team), sent=False), None,
+            shows_grades=True)
 
     @staticmethod
     def shown_scheme(owner: SchemeOwner) -> AssessmentScheme | None:
@@ -315,23 +332,33 @@ class SectionController:
             'least_signatures': least_count(roster.rows),
             # Its assistants, in its Settings tab (assistant_controller.py)
             'assistants': SectionAssistant.of_section(section.id),
+            'shows_progress': True,
             # The tab that the server selects: the one of the form that was sent, or else
             # first_tab(). The script of the page selects the one of the URL instead, e.g. #settings
             # from the Edit icon of the home page
             'selected_tab': tab or first_tab(form.team, progress),
         }), 200, NO_STORE
 
-def coordinator_page(form: SectionForm, assessment: AssessmentForm, tab: str | None):
+def coordinator_page(form: SectionForm, assessment: AssessmentForm, tab: str | None,
+        shows_grades: bool = False):
     """ Show the page of a section to who coordinates its course without teaching it: its settings
     and its assessment, which are the ones of every section of the team, without its students nor
-    their grades, and with its password only if it has no professors (sees_password) """
+    their grades, unless they may see them and asked for it (SectionController.show_grades()), and
+    with its password only if it has no professors (sees_password) """
     section = form.team.section
     viewer = CourseViewer(section.course_name)
+    # They see the contents only if the repo is theirs
+    sees_course = viewer.find_section(section.id) is not None
+    progress = coordinator_progress(section, sees_course) if shows_grades else None
+    if shows_grades:
+        tab = first_grades_tab(section, progress)
     return flask.render_template('section.html', it={
         **team_values(form, viewer.taught),
         **assessment_values(assessment),
-        # They see the contents only if the repo is theirs
-        'sees_course': viewer.find_section(section.id) is not None,
+        'sees_course': sees_course,
+        # Whether the page has the tabs with the grades, and their tables
+        'shows_progress': shows_grades,
+        'progress': progress,
         'selected_tab': tab or 'settings',
     }), 200, NO_STORE
 
@@ -409,11 +436,15 @@ def other_repos(team: SectionTeam) -> dict | None:
 
 def first_tab(team: SectionTeam, progress: dict | None) -> str:
     """ Return the tab that the page of the section opens in: its settings until its professor, or
-    who coordinates its course, saves them, and then the first one that it has. A section without a
-    repo has no exercises """
+    who coordinates its course, saves them, and then the first one that it has """
     section = team.section
     if not section.configured and team.may_configure:
         return 'settings'
+    return first_grades_tab(section, progress) or 'students'
+
+def first_grades_tab(section: CourseSection, progress: dict | None) -> str | None:
+    """ Return the first tab of the page of the section with grades, or None if it has none. A
+    section without a repo has no exercises """
     if section.course is not None:
         return 'exercises'
-    return 'others' if progress and progress['others'] else 'students'
+    return 'others' if progress and progress['others'] else None

@@ -1653,8 +1653,9 @@
   font-size: 0.875rem;
 }
 
-/* The notice about the archive date of the section, apart from the tabs or contents below it */
-.course .archive_notice {
+/* The notices about the archive date of the section and about who else sees the grades, apart from
+   the tabs or contents below them */
+.course :is(.archive_notice, .grades_notice) {
   margin-bottom: 1rem;
 }
 

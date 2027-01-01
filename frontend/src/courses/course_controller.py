@@ -14,6 +14,7 @@ from courses.material_dates import CourseDates
 from courses.material_points import course_drafts, course_values, weights_of
 from courses.repo_course import RepoCourse, is_course_name, parse_courses
 from courses.rubric import concepts_rubric
+from courses.section_team import SectionTeam
 from courses.student_concepts import StudentConcepts
 from courses.student_dates import dates_for
 from courses.student_sections import StudentSections
@@ -288,6 +289,9 @@ class CourseController:
             # Whether the user is a professor of the section that the page shows, who opens the page
             # of the section, and sets its deadlines by hand
             'teaches': teaches,
+            # Who coordinates the course and sees the grades of the student, who must know it
+            'grades_viewer': (SectionTeam(section).grades_viewer
+                if section and code != NO_SECTION_CODE else None),
             'edits_deadlines': teaches,
             # The plan of the version of the section, which the user who chose it may see instead
             'plan': CourseDates(course, None) if section and sections else None,

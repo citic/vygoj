@@ -796,8 +796,11 @@ export default class ProgressTable {
     if (item?.materials.length) {
       const list = document.createElement('ul');
       item.materials.forEach((material) => {
-        const link = document.createElement('a');
-        link.href = material.url;
+        // Who coordinates the course without seeing its contents gets no links
+        const link = document.createElement(material.url ? 'a' : 'span');
+        if (material.url) {
+          link.href = material.url;
+        }
         link.title = `${material.number} ${material.title}`;
         if (material.draft) {
           link.dataset.draft = '';

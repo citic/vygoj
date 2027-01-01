@@ -334,6 +334,10 @@
                 <output class="state" for="{{ form.coordinator.id }}"></output>
               </div>
               <small class="hint">{{ _('Only who coordinates the course changes the settings of its sections and updates them, all at once. Their professors only see the settings.') }}</small>
+{%- if it.gives_grades %}
+              <p class="sees_grades">{{ form.sees_grades() }} {{ form.sees_grades.label }}</p>
+              <small class="hint">{{ _('Only to read them, until each section is archived. The professors and the students of the sections will know it.') }}</small>
+{%- endif %}
               <p class="remove">{{ form.remove_coordinator() }} {{ form.remove_coordinator.label }}</p>
 {{- degree_macros.form_actions() }}
             </form>

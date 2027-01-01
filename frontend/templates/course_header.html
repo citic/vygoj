@@ -134,15 +134,26 @@
 {%- endif %}
 {%- endmacro %}
 
+{#- The notice below the header of a section whose grades are also seen by who coordinates its course
+    (SectionTeam.grades_viewer), for its students and for its professors (professor_view) #}
+{%- macro grades_notice(viewer, professor_view=false) %}
+{%- if viewer %}
+{%- set name = viewer.fullname or viewer.username %}
+          <ul class="message_log grades_notice">
+            <li data-category="info"><span class="icon" aria-hidden="true">info</span><p>{% if professor_view %}{{ _('%(name)s, who coordinates the course, also sees the grades of the students of this section.', name=name) }}{% else %}{{ _('Your grades are confidential. In this section, its professors see them, and so does %(name)s, who coordinates the course.', name=name) }}{% endif %}</p></li>
+          </ul>
+{%- endif %}
+{%- endmacro %}
+
 {#- The buttons below the header, after their label, with what its professors and administrators may
     see: the course as the last pull left it, a button for each repo that has it (whole_courses, from
     CourseViewer.whole_choices()), and each one of its sections that they may choose
     (CourseViewer.sections()), with their labels (section_labels()). The chosen section is none in
     the course, which is the one of the repo of the row whole. The sections open in the view where
     the user is: the one of the students, with the search of its contents (query), or the one of
-    the professor (professor_view), in the same tab (section-page.js). Nothing without anything to
-    choose #}
-{%- macro section_choice(name, sections, labels, chosen=none, professor_view=false, query='', whole_courses=(), whole=none) %}
+    the professor (professor_view), in the same tab (section-page.js), or the grades that who
+    coordinates the course sees (shows_grades). Nothing without anything to choose #}
+{%- macro section_choice(name, sections, labels, chosen=none, professor_view=false, query='', whole_courses=(), whole=none, shows_grades=false) %}
 {%- set several = whole_courses|length > 1 %}
 {%- if sections or several %}
             <nav class="section_choice" aria-label="{{ _('Sections of %(name)s', name=name) }}">
@@ -152,7 +163,7 @@
                 <li class="whole_course"><a class="button small outline neutral" href="{{ url_for('get_course', name=name, q=query or none, **version_args(repo_course if several else none)) }}" title="{{ _('The course as the last pull of the repository %(repo)s left it, with the dates of its plan', repo=repo_name) if several else _('The course as the last pull of its repository left it, with the dates of its plan') }}"{% if not chosen and repo_course == whole %} aria-current="true"{% endif %}>{{ repo_name or _('Course') }}</a></li>
 {%- endfor %}
 {%- for section in sections %}
-                <li class="section"><a class="button small outline neutral" href="{{ url_for('get_section', section_id=section.id) if professor_view else url_for('get_course', name=name, section=section.id, q=query or none) }}" title="{{ [_('Section %(number)s', number=section.padded_number()), section.period(), section.place()]|select|join(' · ') }}"{% if chosen and section.id == chosen.id %} aria-current="true"{% endif %}>{{ labels[section.id] }}</a></li>
+                <li class="section"><a class="button small outline neutral" href="{{ url_for('get_section_grades' if shows_grades else 'get_section', section_id=section.id) if professor_view else url_for('get_course', name=name, section=section.id, q=query or none) }}" title="{{ [_('Section %(number)s', number=section.padded_number()), section.period(), section.place()]|select|join(' · ') }}"{% if chosen and section.id == chosen.id %} aria-current="true"{% endif %}>{{ labels[section.id] }}</a></li>
 {%- endfor %}
               </ul>
             </nav>

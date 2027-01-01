@@ -210,6 +210,7 @@ erDiagram
         string logo_url "empty if none"
         string logo_guid UK "empty if none"
         bool skips_holy_week "false but in institutions"
+        bool coordinators_see_grades "false but in institutions"
     }
     institution_requests {
         int id PK
@@ -362,6 +363,7 @@ erDiagram
         string term "I, II, or III"
         string kind "regular, complementary, or free"
         int coordinator_id FK "null without one"
+        bool sees_grades "only if the institution allows it"
     }
     section_units {
         int section_id PK, FK

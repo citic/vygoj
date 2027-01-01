@@ -10,7 +10,10 @@ import support
 from browser.helpers import answer_confirmations, log_in
 from courses.assessment_scheme import AssessmentScheme
 from courses.course_section import CourseSection
+from courses.repo_course import RepoCourse
 from db import db
+from units.academic_unit import AcademicUnit
+from users import Progress
 
 app = conftest.app
 MESSAGES = '.flash_messages:not([hidden])'
@@ -136,6 +139,58 @@ def test_assessment(page: Page, people):
     expect(form.locator('tfoot .task_total')).to_have_text('4')
     expect(form.locator('.components_table button:visible, .copy:visible, .actions')) \
         .to_have_count(0)
+
+def test_grades_of_the_coordinator(page: Page, people, make_user, admin, course_repo):
+    """ The unit gives the coordinator the permission to see grades, which another coordinator does
+    not take, and they open the ones of a section that they do not teach, in tables without links
+    nor buttons, and go to the ones of another section """
+    assert course_repo
+    student = make_user('sam', fullname='Sam Student')
+    with app.app_context():
+        db.session.get(AcademicUnit, 1).coordinators_see_grades = True
+        course = db.session.get(RepoCourse, 1)
+        for section in db.session.scalars(db.select(CourseSection)).all():
+            section.course, section.commit, section.configured = course, course.commit, True
+        db.session.add(Progress(user_id=student.id, course='CI0112', grade=80, evaluation='sum',
+            section_code=f'{support.NEXT_YEAR}a00001'))
+        db.session.commit()
+    support.enroll(app, student, 1)
+    log_in(page, admin)
+    page.goto('/unit/2?offer=1#offer')
+    button = page.locator('.table_view .coordinator .open_form').first
+    form, box = page.locator('.coordinator_form'), page.locator('#sees_grades')
+    button.click()
+    expect(box).not_to_be_checked()
+    box.check()
+    form.locator('#course_coordinator').fill('bob')
+    expect(box).not_to_be_checked()
+    form.locator('.cancel').click()
+    button.click()
+    box.check()
+    form.locator('[type="submit"]').click()
+    expect(form).to_have_count(0)
+    button.click()
+    expect(box).to_be_checked()
+    form.locator('#remove_coordinator').check()
+    expect(box).to_be_disabled()
+    page.context.clear_cookies()
+    log_in(page, people['prof'])
+    page.goto('/section/1')
+    page.click('.section_page a[href="/section/1/grades"]')
+    page.wait_for_url('**/section/1/grades')
+    expect(page.locator('.section_tabs [role="tab"]')).to_have_text(['Exercises', 'Concepts',
+        'Settings', 'Assessment'])
+    table = page.locator('#exercises_table')
+    expect(table.locator('thead th[scope="col"] .label')).to_have_text(['Sam Student'])
+    expect(table.locator('tbody tr').nth(1).locator('td').first).to_have_text('80')
+    page.click('#concepts_tab')
+    expect(page.locator('#concepts_table tbody tr').first).to_be_visible()
+    expect(page.locator('.progress_table :is(.assess, a[href*="/student/"])')).to_have_count(0)
+    page.set_viewport_size({ 'width': 375, 'height': 800 })
+    assert page.evaluate('document.documentElement.scrollWidth') <= 375
+    page.click('.section_choice a[href^="/section/2"]')
+    page.wait_for_url('**/section/2/grades#concepts')
+    expect(page.locator('#concepts .empty').first).to_have_text('The section has no students yet.')
 
 @pytest.mark.parametrize('width', [1280, 375])
 def test_pages_fit(page: Page, people, width):
