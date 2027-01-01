@@ -3,10 +3,12 @@ students of an emphasis take, by terms, and the electives that they may choose. 
 it has only the courses that are common to all of them, which are all the ones of a plan without
 emphases. See "Curriculum of a study plan" in design/readme.adoc """
 import collections
+import datetime
 
 import flask
 from sqlalchemy.orm import joinedload, selectinload
 
+from courses.section_calendar import today
 from data_table import fold
 from db import db
 from degrees.course_links import LinkFinder
@@ -16,6 +18,7 @@ from degrees.plan_course import (ELECTIVES, MAX_CREDITS, MAX_TERMS, InstitutionC
 from degrees.plan_course_form import PlanCourseForm
 from degrees.plan_emphasis import EmphasisForm, PlanEmphasis
 from degrees.service_courses import career_courses
+from outlines.course_outline import CourseOutline
 from units.academic_unit import AcademicUnit
 
 class Curriculum:
@@ -55,13 +58,15 @@ class Curriculum:
         """ The number of terms where a course may be: the ones of the plan, and the next one """
         return min(len(self.terms) + 1, MAX_TERMS)
 
-    def view(self, can_edit: bool) -> dict:
+    def view(self, can_edit: bool, date: datetime.date | None = None) -> dict:
         """ Return what the page shows (curriculum_macros.html): the terms and the electives; the
         credits of the terms, the ones of their courses that are not common, and the ones of each
         unit that teaches their courses; the links between the courses (CourseLinks); the ids of the
-        units of the plan, in the order of their colors; and the emphases. A plan of service courses
-        also has the careers that have them (CareerCourse). Who changes the plan also gets an empty
-        term after the others, where they add courses, and the forms, empty """
+        units of the plan, in the order of their colors; the emphases; and the addresses of the
+        outlines of the courses that are in force on the date (today by default), or will be. A
+        plan of service courses also has the careers that have them (CareerCourse). Who changes the
+        plan also gets an empty term after the others, where they add courses, and the forms,
+        empty """
         taken = [item for term in self.terms for item in term.courses]
         own_unit = self.plan.unit
         view = { 'plan': self.plan, 'emphasis': self.emphasis, 'emphases': self.plan.emphases,
@@ -72,7 +77,7 @@ class Curriculum:
             'unit_credits': unit_credits(own_unit, taken),
             'unit_ids': list(dict.fromkeys([own_unit.id, *(item.teaching_unit.id
                 for item in sorted(self.plan_items, key=lambda item: item.id))])),
-            'links': LinkFinder(self).all_links() }
+            'links': LinkFinder(self).all_links(), 'outlines': self.outline_urls(date or today()) }
         if self.plan.is_service:
             view['careers'] = career_courses([item.course for item in self.plan_items])
         if can_edit:
@@ -80,6 +85,14 @@ class Curriculum:
                 form=PlanCourseForm(self.plan, self.term_count, formdata=None),
                 terms=[*self.terms, PlanTerm(self.plan, len(self.terms) + 1, [])][:self.term_count])
         return view
+
+    def outline_urls(self, date: datetime.date) -> dict:
+        """ Return the addresses of the published outlines of the courses on the date
+        (CourseOutline.shown()), {course id: URL}, with their data in this plan """
+        outlines = CourseOutline.shown([item.course_id for item in self.items if item.course_id],
+            date)
+        return { course_id: flask.url_for('get_outline', outline_id=outline.id, plan=self.plan.id)
+            for course_id, outline in outlines.items() }
 
     def answer(self):
         """ Answer the curriculum, which takes the place of the one of the page after a change """

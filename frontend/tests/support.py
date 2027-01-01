@@ -31,6 +31,8 @@ from degrees.plan_course import InstitutionCourse, PlanCourse, bare_code, is_slo
 from degrees.plan_emphasis import PlanEmphasis
 from offers.plan_offer import PlanOffer
 from offers.teaching_team import TeachingTeam
+from outlines.course_outline import CourseOutline
+from outlines.outline_content import read_content
 from repos.git_repo import GitError, user_folder
 from repos.git_tree import GitTree
 from repos.professor_repo import ProfessorRepo
@@ -694,6 +696,33 @@ def set_requisites(app: flask.Flask, plan_id: int, requisites: dict):
             item.requisites, item.corequisites = requisites.get(item.code, ('', ''))
         db.session.commit()
 
+# An outline of a course, as the file of a curriculum has it
+OUTLINE = { 'hours': { 'theory': 3, 'laboratory': 1.5 },
+    'description': { 'es': 'Un curso de *objetos*.\n\nCon proyectos.',
+        'en': 'A course of objects.' },
+    'general_objective': 'Programar con objetos', 'objectives': { 'zeta': 'Reutilizar código',
+        'alfa': 'Probar programas' },
+    'references': ['Autora. _Un libro_. 2020', '<script>alert(1)</script>Otro'],
+    'concept_map': {
+        'objects': { 'name': { 'es': 'Objetos', 'en': 'Objects' }, 'objectives': ['zeta'],
+            'concepts': { 'class': 'Clase' },
+            'topics': { 'methods': { 'name': 'Métodos', 'concepts': { 'call': 'Invocación' } },
+                'tests': { 'name': 'Pruebas', 'objectives': ['alfa', 'zeta'] } } },
+        'files': { 'name': 'Archivos', 'objectives': ['alfa'] } } }
+
+def add_outline(app: flask.Flask, course_code: str, start: tuple = (None, ''), **fields) -> int:
+    """ Add the outline OUTLINE, with other fields, to the course of an institution, published from
+    the year and term of start, or not published, and return its id """
+    with app.app_context():
+        content, errors = read_content({ **OUTLINE, **fields }, ['es', 'en'])
+        assert not errors
+        course = db.session.scalar(db.select(InstitutionCourse).filter_by(code=course_code))
+        outline = CourseOutline(course_id=course.id, content=content, start_year=start[0],
+            start_term=start[1])
+        db.session.add(outline)
+        db.session.commit()
+        return outline.id
+
 def enroll(app: flask.Flask, user: TestUser, section_id: int):
     """ Enroll the user in the section, as its enrollment does """
     with app.app_context():
@@ -750,7 +779,7 @@ RESUME_GUID = 'ab' * 16
 PAGES = {
     'visitor': ['/', '/user', '/help', '/user?next=/problem/CI0112/sum', f'/resume/{RESUME_GUID}',
         '/unit/1', '/unit/2', '/unit/2?plan=1', '/unit/2?plan=1&emphasis=1', '/unit/2?offer=1',
-        '/institutions', '/institutions/1'],
+        '/institutions', '/institutions/1', '/outline/1', '/outline/1?plan=1'],
     'student': ['/', '/user', '/user/resume', '/user/{student_id}', '/user/{professor_id}',
         '/user/{student_id}/resume', '/help', '/course/CI0112', '/problem/CI0112/sum',
         '/problem/CI0112/echo', '/problem/CI0112/picture', '/page/CI0112/cursors',
@@ -772,7 +801,7 @@ PAGES = {
         '/admin/users/1', '/admin/users?q=role:student',
         '/admin/sso/new', '/admin/sso/ucr', '/institutions', '/admin/institutions/new',
         '/institutions/1', '/unit/1', '/unit/2', '/admin/units/2/new',
-        '/unit/2?plan=1', '/unit/2?plan=2', '/unit/2?offer=2', '/unit/2?students=1',
+        '/unit/2?plan=1', '/unit/2?plan=2', '/unit/2?offer=2', '/unit/2?students=1', '/outline/2',
         '/admin/units/1/sections', '/admin/institution-requests/1',
         '/section/{section_id}/delete?unit=2',
         '/admin/reports', '/course/CI0112',

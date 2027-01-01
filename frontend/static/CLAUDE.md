@@ -315,8 +315,9 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   Résumé, by the fragment of the URL (`#resume`), and `unsaved-forms.js` (`UnsavedForms`), which
   asks before losing the changes of the form of a tab. `resume-form.js` has the lists of the form of
   the résumé, whose page (`resume.html`) has its styles in `css/resume.css`.
-- `js/print-button.js`: the button that prints the pages made for the paper, the résumé and the
-  signature sheets of a section (`signature_sheet.html`, `css/signatures.css`), whose main element
+- `js/print-button.js`: the button that prints the pages made for the paper, the résumé, the
+  signature sheets of a section (`signature_sheet.html`, `css/signatures.css`), and the official
+  documents of a course (`outline.html`, `css/course-document.css`), whose main element
   has the `printable` class of `css/printable.css`, with the rules of the paper (`@media print`)
   that they share.
 - `js/course/contents-table.js`: `ContentsTable`, the table of the contents of a course, a

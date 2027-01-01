@@ -18,6 +18,7 @@ from offers.offered_section_controller import OfferedSectionController
 from offers.professor_search import find_professors as find_offer_professors
 from offers.section_import_controller import SectionImportController
 from outlines.curriculum_load_controller import CurriculumLoadController
+from outlines.outline_controller import OutlineController
 from students.student_controller import StudentController
 from students.student_import_controller import StudentImportController
 from units.calendar_controller import CalendarController
@@ -226,6 +227,23 @@ def load_curriculum(plan_id):
     """ Administrator, or the head of its unit or of one that contains it, chose the file with the
     curriculum of a study plan and the outlines of its courses, or confirmed it """
     return CurriculumLoadController.load(plan_id)
+
+@route('/admin/plans/<int:plan_id>/outlines/publish', methods=['POST'])
+def publish_outlines(plan_id):
+    """ Administrator, or the head of its unit or of one that contains it, publishes the chosen
+    outlines of the courses of a study plan """
+    return OutlineController.publish(plan_id)
+
+@route('/admin/plans/<int:plan_id>/outlines/withdraw', methods=['POST'])
+def withdraw_outline(plan_id):
+    """ Administrator, or the head of its unit or of one that contains it, withdraws a published
+    outline of a course of a study plan """
+    return OutlineController.withdraw(plan_id)
+
+@route('/outline/<int:outline_id>')
+def get_outline(outline_id):
+    """ Anybody asked for the outline of a course, its official program """
+    return OutlineController.get_outline(outline_id)
 
 @route('/admin/plans/<int:plan_id>/delete', methods=['POST'])
 def delete_plan(plan_id):

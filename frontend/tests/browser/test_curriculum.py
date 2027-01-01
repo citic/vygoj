@@ -616,3 +616,21 @@ def test_plan_of_the_url(page: Page, rows):
     page.on('dialog', lambda dialog: dialog.accept())
     page.locator('#plan_1 .danger').click()
     expect(page.locator('#plan_1, .curriculum')).to_have_count(0)
+
+def test_outline_of_a_course(page: Page, rows):
+    """ The form of a course links its published outline, which a visitor opens from its name """
+    expect(rows).not_to_have_count(0)
+    outline_id = support.add_outline(app, 'CI-0112', (2020, 'I'))
+    page.reload()
+    box(page, 'MA-0291').click()
+    expect(page.locator('.outline_link')).to_be_hidden()
+    page.keyboard.press('Escape')
+    box(page, 'CI-0112').click()
+    page.locator('.outline_link a').click()
+    page.wait_for_url(f'**/outline/{outline_id}?plan=1')
+    expect(page.locator('.course_document h2')).to_have_text('Course outline')
+    expect(page.locator('#print')).to_be_visible()
+    page.context.clear_cookies()
+    page.goto('/unit/2?plan=1#curriculum')
+    page.get_by_role('link', name='Programación I').click()
+    page.wait_for_url(f'**/outline/{outline_id}?plan=1')

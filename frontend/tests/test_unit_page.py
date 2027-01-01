@@ -21,7 +21,8 @@ PRIVATE_PARTS = ('open_form', 'delete_form', 'publish_form', 'data-csrf-token', 
     'data-url', 'data-move-url', 'data-delete-url', 'add_section', 'delete_section', 'clashes',
     'data-prefixes', 'data-status', '<template', 'settings_tab', 'weekly_hours',
     'students_tab', 'student_list', 'import_students', 'data-progress',
-    'class=status', 'class="status"', 'Actions', '/admin/')
+    'class=status', 'class="status"', 'Actions', '/admin/', 'outlines_title',
+    'data-outline-url')
 
 @pytest.fixture(name='school')
 def fixture_school(units, professor, make_user) -> dict:

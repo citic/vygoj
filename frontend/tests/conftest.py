@@ -324,7 +324,8 @@ def fixture_units(database) -> dict:
 def fixture_site(client, professor, student, admin, course_repo):
     """ The pages of support.PAGES: the sample course with a section where the student is
     enrolled, offered by a unit of an institution, which has a professor and a former one, a study
-    plan of that unit with courses, and another one without them, an offer of the first plan, and
+    plan of that unit with courses, one of them with an outline and another outline that is not
+    published, and another plan without them, an offer of the first plan, and
     another one in preparation, with sections that no professor opened, two of them assigned to
     the professor, the student in the first plan, a single sign-on provider, the request of an
     institution of the professor, and the public résumé of the student. Return the client, the ids
@@ -342,6 +343,8 @@ def fixture_site(client, professor, student, admin, course_repo):
     support.add_emphasis(app, 1, 'Ingeniería de Software', ('OPT-',))
     support.set_requisites(app, 1, { 'CI-0148': ('CI-0112, OPT-', ''),
         'CI-0112': ('OPT- | X-1', 'OPT-'), 'OPT-': ('CI-0112', '') })
+    support.add_outline(app, 'CI-0112', (2020, 'I'))
+    support.add_outline(app, 'CI-0112')
     support.add_offer(app, 1, start_date=datetime.date(support.NEXT_YEAR, 3, 8), weeks=16,
         year=support.NEXT_YEAR)
     support.add_offer(app, 1, is_published=False, term='II', year=support.NEXT_YEAR)

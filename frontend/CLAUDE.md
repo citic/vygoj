@@ -716,6 +716,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     one process of `asciidoctor`, with the time of one file for each process; `converter_hash()`,
     the hash of its options, limits, and extensions; `take_title()`, `heading_levels()`, and
     `renumber_headings()`; and `CONTENT_SCRIPTS`, the scripts of the pages that show it.
+  - `rich_text.py`: `rich_html()`, the sanitized HTML of the short texts in Markdown of the official
+    documents of the courses (`src/outlines/`), only with the format of a document. The texts of
+    statements and pages are of `document.py` and `sanitize.py`.
   - `material_cache.py`: `MaterialCache`, the loaded problems and pages of each worker, which drops
     the least recently used ones beyond `MAX_LOADED_MATERIALS_SIZE` bytes.
   - `material_warnings.py`: the texts of the warnings of problems and pages for their professor,
@@ -1039,6 +1042,11 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     without contents. A new field goes to `OUTLINE_FIELDS`, `CHECKS`, and
     `tools/schemas/outline.schema.json`. Its code, name, credits, and requisites are the ones of the
     study plan: never store them in it.
+  - `outline_controller.py`: `OutlineController`, the page of an outline (`/outline/<id>`), public
+    once it is published, and its publication from a term and withdrawal by who manages the unit of
+    the course, logged as `course_outline`. `outline_page.py`: `OutlineText`, its content in the
+    language of the user (`templates/outline.html`). Take the outline of a course in a term from
+    `CourseOutline.in_force()`, never the last one.
   - `curriculum_file.py`: `CurriculumFile(ConfigFile)`, the `curriculum.yaml` with the courses of a
     plan and their outlines, from a repo or sent by the user. `curriculum_load.py`:
     `CurriculumLoad(PlanReader)`, what it changes in its plan, and its storage;

@@ -676,6 +676,14 @@ _Review_ shows what the file changes in each course of the plan and in its outli
 
 The outlines are stored without publishing them, so only who manages the unit sees them.
 
+===== Publish the course outlines
+
+_Course outlines_, below the curriculum of a study plan, has the outlines of the courses that your unit teaches. Open each one that is not published to review it: above the document, the page lists what it lacks. Then choose the ones to publish, write the year and term from which they are in force, and press _Publish the chosen ones_.
+
+Everybody sees a published outline, also visitors, in a page to read or print, or to save as a PDF file, with the logos of the institution and of the unit. They open it from the name of the course in the curriculum of the plan, in the offers of courses, and in the plan of each student in their home page.
+
+An outline rules the sections of its course from its term until the one of the next outline, so publish a new version with the term when it starts, and the previous ones stay for the sections before it. An outline that starts in the same term as another one replaces it. To correct a mistake, load the file again and publish it in the same term. The button at the right of a published outline withdraws it: only who manages the unit sees it then, until you publish it again.
+
 [[plan_students]]
 ==== Students of the degrees
 

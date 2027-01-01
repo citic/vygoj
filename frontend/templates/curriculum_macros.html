@@ -25,8 +25,9 @@
 
 {#- What the box of a course shows. Narrow pages, and the electives, show the requisites in the box,
     instead of the arrows. A course that is not common to all the emphases has a mark, whose title
-    names the ones that have it, and the one with requisites to review another one #}
-{%- macro box_content(item, warnings=[]) %}
+    names the ones that have it, and the one with requisites to review another one. The name of a
+    course with a published outline opens it, unless the box is a button, which has no links #}
+{%- macro box_content(item, warnings=[], outline_url=none) %}
 {%- set needs = item.needs() %}
                     <span class="code">{{ item.code }}</span>
 {%- if warnings or item.emphases %}
@@ -43,7 +44,11 @@
 {%- if item.shows_credits %}
                     <span class="credits" aria-label="{{ ngettext('%(num)d credit', '%(num)d credits', item.credits) }}">{{ item.credits }}</span>
 {%- endif %}
+{%- if outline_url %}
+                    <a class="course_name" href="{{ outline_url }}" title="{{ _('See the outline of %(course)s', course=item.full_name()) }}">{{ item.name }}</a>
+{%- else %}
                     <span class="course_name">{{ item.name }}</span>
+{%- endif %}
 {%- if needs %}
 {#-   A word joiner keeps each code in a line #}
                     <span class="needs">{{ needs|join(' · ')|replace('-', '-\u2060') }}</span>
@@ -51,10 +56,10 @@
 {%- endmacro %}
 
 {#- The box of a course for who does not change the plan: a group that only takes the focus, which
-    highlights its arrows #}
-{%- macro static_box(item) %}
+    highlights its arrows, with the link to its outline (outline_url), if it is published #}
+{%- macro static_box(item, outline_url=none) %}
                   <div class="box" role="group" tabindex="0" title="{{ box_title(item) }}">
-{{- box_content(item) }}
+{{- box_content(item, outline_url=outline_url) }}
 {{- caller() if caller }}
                   </div>
 {%- endmacro %}
@@ -65,11 +70,11 @@
 {%- set links, emphasis_id = it.links[item.id], it.emphasis and it.emphasis.id %}
                 <li class="course" id="plan_course_{{ item.id }}"{{ course_data(item, links, it.can_edit) }}>
 {%- if it.can_edit %}
-                  <button type="button" class="open_form box" data-form="course_form" data-url="{{ url_for('edit_plan_course', item_id=item.id, emphasis=emphasis_id) }}" data-move-url="{{ url_for('move_plan_course', item_id=item.id, emphasis=emphasis_id) }}" data-delete-url="{{ url_for('delete_plan_course', item_id=item.id, emphasis=emphasis_id) }}" data-delete-question="{{ _('Delete %(course)s from the plan?', course=item.full_name()) }}" data-values='{{ item.form_values()|tojson }}' title="{{ box_title(item) }}">
+                  <button type="button" class="open_form box" data-form="course_form" data-url="{{ url_for('edit_plan_course', item_id=item.id, emphasis=emphasis_id) }}" data-move-url="{{ url_for('move_plan_course', item_id=item.id, emphasis=emphasis_id) }}" data-delete-url="{{ url_for('delete_plan_course', item_id=item.id, emphasis=emphasis_id) }}" data-delete-question="{{ _('Delete %(course)s from the plan?', course=item.full_name()) }}" data-values='{{ item.form_values()|tojson }}' {% if it.outlines[item.course_id] %} data-outline-url="{{ it.outlines[item.course_id] }}"{% endif %} title="{{ box_title(item) }}">
 {{- box_content(item, links.warnings) }}
                   </button>
 {%- else %}
-{{- static_box(item) }}
+{{- static_box(item, it.outlines[item.course_id]) }}
 {%- endif %}
                 </li>
 {%- endmacro %}
@@ -178,6 +183,76 @@
           </div>
 {%- endmacro %}
 
+{#- The outlines of the courses of the plan that the unit teaches (OutlineRow of
+    outlines/outline_controller.py), for who publishes them: the one that is not published yet,
+    whose checkbox sends it to the form below the table, and the published ones, from the last one
+    that starts, each one with the button that withdraws it #}
+{%- macro outline_table(plan, rows, form) %}
+{%- if rows %}
+{%-   set drafts = rows|selectattr('draft')|list %}
+            <section class="course_outlines" id="outlines" aria-labelledby="outlines_title">
+              <h4 id="outlines_title">{{ _('Course outlines') }}</h4>
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col" class="name">{{ _('Course') }}</th>
+                    <th scope="col" class="draft">{{ _('Not published') }}</th>
+                    <th scope="col" class="published">{{ _('Published ones') }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+{%-   for row in rows %}
+                  <tr id="outlines_{{ row.course.id }}">
+                    <th scope="row" class="name"><span class="code">{{ row.course.code }}</span> {{ row.course.name }}</th>
+                    <td class="draft">
+{%-     if row.draft %}
+{%-       set count = row.warning_count() %}
+                      <input type="checkbox" form="publish_outlines" name="outline_id" value="{{ row.draft.id }}" aria-label="{{ _('Publish the outline of %(course)s', course=row.course.code) }}" checked>
+                      <a href="{{ url_for('get_outline', outline_id=row.draft.id, plan=plan.id) }}">{{ _('See it') }}</a>
+{%-       if count %}
+                      <span class="warning_count">{{ ngettext('%(num)d warning', '%(num)d warnings', count) }}</span>
+{%-       endif %}
+{%-     endif %}
+                    </td>
+                    <td class="published">
+{%-     if row.published %}
+                      <ul>
+{%-       for outline in row.published %}
+{%-         set term = outline.start_name() %}
+                        <li>
+                          <a href="{{ url_for('get_outline', outline_id=outline.id, plan=plan.id) }}">{{ _('Since %(term)s', term=term) }}</a>
+{%-         if outline == row.current %}
+                          <span class="in_force">{{ _('In force') }}</span>
+{%-         endif %}
+                          <form method="post" action="{{ url_for('withdraw_outline', plan_id=plan.id) }}" data-confirm="{{ _('Withdraw and delete the outline of %(course)s in force since %(term)s? There is another one that is not published, which stays.', course=row.course.code, term=term) if row.draft else _('Withdraw the outline of %(course)s in force since %(term)s? Only who manages the unit will see it.', course=row.course.code, term=term) }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="outline_id" value="{{ outline.id }}">
+                            <button type="submit" class="small quiet danger material-symbols-outlined" title="{{ _('Withdraw') }}" aria-label="{{ _('Withdraw the outline of %(course)s in force since %(term)s', course=row.course.code, term=term) }}">unpublished</button>
+                          </form>
+                        </li>
+{%-       endfor %}
+                      </ul>
+{%-     endif %}
+                    </td>
+                  </tr>
+{%-   endfor %}
+                </tbody>
+              </table>
+{%-   if drafts %}
+              <form id="publish_outlines" method="post" action="{{ url_for('publish_outlines', plan_id=plan.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <p class="start">
+                  {{ form.start_year.label }} {{ form.start_year(required=true) }}
+                  {{ form.start_term.label }} {{ form.start_term() }}
+                  <button type="submit" class="button small confirm">{{ _('Publish the chosen ones') }}</button>
+                </p>
+                <p class="hint">{{ _('Everybody sees a published outline. It rules the sections of its course from that term on, until the next one. It replaces the one that starts in the same term, if any.') }}</p>
+              </form>
+{%-   endif %}
+            </section>
+{%- endif %}
+{%- endmacro %}
+
 {#- The form that loads the curriculum of the plan, with the outlines of its courses
     (CurriculumLoadController), from one of the repos of the user, the given ones, or from a file,
     folded below the curriculum. The next page shows what it changes before it is loaded #}
@@ -277,6 +352,8 @@
                   <small class="hint">{{ _('Choose none if the course is common to all of them') }}</small>
                 </div>
 {%- endif %}
+                {#- curriculum.js shows it if the course has a published outline #}
+                <p class="outline_link" hidden><a>{{ _('See its outline') }}</a></p>
 {{- degree_macros.form_actions(can_delete=true) }}
               </form>
             </template>

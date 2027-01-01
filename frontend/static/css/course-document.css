@@ -1,0 +1,217 @@
+@import url('site.css');
+@import url('form.css');
+@import url('printable.css');
+
+/* The official documents of a course, made to be printed (course_document_macros.html): its outline
+   (outline.html). The header has the names of the institution, the units, and the course between
+   their logos. Below it, the data of the course, and a section for each part of the document. What
+   only who manages the unit sees, above the document, is not printed */
+.course_document {
+  max-width: 54rem;
+  margin-inline: auto;
+
+  & .draft_notice {
+    padding: 0.5rem 0.75rem;
+    border-inline-start: 4px solid var(--warning);
+    background-color: color-mix(in srgb, var(--warning) 12%, Canvas);
+  }
+
+  & .document_warnings {
+    color: var(--muted-text);
+    font-size: 0.9em;
+  }
+
+  & article {
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+
+  /* Both sides are as wide, so the texts are in the center of the paper */
+  & header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 3fr) minmax(0, 1fr);
+    gap: 1rem;
+    align-items: center;
+    padding-bottom: 0.75rem;
+    border-bottom: 2px solid;
+  }
+
+  & .logos {
+    --logo-width: 100%;
+    --logo-height: 5.5rem;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  & .facts {
+    text-align: center;
+  }
+
+  /* The title of the document looks as the other lines of the header, without the color nor the
+     rule of the ones of the site */
+  & .facts > * {
+    margin: 0;
+    padding: 0;
+    border: none;
+    color: inherit;
+    font-size: 1rem;
+    line-height: 1.3;
+  }
+
+  & .facts > :is(.institution, .course_name) {
+    font-weight: 600;
+  }
+
+  & .facts > h2 {
+    margin-block: 0.5rem 0.125rem;
+    font-size: 1.35rem;
+  }
+
+  /* The data of the course, a line each, with the values in a column */
+  & .course_facts {
+    margin-block: 1rem;
+  }
+
+  & .fact {
+    display: grid;
+    grid-template-columns: 11rem minmax(0, 1fr);
+    gap: 0.5rem;
+    padding-block: 0.2rem;
+    border-bottom: 1px solid var(--card-border);
+  }
+
+  & dt {
+    font-weight: 600;
+  }
+
+  & dd {
+    margin: 0;
+  }
+
+  & h3 {
+    margin-block: 1.25rem 0.375rem;
+    padding: 0;
+    border: none;
+    color: inherit;
+    font-size: 1.1rem;
+    break-after: avoid;
+  }
+
+  & .contents :is(p, ul, ol) {
+    margin-block: 0 0.5rem;
+  }
+
+  & .contents li {
+    margin-bottom: 0.25rem;
+    break-inside: avoid;
+  }
+
+  & .contents p {
+    orphans: 3;
+    widows: 3;
+  }
+
+  /* The references have their second line inside, as the norms of bibliography ask */
+  & .references ul {
+    padding: 0;
+    list-style: none;
+  }
+
+  & .references li {
+    padding-inline-start: 2rem;
+    text-indent: -2rem;
+  }
+
+  & table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.95em;
+  }
+
+  & :is(th, td) {
+    padding: 0.25rem 0.5rem;
+    border: 1px solid var(--card-border);
+    text-align: start;
+    vertical-align: top;
+  }
+
+  & tr {
+    break-inside: avoid;
+  }
+
+  /* Browsers do not print the backgrounds unless the page asks for it */
+  & thead th {
+    background-color: color-mix(in srgb, CanvasText 10%, Canvas);
+    print-color-adjust: exact;
+  }
+
+  /* The topics inside another one, a step to the right for each level */
+  & .topics {
+    & .objectives {
+      width: 6rem;
+      text-align: center;
+    }
+
+    & tbody .topic {
+      --level: 1;
+
+      padding-inline-start: calc(0.5rem + (var(--level) - 1) * 1.25rem);
+      font-weight: normal;
+    }
+
+    & [data-level="1"] > .topic {
+      font-weight: 600;
+    }
+
+    & [data-level="2"] > .topic {
+      --level: 2;
+    }
+
+    & [data-level="3"] > .topic {
+      --level: 3;
+    }
+
+    & [data-level="4"] > .topic {
+      --level: 4;
+    }
+
+    & [data-level]:not([data-level="1"], [data-level="2"], [data-level="3"], [data-level="4"])
+      > .topic {
+      --level: 5;
+    }
+  }
+}
+
+/* The margins of the paper, whose footer may have the date and address of the browser */
+@page {
+  margin: 1.75cm;
+}
+
+@media print {
+  .course_document {
+    font-size: 10.5pt;
+  }
+
+  .course_document > :is(.draft_notice, .document_warnings) {
+    display: none;
+  }
+}
+
+/* The logos go above the names in narrow windows, each one at a side */
+@media screen and (width < 600px) {
+  .course_document header {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .course_document .facts {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  .course_document .fact {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}

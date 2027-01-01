@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+{% import 'course_document_macros.html' as document_macros with context %}
+{%- block styles %}
+    <link rel="stylesheet" href="/css/course-document.css">
+{%- endblock %}
+
+{%- block main %}
+{%- set outline, text = it.outline, it.text %}
+      {#- The outline of a course, its official program, to read it and to print it
+          (course-document.css, printable.css). Who manages the unit that teaches it also sees what it
+          lacks, and that it is not published yet, neither of which is printed #}
+      <main class="course_document printable">
+        <p class="page_actions">
+{{- document_macros.print_button() }}
+        </p>
+{%- if not outline.is_published %}
+        <p class="draft_notice">{{ _('This outline is not published yet: only who manages the academic unit sees it.') }}</p>
+{%- endif %}
+{%- if it.warnings %}
+        <ul class="document_warnings">
+{%-   for warning in it.warnings %}
+          <li>{{ warning }}</li>
+{%-   endfor %}
+        </ul>
+{%- endif %}
+        <article>
+{%- call document_macros.document_header(_('Course outline'), it.institution, it.units, it.course, it.institution_logo, it.unit_logo) %}
+{%-   if outline.is_published %}
+              <p class="start">{{ _('In force since %(term)s', term=outline.start_name()) }}</p>
+{%-   endif %}
+{%- endcall %}
+          <dl class="course_facts">
+{{- document_macros.course_facts(it.course, it.item, text) }}
+          </dl>
+{{- document_macros.purpose(text) }}
+{{- document_macros.topics_table(text) }}
+{{- document_macros.reference_list(text.references, text.lang) }}
+        </article>
+      </main>
+{%- endblock %}
+{%- block scripts %}
+  {{ super() }}
+    <script src="/js/print-button.js" type="module" async></script>
+{%- endblock %}

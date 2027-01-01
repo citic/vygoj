@@ -269,6 +269,14 @@
       hyphens: auto;
       overflow-wrap: anywhere;
     }
+
+    /* The name of a course with a published outline opens it, in the color of the box */
+    & a.course_name {
+      color: inherit;
+      text-decoration: underline;
+      text-decoration-color: var(--unit-color);
+      text-underline-offset: 0.15em;
+    }
   }
 
   /* The tabs of a course, as the ones of the test cases but smaller, in the color of its box. In the
@@ -434,6 +442,52 @@
 
   & > .hint {
     margin-top: 1rem;
+  }
+
+  /* The outlines of the courses, for who publishes them */
+  & .course_outlines {
+    margin-top: 1.5rem;
+
+    & h4 {
+      margin: 0 0 0.25rem;
+    }
+
+    & table {
+      border-collapse: collapse;
+    }
+
+    & :is(th, td) {
+      padding: 0.25rem 1rem 0.25rem 0;
+      border-bottom: 1px solid var(--card-border);
+      text-align: start;
+      vertical-align: top;
+    }
+
+    & tbody th {
+      font-weight: normal;
+    }
+
+    & .code {
+      font-weight: 600;
+    }
+
+    & ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    & :is(li, .start) {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.25rem 0.5rem;
+      align-items: center;
+    }
+
+    & :is(.warning_count, .in_force) {
+      color: var(--muted-text);
+      font-size: 0.9em;
+    }
   }
 
   /* The form that loads the file of the curriculum, below it */

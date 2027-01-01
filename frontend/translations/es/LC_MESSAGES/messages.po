@@ -349,6 +349,18 @@ msgstr ""
 " del problema en el archivo de configuración del curso"
 
 #, python-format
+msgid "%(hours)s of %(kind)s"
+msgstr "%(hours)s de %(kind)s"
+
+#, python-format
+msgid "%(hours)s per week"
+msgstr "%(hours)s por semana"
+
+#, python-format
+msgid "%(hours)s per week, of %(kind)s"
+msgstr "%(hours)s por semana, de %(kind)s"
+
+#, python-format
 msgid "%(jobs)s of %(slots)s"
 msgstr "%(jobs)s de %(slots)s"
 
@@ -517,6 +529,12 @@ msgstr[0] "%(num)d programa de curso está listo para publicarse."
 msgstr[1] "%(num)d programas de curso están listos para publicarse."
 
 #, python-format
+msgid "%(num)d outline published."
+msgid_plural "%(num)d outlines published."
+msgstr[0] "%(num)d programa de curso publicado."
+msgstr[1] "%(num)d programas de curso publicados."
+
+#, python-format
 msgid "%(num)d pending invitation will be lost."
 msgid_plural "%(num)d pending invitations will be lost."
 msgstr[0] "Se perderá %(num)d invitación pendiente."
@@ -625,6 +643,12 @@ msgid "%(num)d unit is new. The ones that exist do not change."
 msgid_plural "%(num)d units are new. The ones that exist do not change."
 msgstr[0] "%(num)d unidad es nueva. Las que ya existen no cambian."
 msgstr[1] "%(num)d unidades son nuevas. Las que ya existen no cambian."
+
+#, python-format
+msgid "%(num)d warning"
+msgid_plural "%(num)d warnings"
+msgstr[0] "%(num)d advertencia"
+msgstr[1] "%(num)d advertencias"
 
 #, python-format
 msgid "%(num)d week"
@@ -1830,6 +1854,9 @@ msgstr "No marque ninguno si el curso es común a todos"
 msgid "Choose one"
 msgstr "Elija uno"
 
+msgid "Choose the outlines to publish."
+msgstr "Elija los programas que quiere publicar."
+
 msgid "Choose the photo again: it was not saved, because the form has errors"
 msgstr "Elija la foto de nuevo: no se guardó porque el formulario tiene errores"
 
@@ -1948,6 +1975,9 @@ msgstr "Conectado al backend"
 
 msgid "Connection"
 msgstr "Conexión"
+
+msgid "Content"
+msgstr "Contenido"
 
 msgid "Contents"
 msgstr "Contenido"
@@ -2078,6 +2108,9 @@ msgstr "Oferta"
 
 msgid "Course outline"
 msgstr "Programa del curso"
+
+msgid "Course outlines"
+msgstr "Programas de los cursos"
 
 msgid "Course prefixes"
 msgstr "Siglas de sus cursos"
@@ -2713,6 +2746,15 @@ msgstr ""
 msgid "Every year"
 msgstr "Cada año"
 
+msgid ""
+"Everybody sees a published outline. It rules the sections of its course "
+"from that term on, until the next one. It replaces the one that starts in"
+" the same term, if any."
+msgstr ""
+"Cualquier persona ve un programa publicado. Rige los grupos de su curso "
+"desde ese ciclo hasta el siguiente programa. Si otro empieza a regir en "
+"el mismo ciclo, lo reemplaza."
+
 #, python-format
 msgid ""
 "Everybody sees the institution, and %(name)s heads it and joins the "
@@ -3227,6 +3269,10 @@ msgstr "Vigente"
 
 msgid "In force since"
 msgstr "Vigente desde"
+
+#, python-format
+msgid "In force since %(term)s"
+msgstr "Rige desde %(term)s"
 
 msgid "In person"
 msgstr "Presencial"
@@ -3943,6 +3989,9 @@ msgstr ""
 msgid "Nobody sees your résumé in your page: choose with whom you share it"
 msgstr "Nadie ve su currículo en su página: elija con quién compartirlo"
 
+msgid "None"
+msgstr "Ninguno"
+
 msgid ""
 "Not configured: public client with PKCE only. Add it to "
 "SSO_CLIENT_SECRETS in config.py."
@@ -3967,6 +4016,9 @@ msgstr "No está en el archivo"
 
 msgid "Not measured yet"
 msgstr "Aún sin medir"
+
+msgid "Not published"
+msgstr "Sin publicar"
 
 msgid "Not saved"
 msgstr "Sin guardar"
@@ -4042,6 +4094,9 @@ msgstr "Número de actividades evaluativas"
 
 msgid "Number of signatures"
 msgstr "Cantidad de firmas"
+
+msgid "Objectives"
+msgstr "Objetivos"
 
 msgid "Observations"
 msgstr "Observaciones"
@@ -4392,6 +4447,10 @@ msgstr "Otros"
 msgid "Out of the teaching team"
 msgstr "Fuera de la cátedra"
 
+#, python-format
+msgid "Outline of %(course)s"
+msgstr "Programa de %(course)s"
+
 msgid "Output"
 msgstr "Salida"
 
@@ -4679,8 +4738,18 @@ msgstr ""
 "¿Publicar la oferta %(offer)s del plan %(plan)s? Todas las personas la "
 "verán."
 
+msgid "Publish the chosen ones"
+msgstr "Publicar los elegidos"
+
+#, python-format
+msgid "Publish the outline of %(course)s"
+msgstr "Publicar el programa de %(course)s"
+
 msgid "Published"
 msgstr "Publicada"
+
+msgid "Published ones"
+msgstr "Publicados"
 
 msgid "Pull"
 msgstr "Actualizar"
@@ -5422,6 +5491,12 @@ msgstr ""
 msgid "See all the courses"
 msgstr "Ver todos los cursos"
 
+msgid "See it"
+msgstr "Verlo"
+
+msgid "See its outline"
+msgstr "Ver su programa"
+
 msgid "See my courses"
 msgstr "Ver mis cursos"
 
@@ -5437,6 +5512,10 @@ msgstr "Ver las calificaciones de los estudiantes"
 #, python-format
 msgid "See the offer of %(unit)s"
 msgstr "Ver la oferta de %(unit)s"
+
+#, python-format
+msgid "See the outline of %(course)s"
+msgstr "Ver el programa de %(course)s"
 
 #, python-format
 msgid "See the sections of %(unit)s"
@@ -5617,6 +5696,10 @@ msgstr "Firmas del grupo %(number)s de %(name)s"
 
 msgid "Similar to a right answer"
 msgstr "Parecida a una respuesta correcta"
+
+#, python-format
+msgid "Since %(term)s"
+msgstr "Desde %(term)s"
 
 msgid "Site settings"
 msgstr "Configuración del sitio"
@@ -7106,6 +7189,10 @@ msgstr ""
 msgid "The outline lacks: %(fields)s."
 msgstr "Al programa le falta: %(fields)s."
 
+#, python-format
+msgid "The outline of %(course)s was withdrawn."
+msgstr "Se retiró el programa de %(course)s."
+
 msgid "The page could not be refreshed. Its data are not up to date."
 msgstr "No se pudo refrescar la página. Sus datos no están al día."
 
@@ -8064,6 +8151,13 @@ msgstr "Este curso lo imparte %(unit)s, la única unidad que puede cambiarlo."
 msgid "This field is required."
 msgstr "Este campo es obligatorio."
 
+msgid ""
+"This outline is not published yet: only who manages the academic unit "
+"sees it."
+msgstr ""
+"Este programa aún no está publicado: solo lo ve quien administra la "
+"unidad académica."
+
 msgid "This page has no information yet."
 msgstr "Esta página aún no tiene información."
 
@@ -8808,6 +8902,14 @@ msgstr ""
 "grupo."
 
 #, python-format
+msgid ""
+"Withdraw and delete the outline of %(course)s in force since %(term)s? "
+"There is another one that is not published, which stays."
+msgstr ""
+"¿Retirar y eliminar el programa de %(course)s que rige desde %(term)s? "
+"Hay otro sin publicar, que se conserva."
+
+#, python-format
 msgid "Withdraw from section %(number)s of %(name)s"
 msgstr "Retirarse del grupo %(number)s de %(name)s"
 
@@ -8829,6 +8931,18 @@ msgstr "Retirarse del curso"
 #, python-format
 msgid "Withdraw the invitation of %(email)s?"
 msgstr "¿Retirar la invitación de %(email)s?"
+
+#, python-format
+msgid "Withdraw the outline of %(course)s in force since %(term)s"
+msgstr "Retirar el programa de %(course)s que rige desde %(term)s"
+
+#, python-format
+msgid ""
+"Withdraw the outline of %(course)s in force since %(term)s? Only who "
+"manages the unit will see it."
+msgstr ""
+"¿Retirar el programa de %(course)s que rige desde %(term)s? Solo lo verá "
+"quien administra la unidad."
 
 msgid "Withdrawn"
 msgstr "Retirado"

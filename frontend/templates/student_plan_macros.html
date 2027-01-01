@@ -17,7 +17,7 @@
 {#- The box of a course: as in the curriculum, with the state of an attempt, its grade, and the
     button that enters the course, or the state of a course that the student has not taken, whose
     title names the requisites that they lack. A slot has no state #}
-{%- macro course_box(item, box, states, attempt=none) %}
+{%- macro course_box(item, box, states, attempt=none, outline_url=none) %}
 {%- set state = attempt.state if attempt else box.state %}
 {%- set notes = [states[state][1]|string] if state else [] %}
 {%- if attempt %}
@@ -26,7 +26,7 @@
 {%-   set notes = [_('You lack: %(courses)s', courses=box.lacking|join(', '))] %}
 {%- endif %}
                     <div class="box" role="group" tabindex="0"{% if state %} data-state="{{ state }}"{% endif %} title="{{ (notes + [curriculum_macros.box_title(item)])|join(' · ') }}">
-{{- curriculum_macros.box_content(item) }}
+{{- curriculum_macros.box_content(item, outline_url=outline_url) }}
 {%- if state %}
                       <span class="result">{{ state_icon(state, states) }}{% if attempt and attempt.grade %} <span class="grade">{{ attempt.grade }}</span>{% endif %}
 {%-   if attempt and attempt.is_shown %}
@@ -47,6 +47,7 @@
     state. The last one is open #}
 {%- macro plan_course(item, view, states) %}
 {%- set box, id = view.boxes[item.id], 'plan_box_%d'|format(item.id) %}
+{%- set outline_url = view.curriculum.outlines[item.course_id] %}
                 <li class="course" id="{{ id }}"{{ curriculum_macros.link_data(item, view.curriculum.links[item.id]) }}>
 {%- if box.attempts %}
                   <tab-control class="course_tabs">
@@ -57,12 +58,12 @@
                     </div>
 {%-   for attempt in box.attempts %}
                     <div id="{{ id }}_attempt_{{ loop.index }}" role="tabpanel"{% if not loop.last %} hidden{% endif %}>
-{{- course_box(item, box, states, attempt) }}
+{{- course_box(item, box, states, attempt, outline_url) }}
                     </div>
 {%-   endfor %}
                   </tab-control>
 {%- else %}
-{{- course_box(item, box, states) }}
+{{- course_box(item, box, states, outline_url=outline_url) }}
 {%- endif %}
                 </li>
 {%- endmacro %}

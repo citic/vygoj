@@ -1,0 +1,127 @@
+{#- The parts of the official documents of a course that are made to be printed
+    (css/course-document.css): its outline (outline.html), and the letter to the students of a section
+    (syllabus.html). text is the OutlineText of outlines/outline_page.py with their contents #}
+{% import 'unit_macros.html' as unit_macros with context %}
+
+{#- The name of the document, the institution, the units, and the course, between the logos of the
+    institution and of the unit. The caller gives the lines that only the document has #}
+{%- macro document_header(title, institution, units, course, institution_logo, unit_logo) %}
+          <header>
+            <div class="logos">
+{%- if institution_logo %}
+              {{ unit_macros.unit_logo(institution_logo, institution_logo.full_name()) }}
+{%- endif %}
+            </div>
+            <div class="facts">
+              <p class="institution">{{ institution.name }}</p>
+{%- for unit in units %}
+              <p class="unit">{{ unit.name }}</p>
+{%- endfor %}
+              <h2>{{ title }}</h2>
+              <p class="course_name">{{ course.code }} {{ course.name }}</p>
+{{- caller() }}
+            </div>
+            <div class="logos">
+{%- if unit_logo %}
+              {{ unit_macros.unit_logo(unit_logo, unit_logo.full_name()) }}
+{%- endif %}
+            </div>
+          </header>
+{%- endmacro %}
+
+{#- A row of the data of the course: its name, and the value that the caller gives #}
+{%- macro fact(name) %}
+            <div class="fact"><dt>{{ name }}</dt><dd>{{ caller() }}</dd></div>
+{%- endmacro %}
+
+{#- The data of the course in its study plan (PlanCourse), if any, and its class hours #}
+{%- macro course_facts(course, item, text) %}
+{%- call fact(_('Code')) %}{{ course.code }}{% endcall %}
+{%- call fact(_('Name')) %}{{ course.name }}{% endcall %}
+{%- if item %}
+{%-   if item.shows_credits %}
+{%-     call fact(_('Credits')) %}{{ item.credits }}{% endcall %}
+{%-   endif %}
+{%-   call fact(_('Requisites')) %}{{ item.form_values().requisites or _('None') }}{% endcall %}
+{%-   call fact(_('Corequisites')) %}{{ item.form_values().corequisites or _('None') }}{% endcall %}
+{%- endif %}
+{%- if text and text.hours %}
+{%-   call fact(_('Class hours')) %}{% if text.hours|length == 1 %}{{ _('%(hours)s per week, of %(kind)s', hours=text.total_hours|decimalformat, kind=text.hours[0][1]) }}{% else %}{{ _('%(hours)s per week', hours=text.total_hours|decimalformat) }}: {% for hours, kind in text.hours %}{% if not loop.first %}, {% endif %}{{ _('%(hours)s of %(kind)s', hours=hours|decimalformat, kind=kind) }}{% endfor %}{% endif %}{% endcall %}
+{%- endif %}
+{%- endmacro %}
+
+{#- A section of the document, with its heading. lang is the language of its contents, if it is not
+    the one of the page #}
+{%- macro document_section(name, title, lang='') %}
+          <section class="{{ name }}">
+            <h3>{{ title }}</h3>
+            <div class="contents"{% if lang %} lang="{{ lang }}"{% endif %}>
+{{ caller() }}
+            </div>
+          </section>
+{%- endmacro %}
+
+{#- The description and the objectives of the course #}
+{%- macro purpose(text) %}
+{%- if text.content.description %}
+{%-   call document_section('description', _('Description'), text.lang) %}{{ text.html('description') }}{% endcall %}
+{%- endif %}
+{%- if text.content.general_objective %}
+{%-   call document_section('general_objective', _('General objective'), text.lang) %}{{ text.html('general_objective') }}{% endcall %}
+{%- endif %}
+{%- if text.objectives %}
+{%-   call document_section('objectives', _('Specific objectives'), text.lang) %}
+              <ol>
+{%-     for objective in text.objectives %}
+                <li>{{ objective }}</li>
+{%-     endfor %}
+              </ol>
+{%-   endcall %}
+{%- endif %}
+{%- endmacro %}
+
+{#- The contents of the course: a row per topic, whose objectives are the numbers of the specific
+    ones, which a topic inside another one only has if they are others #}
+{%- macro topics_table(text) %}
+{%- set rows = text.rows() %}
+{%- if rows %}
+{%-   call document_section('topics', _('Contents'), text.lang) %}
+              <table>
+                <thead{% if text.lang %} lang="{{ get_locale() }}"{% endif %}>
+                  <tr>
+                    <th scope="col" class="objectives">{{ _('Objectives') }}</th>
+                    <th scope="col" class="topic">{{ _('Content') }}</th>
+                    <th scope="col" class="concepts">{{ _('Concepts') }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+{%-     for row in rows %}
+                  <tr data-level="{{ row.level }}">
+                    <td class="objectives">{{ row.objectives|join(', ') }}</td>
+                    <th scope="row" class="topic"><span class="number">{{ row.number }}</span> {{ row.name }}</th>
+                    <td class="concepts">{{ row.concepts|join(', ') }}</td>
+                  </tr>
+{%-     endfor %}
+                </tbody>
+              </table>
+{%-   endcall %}
+{%- endif %}
+{%- endmacro %}
+
+{#- The bibliographic references, the given HTML texts #}
+{%- macro reference_list(references, lang='') %}
+{%- if references %}
+{%-   call document_section('references', _('References'), lang) %}
+              <ul>
+{%-     for reference in references %}
+                <li>{{ reference }}</li>
+{%-     endfor %}
+              </ul>
+{%-   endcall %}
+{%- endif %}
+{%- endmacro %}
+
+{#- The button that prints the page, or saves it as a PDF file (print-button.js) #}
+{%- macro print_button() %}
+          <button type="button" id="print" class="button outline action" hidden>{{ _('Print') }}</button>
+{%- endmacro %}

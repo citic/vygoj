@@ -156,9 +156,10 @@
                       {{ '</button>'|safe if can_change else '</div>'|safe }}
 {%- endmacro %}
 
-{#- The box of a course as in the curriculum of the plan, with who coordinates it, if any #}
-{%- macro course_box(item, coordinator) %}
-{%- call curriculum_macros.static_box(item) %}
+{#- The box of a course as in the curriculum of the plan, with who coordinates it, if any, and the
+    link to its outline in the term of the offer #}
+{%- macro course_box(item, coordinator, outline_url) %}
+{%- call curriculum_macros.static_box(item, outline_url) %}
 {%-   if coordinator %}
                     <span class="coordinator" title="{{ coordinator|striptags }}">{{ coordinator }}</span>
 {%-   endif %}
@@ -172,6 +173,7 @@
 {%- macro offered_box(item, it) %}
 {%- set offered, panel = it.offered.get(item.course_id), 'offered_box_%d'|format(item.id) %}
 {%- set coordinator = course_coordinator(offered, it) if offered %}
+{%- set outline_url = it.curriculum.outlines[item.course_id] %}
 {%- set next_number = it.next_numbers.get(item.course_id) if it.can_edit and offered and offered.terms %}
                 <li class="course" id="{{ panel }}"{% if item.course_id %} data-course="{{ item.course_id }}"{% endif %}{{ curriculum_macros.course_data(item, it.curriculum.links[item.id]) }}>
 {%- if offered and (offered.sections or next_number) %}
@@ -187,7 +189,7 @@
                     <button type="button" class="add_section" data-url="{{ url_for('add_offered_section', offer_id=it.offer.id, course_id=item.course_id, emphasis=it.emphasis_id) }}" data-values='{{ {'number': next_number, 'virtuality': it.form.virtuality.data, 'in_team': 'y'}|tojson }}' title="{{ label }}" aria-label="{{ label }}">{{ '%02d'|format(next_number) }}</button>
 {%-   endif %}
                     <div id="{{ panel }}_course" role="tabpanel">
-{{- course_box(item, coordinator) }}
+{{- course_box(item, coordinator, outline_url) }}
                     </div>
 {%-   for section in offered.sections %}
                     <div id="{{ panel }}_section_{{ section.id }}" role="tabpanel" hidden>
@@ -196,7 +198,7 @@
 {%-   endfor %}
                   </tab-control>
 {%- else %}
-{{- course_box(item, coordinator) }}
+{{- course_box(item, coordinator, outline_url) }}
 {%- endif %}
                 </li>
 {%- endmacro %}

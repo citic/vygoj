@@ -7,8 +7,10 @@ keep theirs. See "Course outlines" in design/readme.adoc """
 import datetime
 import json
 
+from courses.section_calendar import today
 from db import db, is_id
 from degrees.degree import TERM_MONTHS
+from units.academic_unit import AcademicUnit
 
 class CourseOutline(db.Model):
     """ An outline of a course of an institution """
@@ -53,6 +55,37 @@ class CourseOutline(db.Model):
                 reverse=True)
         return outlines
 
+    @staticmethod
+    def in_force(course_ids: list, date: datetime.date) -> dict:
+        """ Return the outline of each course that is in force on the date, {course id:
+        CourseOutline}, the last published one that starts on it or before. The courses without one
+        are left out """
+        found = {}
+        for course_id, versions in CourseOutline.of_courses(course_ids).items():
+            outline = next((outline for outline in versions if outline.is_published
+                and outline.start_date() <= date), None)
+            if outline:
+                found[course_id] = outline
+        return found
+
+    @staticmethod
+    def shown(course_ids: list, date: datetime.date) -> dict:
+        """ Return the outline of each course that the curricula show on the date, as in_force(),
+        or else the first one that will be """
+        found = {}
+        for course_id, versions in CourseOutline.of_courses(course_ids).items():
+            published = [outline for outline in versions if outline.is_published]
+            outline = next((outline for outline in published if outline.start_date() <= date),
+                published[-1] if published else None)
+            if outline:
+                found[course_id] = outline
+        return found
+
+    @property
+    def unit(self) -> AcademicUnit:
+        """ The unit that teaches the course, whose managers publish its outlines """
+        return self.course.unit
+
     @property
     def is_published(self) -> bool:
         """ Whether everybody sees it """
@@ -61,7 +94,7 @@ class CourseOutline(db.Model):
     def start_date(self) -> datetime.date | None:
         """ Return the day when it starts, estimated from its term, as the one of a study plan
         (TERM_MONTHS of degrees/degree.py), or None if it is not published """
-        return start_date(self.start_year, self.start_term) if self.is_published else None
+        return term_day(self.start_year, self.start_term) if self.is_published else None
 
     def start_name(self) -> str:
         """ Return the year and term when it starts, e.g. 2027-I, or an empty text if it is not
@@ -72,9 +105,10 @@ class CourseOutline(db.Model):
         """ Return whether the outline has the same content, in the same order """
         return json.dumps(self.content) == json.dumps(content)
 
-def start_date(year: int, term: str) -> datetime.date:
-    """ Return the day when the term of the year starts, estimated (TERM_MONTHS) """
-    return datetime.date(year, TERM_MONTHS[term], 1)
+def term_day(year: int, term: str) -> datetime.date:
+    """ Return the day when the term of the year starts, estimated (TERM_MONTHS), which tells the
+    outline in force of a section or an offer, or today for the ones of no year, which never end """
+    return datetime.date(year, TERM_MONTHS[term], 1) if year else today()
 
 # A course has one outline that is not published at most
 db.Index('course_outlines_draft_key', CourseOutline.course_id, unique=True,

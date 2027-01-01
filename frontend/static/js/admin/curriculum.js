@@ -43,11 +43,17 @@ export default class Curriculum {
     );
   }
 
-  // Makes the fields of the code and unit of the form of a course find them in the server
+  // Makes the fields of the code and unit of the form of a course find them in the server, and
+  // shows the link to its outline, if it has one that is published
   setupForm(form) {
     // The one of an emphasis has only its name
     if (!form.elements.code) {
       return;
+    }
+    const { outlineUrl } = this.form.button.dataset;
+    if (outlineUrl) {
+      form.querySelector('.outline_link').hidden = false;
+      form.querySelector('.outline_link a').href = outlineUrl;
     }
     const { searchUrl, unitsUrl, prefixes } = this.section.dataset;
     const unit = new TeachingUnit(form, unitsUrl, JSON.parse(prefixes));

@@ -29,6 +29,7 @@ from offers.plan_offer import (MAX_OFFER_SECTIONS, MAX_OFFERS, OFFER_STATES, Pla
     first_values, offers_of)
 from offers.professor_search import professor_view
 from offers.week_schedule import week_schedule
+from outlines.course_outline import term_day
 from units.unit_change import changed_values, find_for_change, refuse, refuse_form
 from units.unit_viewer import UnitViewer
 
@@ -74,7 +75,8 @@ def offer_view(offer: PlanOffer, viewer: UnitViewer) -> dict:
     curriculum = Curriculum.chosen(offer.plan)
     view = { 'offer': offer, 'courses': courses, 'others': other_courses(offer, courses),
         'virtualities': VIRTUALITIES,
-        'can_edit': viewer.can_edit, 'curriculum': curriculum.view(can_edit=False),
+        'can_edit': viewer.can_edit, 'curriculum': curriculum.view(False,
+            term_day(offer.year, offer.term)),
         'emphasis_id': curriculum.emphasis and curriculum.emphasis.id }
     if viewer.can_edit:
         sections = [section for offered in courses for section in offered.sections]
