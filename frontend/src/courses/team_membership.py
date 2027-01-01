@@ -24,6 +24,7 @@ from courses.section_repository import (configured_section, release_version, rep
     repo_error, take_settings, taken_version)
 from courses.section_settings import SectionState, log_changes
 from courses.section_team import SHARED_FIELDS, SectionTeam
+from courses.task_dates import TaskDates
 from courses.task_grade import TaskGrade
 from db import db
 from syllabi.section_syllabus import take_syllabus, team_syllabus
@@ -64,14 +65,15 @@ class AssessmentChange(TeamChange):
     def __init__(self, section: CourseSection):
         super().__init__(section)
         # The tree of its scheme, for the log, and the other components that have the grades of its
-        # tasks after the change, {id: id}
-        self.before, self.moved = tree_values(section), {}
+        # tasks after the change, {id: id}, and the ones that have only their dates
+        self.before, self.moved, self.dated = tree_values(section), {}, {}
 
     def use_scheme(self, scheme: AssessmentScheme, section_ids: list):
-        """ Make the section use the scheme, whose components take its grades (moved), and delete
-        what the sections of the given ids do not use anymore """
+        """ Make the section use the scheme, whose components take its grades (moved) and the dates
+        of its tasks, and delete what the sections of the given ids do not use anymore """
         self.section.assessment_scheme = scheme
         move_grades(self.section, self.moved)
+        TaskDates.move(self.section.id, { **self.dated, **self.moved })
         db.session.flush()
         remove_unused(section_ids)
         remove_unused_items(section_ids)
@@ -142,8 +144,9 @@ class TeamReturn(AssessmentChange):
         own = { names: component for names, component
             in task_components(self.section.assessment_scheme.components)
             if component.id not in kept }
-        self.moved, lost = match_components(self.section, own,
-            dict(task_components(self.scheme.components)))
+        others = dict(task_components(self.scheme.components))
+        self.moved, lost = match_components(self.section, own, others)
+        self.dated = same_names(own, others)
         return lost
 
     def error(self) -> str | None:
@@ -242,6 +245,12 @@ def match_components(section: CourseSection, own: dict, others: dict) -> tuple:
         else:
             moved[component.id] = other.id
     return moved, lost
+
+def same_names(own: dict, others: dict) -> dict:
+    """ Return the other components of tasks with the names of the ones of a section, both as
+    match_components() takes them, whatever they grade: {id: id of the other one} """
+    return { component.id: others[names].id for names, component in own.items()
+        if names in others and others[names] is not component }
 
 def task_components(components: list, names: tuple = ()):
     """ Yield the components of tasks among the given ones of a scheme and in their breakdowns, with

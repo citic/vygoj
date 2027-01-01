@@ -19,6 +19,7 @@ from courses.student_concepts import StudentConcepts
 from courses.student_dates import dates_for
 from courses.student_sections import StudentSections
 from courses.student_tasks import StudentTasks
+from courses.task_dates import TaskDates
 from outlines.course_place import repo_place, section_place
 from outlines.linked_map import link_course
 from profiles.progress_charts import mastery_chart
@@ -326,8 +327,10 @@ class CourseController:
             'mastery': mastery_chart(section, concepts) if section and code != NO_SECTION_CODE
                 else None,
             # The components of tasks of the scheme of the section with the grades of the logged
-            # user, read only, for the Others tab, or None if the scheme has none with tasks
-            'tasks': tasks.table(has_catalog=bool(course.repo)) if tasks.has_tasks() else None,
+            # user and the dates of the tasks, read only, for the Others tab, or None if the scheme
+            # has none with tasks
+            'tasks': (tasks.table(bool(course.repo), TaskDates.of_section(section and section.id))
+                if tasks.has_tasks() else None),
         })
 
     @staticmethod

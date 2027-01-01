@@ -5,9 +5,10 @@
 @import url('column-resizer.css');
 
 /* The office hours of the professors of a section, and its assistants, a card each below its form in
-   the Settings tab (section.html). The assistants have a row for each one, with the button that
+   the Settings tab, and the dates of its tasks, below their scores in the Others tab
+   (section.html). The assistants have a row for each one, with the button that
    removes them at its end, and the field that adds one */
-:is(.office_hours, .assistants) {
+:is(.office_hours, .assistants, .task_dates) {
   margin-top: 2rem;
 
   & > .hint {
@@ -85,6 +86,62 @@
 
   & dd {
     margin: 0;
+  }
+}
+
+/* When each task of the section starts and ends, a row each below the one of its component. Its
+   table has the frame of the one of the scores (progress-table.css), which scrolls it in phones */
+.task_dates {
+  & .table_frame {
+    margin-bottom: 1rem;
+    overflow: auto clip;
+  }
+
+  & .data_table {
+    max-width: none;
+    border: none;
+  }
+
+  & .task > .name {
+    padding-inline-start: 1.5rem;
+    font-weight: normal;
+  }
+
+  & .name > .field_error {
+    display: block;
+  }
+
+  & td {
+    width: 1%;
+  }
+}
+
+/* The texts of the letter to the students, in the Letter tab (section_syllabus.html), each one below
+   its label, as wide as the lines of the letter */
+.section_letter {
+  & .letter_link span {
+    font-size: 1.125rem;
+    line-height: 1;
+    vertical-align: -0.2em;
+  }
+
+  & form {
+    display: grid;
+    max-width: 54rem;
+  }
+
+  & textarea {
+    width: 100%;
+    line-height: 1.45;
+    resize: vertical;
+  }
+
+  & label {
+    margin-top: 1rem;
+  }
+
+  & .letter_lacks :is(p, ul) {
+    margin-block: 0 0.5rem;
   }
 }
 
@@ -2772,9 +2829,14 @@
     white-space: nowrap;
   }
 
-  & :is(.number, .score, .grade, .date) {
+  & :is(.number, .deadline, .score, .grade, .date) {
     width: 1%;
     white-space: nowrap;
+  }
+
+  & .deadline > .task_start {
+    display: block;
+    color: var(--muted-text);
   }
 
   & :is(td.score, td.grade) {
@@ -2938,34 +3000,5 @@
     & :is(td.weight, td.value) {
       text-align: end;
     }
-  }
-}
-
-/* The texts of the letter to the students, in the Letter tab (section_syllabus.html), each one below
-   its label, as wide as the lines of the letter */
-#letter {
-  & .letter_link .symbol {
-    font-size: 1.125rem;
-    line-height: 1;
-    vertical-align: -0.2em;
-  }
-
-  & form {
-    display: grid;
-    max-width: 54rem;
-  }
-
-  & textarea {
-    width: 100%;
-    line-height: 1.45;
-    resize: vertical;
-  }
-
-  & label {
-    margin-top: 1rem;
-  }
-
-  & .letter_lacks :is(p, ul) {
-    margin-block: 0 0.5rem;
   }
 }

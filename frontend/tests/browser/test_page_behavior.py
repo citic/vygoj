@@ -590,7 +590,8 @@ def test_sections_of_a_course_in_pages(page: Page, student, course_repo):
     search = sections.locator('input[type="search"]')
     search.fill('007')
     expect(rows).to_have_count(1)
-    expect(rows.first.locator('.number')).to_have_text('007')
+    # The icon of the letter to its students is after the number
+    expect(rows.first.locator('.number')).to_have_text(re.compile('^007 '))
     search.fill('chemistry')
     expect(rows).to_have_count(0)
     expect(sections.locator(':scope > .empty')).to_be_visible()

@@ -1,9 +1,9 @@
 {#- The components that the professor added to the assessment scheme of a section with the grades
     of a student (#229, student_tasks.py table()): a section for each component of tasks, with its
     name, weight, how many of its tasks count, and its description, and a table of its tasks, a row
-    each, with its score, its notes for the student (and for the professor, only in their page),
-    and the date of its last change, and its grade
-    in the last row, and a section for each component of a scheme, with its name, weight,
+    each, with when it ends and starts, if the section tells it for some task, its score, its notes
+    for the student (and for the professor, only in their page), and the date of its last change,
+    and its grade in the last row, and a section for each component of a scheme, with its name, weight,
     description, and grade, and the sections of the components of its breakdown inside it, their
     headings one level lower. The tasks that do not count, outside the best ones of the student,
     are crossed out (data-dropped). A component graded with a rubric has a column for each
@@ -129,6 +129,16 @@
 {%- endif %}
 {%- endmacro %}
 
+{#- When a task ends, and when it starts, if the professor of the section told it
+    (TaskTimes.view()). The scripts of the pages write them in the time zone of the browser #}
+{%- macro task_dates(dates) %}
+{%- if dates and dates.deadline -%}
+<time datetime="{{ dates.deadline.iso }}">{{ dates.deadline.text }}</time>
+{%- endif %}
+{%- if dates and dates.start %} <small class="task_start"><span class="label">{{ _('Starts:') }}</span> <time datetime="{{ dates.start.iso }}">{{ dates.start.text }}</time></small>
+{%- endif %}
+{%- endmacro %}
+
 {%- macro task_components(components, heading=4, save_url=none) %}
 {%- if save_url is not none %}
           <p class="task_status"><output class="save_status" id="task_save_status"></output></p>
@@ -170,6 +180,10 @@
                 <thead>
                   <tr>
                     <th scope="col" class="number">{{ _('Task') }}</th>
+{%- set has_dates = component.tasks|selectattr('dates')|first is defined %}
+{%- if has_dates %}
+                    <th scope="col" class="deadline">{{ _('Deadline') }}</th>
+{%- endif %}
 {%- for criterion in (rubric.criteria if rubric else []) %}
                     <th scope="col" class="criterion"{% if criterion.description %} title="{{ criterion.description }}"{% endif %}>{{ criterion.name }} <small class="criterion_weight">({{ criterion.weight }}%)</small></th>
 {%- endfor %}
@@ -188,6 +202,9 @@
 {%- for task in component.tasks %}
                   <tr class="task" data-task="{{ task.number }}"{% if task.number in component.state.dropped %} data-dropped{% endif %}>
                     <th scope="row" class="number">{{ task.number }}</th>
+{%- if has_dates %}
+                    <td class="deadline">{{ task_dates(task.dates) }}</td>
+{%- endif %}
 {%- for criterion in (rubric.criteria if rubric else []) %}
 {{- criterion_cell(criterion, task.criteria[loop.index0], _('%(criterion)s of task %(number)d of %(component)s', criterion=criterion.name, number=task.number, component=component.name), _('Level of %(criterion)s of task %(number)d of %(component)s', criterion=criterion.name, number=task.number, component=component.name), editable) }}
 {%- endfor %}
@@ -218,6 +235,9 @@
                 <tfoot>
                   <tr class="total">
                     <th scope="row" class="number">{{ _('Grade') }}</th>
+{%- if has_dates %}
+                    <td class="deadline"></td>
+{%- endif %}
 {%- if rubric %}
                     <td class="criteria" colspan="{{ rubric.criteria|length }}"></td>
 {%- elif scale %}

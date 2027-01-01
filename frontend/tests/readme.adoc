@@ -167,6 +167,9 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | `test_syllabus.py`
 | The letters to the students of the sections (#262): what each part has, its schedule by weeks, who opens it and who sees the emails of the assistants, the form of its texts, which the coordinator writes for all the sections of a course, and what a new or returning section takes.
 
+| `test_task_dates.py`
+| The dates of the assessment tasks of a section (#262): the form of its professors, with its errors, also in a coordinated course, where the students and the professors read them, the schedule of the letter, and what happens to them when the section leaves its team or returns, takes the breakdown of a component, or changes its components. It uses the helpers of `test_team_membership.py` and `test_team_components.py`.
+
 | `test_office_hours.py`
 | The office hours of the professors of a section (#262): each one changes only theirs, also in a coordinated course, with the errors of the form, what the others see, and what happens when a professor leaves the section.
 
@@ -608,6 +611,9 @@ The tests of the client are in `browser/` (<<browser>>):
 
 | `browser/test_signature_sheets.py`
 | The form of the signature sheets in the Students tab: its checks, the sheet that it opens in another tab, read and printed, with its lines, the names that do not fit, and the signatures of each page of paper, the generic one, and the fields that the browser keeps for each section, also when the section has more students.
+
+| `browser/test_task_dates.py`
+| The dates of the assessment tasks of a section (#262): the form of the professor in the Others tab, with an error, and the dates in the time zone of the browser of the student.
 
 | `browser/test_section_assistants.py`
 | The assistants in the Settings tab of the page of a section: added and removed after a question, the question before losing the changes of the form of the section, and the box of a section in the Résumé tab of the assistant. It uses the helpers of `browser/test_resumes.py`.

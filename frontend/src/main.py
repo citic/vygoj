@@ -31,6 +31,7 @@ from courses.offered_section import VIRTUALITIES
 from courses.section_calendar import check_config as check_calendar_config
 from courses.roster_controller import RosterController
 from courses.office_hours import OfficeHoursController
+from courses.task_dates_controller import TaskDatesController
 from courses.section_controller import SectionController
 from courses.section_removal import SectionRemovalController
 from courses.section_student import SectionStudentController
@@ -411,6 +412,11 @@ def archive_section(section_id):
 def save_office_hours(section_id):
     """ A professor of a section saves when and where they receive its students """
     return OfficeHoursController.save(section_id)
+
+@app.route('/section/<int:section_id>/task-dates', methods=['POST'])
+def save_task_dates(section_id):
+    """ A professor of a section saves when its assessment tasks start and end """
+    return TaskDatesController.save(section_id)
 
 @app.route('/section/<int:section_id>/syllabus')
 def get_syllabus(section_id):

@@ -1,6 +1,7 @@
 """ The schedule of the letter to the students of a section (cronograma): what happens in each week
-of its calendar (courses/section_calendar.py): the contents that open, the exercises that close, and
-the days without lessons. See "Letters to the students" in design/readme.adoc """
+of its calendar (courses/section_calendar.py): the contents that open, the exercises that close,
+the assessment tasks (courses/task_dates.py), and the days without lessons. See "Letters to the
+students" in design/readme.adoc """
 import dataclasses
 import datetime
 
@@ -12,7 +13,9 @@ from courses.course_contents import enabled_contents, list_materials
 from courses.course_section import CourseSection
 from courses.material_dates import DAY_END, DAY_START, CourseDates, material_label
 from courses.material_points import drafts_of
+from courses.section_breakdown import section_scheme
 from courses.section_calendar import WEEK, holy_week, is_skipped, week_start
+from courses.task_dates import TaskDates, TaskTimes
 from units.institution_calendar import InstitutionCalendar
 
 # Most weeks of a schedule that also has the ones where nothing happens. A longer section, e.g. an
@@ -27,17 +30,20 @@ class ScheduleEntry:
     text: str
     # The time of the day that is usual for it, which the schedule does not tell
     usual: str
+    # When it ends in the same day, e.g. an exam, or None
+    until: datetime.datetime | None = None
 
     @property
     def has_time(self) -> bool:
         """ Whether the day alone would tell another moment """
-        return f'{self.moment:%H:%M}' != self.usual
+        return self.until is not None or f'{self.moment:%H:%M}' != self.usual
 
     def day(self) -> str:
         """ Return its day in the language of the user, with its time if it has it, e.g. Wed, Apr 7,
-        or Wed, Apr 7 10:00 """
+        Wed, Apr 7 10:00, or Wed, Apr 7 10:00-11:50 """
         day = format_skeleton('MMMEd', self.moment.date(), locale=get_locale())
-        return f'{day} {self.moment:%H:%M}' if self.has_time else day
+        end = f'-{self.until:%H:%M}' if self.until else ''
+        return f'{day} {self.moment:%H:%M}{end}' if self.has_time else day
 
 @dataclasses.dataclass
 class ScheduleWeek:
@@ -119,6 +125,25 @@ def content_entries(section: CourseSection, course: vyg.Course | None) -> tuple:
         return [], []
     dates = ContentDates(course, section)
     return dates.entries(dates.start, DAY_START), dates.entries(dates.finish, DAY_END)
+
+def task_entries(section: CourseSection) -> list:
+    """ Return the assessment tasks of the section that have dates, as ScheduleEntry[]: an entry for
+    each one, or two if it starts and ends in different days, e.g. a project """
+    entries, dates = [], TaskDates.of_section(section.id)
+    for component in section_scheme(section).task_components():
+        for number in range(1, component.task_count + 1):
+            start, deadline = dates.get((component.id, number), TaskTimes())
+            # A component with a single task is that task, e.g. Project
+            name = f'{component.name} {number}' if component.task_count > 1 else component.name
+            if start and deadline and start.date() == deadline.date():
+                entries.append(ScheduleEntry(start, name, DAY_START, deadline))
+                continue
+            if start:
+                entries.append(ScheduleEntry(start, gettext('%(task)s starts', task=name)
+                    if deadline else name, DAY_START))
+            if deadline:
+                entries.append(ScheduleEntry(deadline, name, DAY_END))
+    return entries
 
 def section_weeks(section: CourseSection, starts: list, ends: list) -> list:
     """ Return the weeks of the section, ScheduleWeek[], with what starts and ends in them

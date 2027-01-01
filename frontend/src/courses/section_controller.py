@@ -36,6 +36,7 @@ from courses.section_roster import SectionRoster
 from courses.section_settings import NO_STORE, save_settings
 from courses.section_team import SectionTeam
 from courses.signature_sheet import SignatureForm, least_count
+from courses.task_dates_form import TaskDatesForm
 from db import db
 from students.admission import Admission
 from syllabi.syllabus_form import SyllabusForm
@@ -306,10 +307,11 @@ class SectionController:
         """ Show the page of the section: the progress of its students in its exercises, in its
         concepts, and in its other tasks, the students themselves (Students), the form of the
         section (Settings), and the form of its assessment schemes (Assessment), each one in a tab.
-        The given tab (students, settings, assessment, or letter) is selected after the professor
-        sent its form, which comes in the other arguments, e.g. with errors, in the place of a new
-        one: the students (roster), the assessment, the office hours of the settings (office_form),
-        or the texts of the letter to the students (syllabus_form).
+        The given tab (others, students, settings, assessment, or letter) is selected after the
+        professor sent its form, which comes in the other arguments, e.g. with errors, in the place
+        of a new one: the dates of the tasks (task_dates), the students (roster), the assessment,
+        the office hours of the settings (office_form), or the texts of the letter to the students
+        (syllabus_form).
         The form has the password of the section, whatever the tab, so the browser does not store
         the page. Who coordinates its course without teaching it gets only the last three ones
         (coordinator_page()) """
@@ -334,6 +336,8 @@ class SectionController:
             # section with the grades of its students (section_progress.py), None if that version
             # cannot be loaded
             'progress': progress,
+            # The dates of its assessment tasks, in its Others tab (task_dates_controller.py)
+            'task_dates': sent.get('task_dates') or TaskDatesForm(section),
             # The enrolled and invited students, in its Students tab (roster_controller.py)
             'roster': roster,
             # The form that opens the signature sheets of those students, in the same tab, and the

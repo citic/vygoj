@@ -16,12 +16,13 @@ from courses.section_average import student_components
 from courses.section_breakdown import section_scheme
 from courses.section_grade import component_weights
 from courses.section_team import SectionTeam
+from courses.task_dates import TaskDates
 from degrees.plan_course import PlanCourse
 from outlines.course_outline import term_day
 from outlines.linked_map import linked_outline_map, plan_items_of
 from outlines.outline_page import OutlineText
 from syllabi.syllabus_form import outline_of
-from syllabi.syllabus_schedule import content_entries, section_weeks
+from syllabi.syllabus_schedule import content_entries, section_weeks, task_entries
 from users import User
 
 @dataclasses.dataclass
@@ -156,11 +157,15 @@ class Syllabus:
 
     def weeks(self) -> list:
         """ Return the schedule of the section, ScheduleWeek[] """
-        return section_weeks(self.section, *content_entries(self.section, self.course))
+        starts, ends = content_entries(self.section, self.course)
+        return section_weeks(self.section, starts, ends + task_entries(self.section))
 
     def lacks(self) -> list:
         """ Return what the letter lacks, for who writes it """
-        professors = self.section.professor_links
+        professors, dates = self.section.professor_links, TaskDates.of_section(self.section.id)
+        dated = { component_id for component_id, _ in dates }
+        undated = [component.name for component in section_scheme(self.section).task_components()
+            if component.task_count and component.id not in dated]
         return [text for text, is_lacking in (
             (gettext('The course has no published outline for the term of the section: ask who'
                 ' manages its academic unit to publish it.'), self.text is None),
@@ -175,4 +180,6 @@ class Syllabus:
             (gettext('The assessment weighs nothing yet.'), not self.assessment()),
             (gettext('Neither the contents nor the assessments have dates, so there is no'
                 ' schedule.'), not self.weeks()),
+            (gettext('The tasks of these components have no dates, which the professors of the'
+                ' section write in its Others tab: %(names)s.', names=', '.join(undated)), undated),
         ) if is_lacking]

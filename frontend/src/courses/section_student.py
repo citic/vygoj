@@ -36,6 +36,7 @@ from courses.section_controller import SectionController
 from courses.student_concepts import StudentConcepts
 from courses.student_review import StudentReview
 from courses.student_tasks import StudentTasks, rubric_view
+from courses.task_dates import TaskDates
 from courses.task_grade import TaskGrade, check_task_fields, component_fields, now
 from db import db
 from profiles.progress_charts import SectionGrades, progress_charts
@@ -217,8 +218,8 @@ class SectionStudentController:
             'concepts': concepts.table(),
             # The components of tasks of the scheme of the section with the grades of the student,
             # for the Others tab, or None if it has none with tasks
-            'tasks': (tasks.table(has_catalog=review.section.course is not None)
-                if tasks.has_tasks() else None),
+            'tasks': (tasks.table(review.section.course is not None,
+                TaskDates.of_section(review.section.id)) if tasks.has_tasks() else None),
             'grade': concepts.student_grade(tasks),
             'profile': student_profile(review.section, review.student),
             'progress_charts': progress_charts(review.section, review.student.id, SectionGrades(

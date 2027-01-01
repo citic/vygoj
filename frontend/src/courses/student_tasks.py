@@ -97,6 +97,8 @@ class StudentTasks:
             for component in nested.components if component.kind == SCHEME and component.breakdown
             for child in component.breakdown.components }
         ids = [component.id for component in self.task_components if component.id is not None]
+        # The dates of the tasks in the section, which table() takes
+        self.dates = {}
         self.grades = grades or {}
         if grades is None and user_id is not None:
             self.grades = TaskGrade.of_users(ids, course, section_code, [user_id]).get(user_id, {})
@@ -159,10 +161,18 @@ class StudentTasks:
             view['scale_value'] = value_view(component.scale, grade.scale_value if grade else None)
         return { 'number': number, **view, 'view': score_view(view['score']) }
 
-    def table(self, has_catalog: bool = True) -> list:
+    def dates_view(self, component, number: int) -> dict | None:
+        """ Return when a task of the component starts and ends for the page (TaskTimes.view()), or
+        None if the section does not tell it """
+        times = self.dates.get((component.id, number))
+        return times and times.view()
+
+    def table(self, has_catalog: bool = True, dates: dict = None) -> list:
         """ Return the components that have tasks for the page, in the order of the scheme, numbered
         after the ones of the catalog, unless the section has no repo, and so no catalog
-        (AssessmentComponent.number()) """
+        (AssessmentComponent.number()), with the given dates of the tasks in the section
+        (TaskDates.of_section()) """
+        self.dates = dates or {}
         return self.views(self.components, '', 0, has_catalog)
 
     def views(self, components: list, prefix: str, depth: int, has_catalog: bool = True) -> list:
@@ -170,8 +180,8 @@ class StudentTasks:
         (their position from 1, after the number of their component of a scheme, e.g. 4.2),
         name, description, weight, and state, and, for a component of tasks, its number of tasks,
         how many count, its rubric or its scale, if any (rubric_view(), scale_view()), and its
-        tasks, or, for a component of
-        a scheme, the name of its breakdown and the views of its components """
+        tasks with their dates, or, for a component of a scheme, the name of its breakdown and the
+        views of its components """
         views = []
         for component in components:
             if not component.task_total():
@@ -184,7 +194,8 @@ class StudentTasks:
                 view.update({ 'task_count': component.task_count, 'counted': component.counted,
                     'rubric': rubric_view(component.rubric) if component.rubric else None,
                     'scale': scale_view(component.scale) if component.scale else None,
-                    'tasks': [self.task_view(component, task)
+                    'tasks': [{ **self.task_view(component, task),
+                        'dates': self.dates_view(component, task) }
                         for task in range(1, component.task_count + 1)] })
             elif depth < MAX_DEPTH:
                 view.update({ 'scheme_name': component.breakdown.name,

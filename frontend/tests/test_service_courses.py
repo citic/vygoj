@@ -399,8 +399,10 @@ def test_sections_of_other_units(client, elective, school, make_user, admin):
             client.login(user)
         page = client.get(url).text
         rows = table_rows(page)
-        assert [row.replace('Coordinator: not assigned ', '').replace(' add_circle', '')
+        # Who reads the letter of a section has the icon that opens it
+        assert [re.sub('Coordinator: not assigned | add_circle| description', '', row)
             for row in rows] == texts, user
+        assert ('/section/1/syllabus' in page) == bool(user)
         assert f'/unit/{school}?offer={elective["service"]}#offered_courses' in html.unescape(page)
         # Not even who may change them in the offer of the other unit
         assert '/sections/1' not in page and add_url(elective['own'], 'CI-0112') not in page

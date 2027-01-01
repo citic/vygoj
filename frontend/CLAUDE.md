@@ -345,7 +345,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     the section, as without a coordinator. Ask `SectionTeam`, never `find_teams()` alone, who
     coordinates a section. `scheme_copy.py`: `SchemeCopy`, the copies of the schemes, rubrics, and
     scales that the section shared, and `move_grades()`, which gives the grades of its tasks to
-    other components: a new table with ids of components goes there too, and log the ids
+    other components: a new table with ids of components goes there too, or moves its rows as
+    `TaskDates.move()`, and log the ids
     (`moved_components`), which `make activity` needs (see "Sections out of the team" in
     `design/readme.adoc`).
   - `section_breakdown.py`: `SectionBreakdown` (`section_breakdowns` table), how a section breaks
@@ -387,6 +388,12 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `office_hours.py`: `OfficeHoursController`, when and where each professor of a section receives
     its students (#262, `OfficeHours` and `office_place` of `offered_section.py`), which each one
     writes for themselves, also in a coordinated course, with the form of `office_hours_form.py`.
+  - `task_dates.py`: `TaskDates` (`task_dates` table), when the assessment tasks of each section
+    start and end (#262), which only inform: nothing closes, and a late task keeps its grade.
+    `task_dates_form.py`: `TaskDatesForm`, its form in the Others tab of the page of the section,
+    and `task_dates_controller.py`: `TaskDatesController`, which stores them, only for its
+    professors, also in a coordinated course, logged as `task_dates` (see "Dates of the tasks" in
+    `design/readme.adoc`).
   - `section_assistant.py`: `SectionAssistant` (`section_assistants` table), the users whom the
     professors of a section name as its assistants (#243), with a copy of the section for their
     résumés (`section_copy()`, made again by `refresh()` after a change of the section), which
@@ -1078,7 +1085,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     new section suggests.
   - `syllabus_page.py`: `Syllabus`, the letter (`templates/syllabus.html`), made each time from the
     outline, the offer, the people, the assessment, and the dates of the section: never copy them in
-    it. `syllabus_schedule.py`: its weeks, with the contents that open and what closes.
+    it. `syllabus_schedule.py`: its weeks, with the contents that open, what closes, and the
+    assessment tasks.
   - `syllabus_reader.py`: `SyllabusReader`, who opens the letter of each section, and who sees the
     emails of its assistants. The letter is not public, so ask it before showing a link to one.
   - `syllabus_controller.py`: `SyllabusController`, the page, and the changes of the texts, logged

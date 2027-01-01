@@ -254,8 +254,10 @@ def test_professor_chooses_a_section(client, professor, admin, course_repo):
     client.login(admin)
     response = client.get(f'/course/CI0112?section={past}')
     assert states(response) == ['closed'] * 5
-    # Only the professor of the course opens the pages of its sections
-    assert 'an earlier version' in response.text and f'/section/{past}' not in response.text
+    # Only the professor of the course opens the pages of its sections, but not only their letters
+    assert 'an earlier version' in response.text
+    assert set(re.findall(rf'/section/{past}\b[\w/]*', response.text)) == {
+        f'/section/{past}/syllabus' }
     response = client.get(f'/course/CI0112?section={without_dates}')
     assert re.search(r'data-dates="?plan', response.text) and 'toggle_dates' not in response.text
     assert deadlines(response)[0] == 'Week 4 Opens: Week 3'

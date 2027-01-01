@@ -237,6 +237,49 @@
         </fieldset>
 {%- endmacro %}
 
+{#- When each assessment task of the section starts and ends (task_dates_form.py), which its
+    professors write below the scores of the tasks, also when somebody else coordinates the course:
+    a row for each task, after the one of its component #}
+{%- macro task_dates() %}
+{%- set form = it.task_dates %}
+        <fieldset class="task_dates" id="task_dates"{% if form.errors %} data-unkept{% endif %}>
+          {{ macros.fieldset_legend(_('Dates of the tasks')) }}
+          <p class="hint">{{ _('When each task starts and ends in this section, both optional. The students read them here and in the schedule of the letter. They only inform: a late task keeps its grade.') }}</p>
+          <form method="post" id="task_dates_form" action="{{ url_for('save_task_dates', section_id=it.section.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="table_frame">
+              <table class="data_table">
+                <thead>
+                  <tr>
+                    <th scope="col" class="name">{{ _('Task') }}</th>
+                    <th scope="col" class="start">{{ _('Start') }}</th>
+                    <th scope="col" class="deadline">{{ _('Deadline') }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+{%- for row in form.rows %}
+{%-   if row.type == 'component' %}
+                  <tr class="component">
+                    <th scope="rowgroup" class="name" colspan="3">{{ row.number }} {{ row.title }}</th>
+                  </tr>
+{%-   else %}
+{%-     set error = form.errors[row.name] %}
+                  <tr class="task">
+                    <th scope="row" class="name">{{ row.number }} {{ row.title }}{% if error %} <small class="field_error">{{ error }}</small>{% endif %}</th>
+{%-     for field, label in [('start', _('Start of %(task)s', task=row.title)), ('deadline', _('Deadline of %(task)s', task=row.title))] %}
+                    <td class="{{ field }}"><input type="datetime-local" name="{{ field }}-{{ row.name }}" value="{{ form.texts[row.name][field] }}" min="2000-01-01T00:00" max="2100-12-31T23:59" aria-label="{{ label }}"{% if error %} aria-invalid="true"{% endif %}></td>
+{%-     endfor %}
+                  </tr>
+{%-   endif %}
+{%- endfor %}
+                </tbody>
+              </table>
+            </div>
+            <button type="submit" class="button outline confirm">{{ _('Save') }}</button>
+          </form>
+        </fieldset>
+{%- endmacro %}
+
 {#- The progress of the students of the section in a tab of its page, the one of the given kind:
     exercises (the units and graded exercises of its version of the course), concepts (the
     topics and concepts of its concept map), or others (the components of tasks of its assessment
@@ -358,6 +401,9 @@
 {%- if it.progress and it.progress.others %}
           <section id="others" class="student_progress" role="tabpanel" aria-labelledby="others_tab"{% if it.selected_tab != 'others' %} hidden{% endif %}>
 {{- progress_panel('others', _('Scores of the students in the assessment tasks of the section'), _('Filter, e.g. student:ana or task:3.2')) }}
+{%-   if it.team.teaches %}
+{{- task_dates() }}
+{%-   endif %}
           </section>
 {%- endif %}
 {%- if it.team.teaches %}
@@ -375,7 +421,7 @@
           <section id="assessment" class="section_form" role="tabpanel" aria-labelledby="assessment_tab"{% if it.selected_tab != 'assessment' %} hidden{% endif %}>
 {% include 'section_assessment.html' %}
           </section>
-          <section id="letter" class="section_form" role="tabpanel" aria-labelledby="letter_tab"{% if it.selected_tab != 'letter' %} hidden{% endif %}>
+          <section id="letter" class="section_form section_letter" role="tabpanel" aria-labelledby="letter_tab"{% if it.selected_tab != 'letter' %} hidden{% endif %}>
 {% include 'section_syllabus.html' %}
           </section>
         </tab-control>

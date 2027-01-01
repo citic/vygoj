@@ -730,6 +730,10 @@ msgid "%(shown)s. Press to switch to: %(next)s"
 msgstr "%(shown)s. Presione para cambiar a: %(next)s"
 
 #, python-format
+msgid "%(task)s starts"
+msgstr "Inicia %(task)s"
+
+#, python-format
 msgid "%(time)s left"
 msgstr "Quedan %(time)s"
 
@@ -2243,6 +2247,9 @@ msgstr "Fechas de %(name)s"
 msgid "Dates of section %(number)s"
 msgstr "Fechas del grupo %(number)s"
 
+msgid "Dates of the tasks"
+msgstr "Fechas de las actividades"
+
 msgid "Day"
 msgstr "Día"
 
@@ -2255,6 +2262,10 @@ msgstr "Días y horas"
 
 msgid "Deadline"
 msgstr "Fecha límite"
+
+#, python-format
+msgid "Deadline of %(task)s"
+msgstr "Fecha límite de %(task)s"
 
 msgid "Deadlines"
 msgstr "Entregas"
@@ -5871,6 +5882,10 @@ msgstr "Fecha de inicio"
 msgid "Start month"
 msgstr "Mes de inicio"
 
+#, python-format
+msgid "Start of %(task)s"
+msgstr "Inicio de %(task)s"
+
 msgid "Start time"
 msgstr "Hora de inicio"
 
@@ -5879,6 +5894,9 @@ msgstr "Año de inicio"
 
 msgid "Started"
 msgstr "Inicio"
+
+msgid "Starts:"
+msgstr "Inicia:"
 
 msgid "State"
 msgstr "Estado"
@@ -6712,6 +6730,9 @@ msgstr[0] ""
 msgstr[1] ""
 "Las fechas de %(num)d grupos más podrían cambiar, y sus contenidos "
 "cerrados podrían abrirse de nuevo."
+
+msgid "The dates of the tasks were saved."
+msgstr "Se guardaron las fechas de las actividades."
 
 msgid ""
 "The days without lessons of every unit of the institution. The dates of "
@@ -7967,6 +7988,9 @@ msgstr ""
 "para ver su horario de ese ciclo. Los requisitos son solo informativos: "
 "puede matricular un curso aunque le falte alguno."
 
+msgid "The task must end after it starts."
+msgstr "La actividad debe terminar después de que inicia."
+
 #, python-format
 msgid ""
 "The tasks of the component have grades: at least %(counted)d of them must"
@@ -7974,6 +7998,14 @@ msgid ""
 msgstr ""
 "Las actividades del rubro tienen calificaciones: deben contar al menos "
 "%(counted)d de ellas."
+
+#, python-format
+msgid ""
+"The tasks of these components have no dates, which the professors of the "
+"section write in its Others tab: %(names)s."
+msgstr ""
+"Las actividades de estos rubros no tienen fechas, que los docentes del "
+"grupo escriben en su pestaña Otros: %(names)s."
 
 #, python-format
 msgid ""
@@ -8988,6 +9020,15 @@ msgstr ""
 "al estudiante, con las de los demás docentes del grupo."
 
 msgid ""
+"When each task starts and ends in this section, both optional. The "
+"students read them here and in the schedule of the letter. They only "
+"inform: a late task keeps its grade."
+msgstr ""
+"Cuándo inicia y termina cada actividad en este grupo, ambas opcionales. Los "
+"estudiantes las leen aquí y en el cronograma de la carta. Solo informan: "
+"una actividad tardía conserva su calificación."
+
+msgid ""
 "Who controls the institution. Public: the state, to teach. Governmental: "
 "another entity of the state, e.g. a ministry that trains its staff. "
 "International: an organization of several countries."
@@ -9289,6 +9330,10 @@ msgstr "Escriba a lo sumo %(count)d caracteres."
 #, python-format
 msgid "Write up to %(count)d references, one in each line."
 msgstr "Escriba hasta %(count)d referencias, una en cada línea."
+
+#, python-format
+msgid "Write whole dates and times, in years from %(first)s to %(last)s."
+msgstr "Escriba fechas y horas completas, en años de %(first)s a %(last)s."
 
 msgid "Wrong"
 msgstr "Incorrecta"

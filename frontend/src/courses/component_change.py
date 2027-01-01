@@ -14,7 +14,7 @@ from courses.section_breakdown import (SectionBreakdown, open_components, own_br
     section_scheme)
 from courses.section_team import SectionTeam
 from courses.team_membership import (AssessmentChange, lost_error, match_components,
-    task_components)
+    same_names, task_components)
 from db import db
 
 class OwnBreakdown(AssessmentChange):
@@ -63,10 +63,11 @@ class TeamBreakdown(AssessmentChange):
         """ Take the component of the team, which the section breaks down in its own way """
         super().__init__(section)
         self.component = component
-        own = own_breakdowns(section)[component.id]
-        self.moved, self.lost = match_components(section, dict(task_components(own.components)),
-            dict(task_components([component] if component.kind == TASKS
-                else component.breakdown.components)))
+        own = dict(task_components(own_breakdowns(section)[component.id].components))
+        others = dict(task_components([component] if component.kind == TASKS
+            else component.breakdown.components))
+        self.moved, self.lost = match_components(section, own, others)
+        self.dated = same_names(own, others)
 
     def error(self) -> str | None:
         """ Return the grades that the section would lose, or None """
