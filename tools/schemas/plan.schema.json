@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/citic/vygoj/main/tools/schemas/plan.schema.json",
+  "title": "VygOJ curriculum of a study plan",
+  "description": "The courses of a study plan, and their outlines, the official programs of the courses: a plan of the list of curriculum.schema.json, or the file that it includes, or a file that who manages an academic unit sends (citic/vygoj#262). The unit loads it from the page of the plan. See tools/schemas/readme.adoc.",
+  "type": "object",
+  "required": ["plan", "courses"],
+  "additionalProperties": false,
+  "properties": {
+    "plan": {
+      "description": "Code of the study plan that takes the courses, e.g. \"420705\". The file is only loaded in this plan.",
+      "type": ["string", "integer"]
+    },
+    "locales": {
+      "description": "Natural languages of the texts of the outlines, the main one first, e.g. [es, en]. Any language without them.",
+      "$ref": "course.schema.json#/properties/locales"
+    },
+    "courses": {
+      "description": "The courses of the plan, in the order of each term: written here (outline.schema.json), or included from files of their own. The ones that the file does not have stay in the plan as they are.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 200,
+      "items": {
+        "if": { "type": "object", "required": ["include"] },
+        "then": { "$ref": "catalog.schema.json#/$defs/include" },
+        "else": { "$ref": "outline.schema.json" }
+      }
+    },
+    "notes": {
+      "description": "Metadata: notes and comments for the authors. The judge ignores them.",
+      "$ref": "problem.schema.json#/$defs/texts"
+    },
+    "todo": {
+      "description": "Metadata: pending work, a text or a list of texts. The judge ignores it.",
+      "$ref": "course.schema.json#/$defs/text_or_texts"
+    }
+  }
+}

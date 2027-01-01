@@ -1,6 +1,6 @@
 """ Configuration files of course repos: the file in the root of a repo that lists its courses
-(courses/course_config.py), the one with the curriculum of a study plan
-(outlines/curriculum_file.py), and the file of each problem folder (problems/problem_config.py).
+(courses/course_config.py), the one with the study plans of an academic unit
+(outlines/plans_file.py), and the file of each problem folder (problems/problem_config.py).
 The questions of pages are written in AsciiDoc instead (pages/question_reader.py). Each one may be
 written in JSON or YAML, with any of the names of CONFIG_FILES. ConfigFile finds, reads, and
 parses them, and each subclass interprets the object of its kind of file.
@@ -22,8 +22,8 @@ from repos.git_tree import GitTree, TreeEntry
 
 # Names of a configuration file, in the order they are searched. Only the first one found is read
 CONFIG_FILES = ('vygoj.json', 'vygoj.yaml', 'info.json', 'info.yaml')
-# Names of the file with the curriculum of a study plan and the outlines of its courses, in the root
-# of a repo (outlines/curriculum_file.py), in the same order
+# Names of the file with the list of the study plans of an academic unit and their curricula, in the
+# root of a repo (outlines/plans_file.py), in the same order
 CURRICULUM_FILES = ('curriculum.json', 'curriculum.yaml')
 
 # Largest size of a configuration file in bytes. YAML is parsed in Python, so larger files would

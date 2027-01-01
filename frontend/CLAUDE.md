@@ -1070,8 +1070,10 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     the course, logged as `course_outline`. `outline_page.py`: `OutlineText`, its content in the
     language of the user (`templates/outline.html`). Take the outline of a course in a term from
     `CourseOutline.in_force()`, never the last one.
-  - `curriculum_file.py`: `CurriculumFile(ConfigFile)`, the `curriculum.yaml` with the courses of a
-    plan and their outlines, from a repo or sent by the user. `curriculum_load.py`:
+  - `plans_file.py`: `PlansFile(ConfigFile)`, the `curriculum.yaml` of the root of a repo, the list
+    of its study plans, each one with its curriculum or the include of its file.
+    `curriculum_file.py`: `CurriculumFile`, the curriculum of a plan, its courses and their
+    outlines, from that list or from a file that the user sends. `curriculum_load.py`:
     `CurriculumLoad(PlanReader)`, what it changes in its plan, and its storage;
     `curriculum_load_controller.py`: `CurriculumLoadController`, which shows it first
     (`templates/curriculum_load.html`) and stores it when the user confirms (see "Load of a

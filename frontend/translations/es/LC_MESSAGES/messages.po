@@ -899,12 +899,13 @@ msgstr ""
 msgid ""
 "A YAML or JSON file with the code of the plan and its courses. The "
 "courses and the data that it does not have stay as they are. In a "
-"repository, it is the file curriculum.yaml of its root, which may include"
-" others."
+"repository, the file curriculum.yaml of its root lists the study plans, "
+"and each one may have a file of its own, which may include others."
 msgstr ""
 "Un archivo YAML o JSON con el código del plan y sus cursos. Los cursos y "
-"los datos que no tenga quedan como están. En un repositorio, es el "
-"archivo curriculum.yaml de su raíz, que puede incluir otros."
+"los datos que no tenga quedan como están. En un repositorio, el archivo "
+"curriculum.yaml de su raíz tiene la lista de los planes de estudios, y "
+"cada uno puede estar en su propio archivo, que puede incluir otros."
 
 #, python-format
 msgid "A break has at most %(count)d days."
@@ -3678,6 +3679,13 @@ msgid ""
 msgstr ""
 "Se cargó su última versión, del %(time)s. Deshacer recupera el código que"
 " tenía este navegador"
+
+msgid ""
+"Loading the curriculum does not change the title nor the start of the "
+"plan. If the ones of the repository are right, edit the plan."
+msgstr ""
+"Cargar la malla no cambia el título ni el inicio del plan. Si los del "
+"repositorio son los correctos, edite el plan."
 
 msgid "Loading..."
 msgstr "Cargando..."
@@ -6897,6 +6905,10 @@ msgid "The estimate skips the weeks without lessons of the institution:"
 msgstr "La estimación salta las semanas sin lecciones de la institución:"
 
 #, python-format
+msgid "The file %(file)s has more than %(count)d study plans."
+msgstr "El archivo %(file)s tiene más de %(count)d planes de estudios."
+
+#, python-format
 msgid "The file %(file)s has more than 1 MiB."
 msgstr "El archivo %(file)s tiene más de 1 MiB."
 
@@ -6909,6 +6921,22 @@ msgstr ""
 "El archivo %(file)s del código inicial de %(language)s tiene más de "
 "%(size)s bytes, el máximo de un archivo de una solución, así que nadie "
 "puede ejecutar el problema"
+
+#, python-format
+msgid ""
+"The file %(file)s of the root of the repository has no plans, the list of"
+" the study plans."
+msgstr ""
+"Al archivo %(file)s de la raíz del repositorio le falta plans, la lista "
+"de los planes de estudios."
+
+#, python-format
+msgid ""
+"The file %(file)s of the root of the repository has the field %(field)s, "
+"but it only has plans, the list of the study plans."
+msgstr ""
+"El archivo %(file)s de la raíz del repositorio tiene el campo %(field)s, "
+"pero solo lleva plans, la lista de los planes de estudios."
 
 #, python-format
 msgid "The file %(name)s is too long: at most %(size)s"
@@ -7401,6 +7429,12 @@ msgstr "La foto es muy grande: hasta 1 MiB y %(side)d píxeles por lado"
 msgid "The picture is too big: up to 1 MiB and %(side)d pixels per side"
 msgstr "La imagen es demasiado grande: hasta 1 MiB y %(side)d píxeles por lado"
 
+#, python-format
+msgid "The plan %(plan)s of the list of study plans is not valid: %(error)s."
+msgstr ""
+"El plan %(plan)s de la lista de planes de estudios no es válido: "
+"%(error)s."
+
 msgid "The plan already has courses, so nothing was imported."
 msgstr "El plan ya tiene cursos, por lo que no se importó nada."
 
@@ -7756,6 +7790,10 @@ msgstr ""
 msgid "The repository does not have the course anymore"
 msgstr "El repositorio ya no tiene el curso"
 
+#, python-format
+msgid "The repository does not have the plan %(plan)s, but these ones: %(codes)s."
+msgstr "El repositorio no tiene el plan %(plan)s, sino estos: %(codes)s."
+
 msgid "The repository does not have this course anymore. Choose another one."
 msgstr "El repositorio ya no tiene este curso. Escoja otro."
 
@@ -7975,6 +8013,14 @@ msgstr ""
 msgid "The star could not be saved. Try again later."
 msgstr "No se pudo guardar la estrella. Intente de nuevo más tarde."
 
+#, python-format
+msgid ""
+"The start of the plan is “%(start)s” in the repository, but “%(current)s”"
+" in VygOJ."
+msgstr ""
+"El inicio del plan es «%(start)s» en el repositorio, pero «%(current)s» "
+"en VygOJ."
+
 msgid "The student has no assessments of this concept in other courses."
 msgstr "El estudiante no tiene evaluaciones de este concepto en otros cursos."
 
@@ -8089,6 +8135,14 @@ msgid ""
 msgstr ""
 "Los casos de prueba tienen más de %(size)s bytes en total, así que nadie "
 "puede ejecutar el problema"
+
+#, python-format
+msgid ""
+"The title of the plan is “%(title)s” in the repository, but “%(current)s”"
+" in VygOJ."
+msgstr ""
+"El título del plan es «%(title)s» en el repositorio, pero «%(current)s» "
+"en VygOJ."
 
 msgid "The top of the chart is all the concepts of the course."
 msgstr "El tope del gráfico son todos los conceptos del curso."
@@ -10122,11 +10176,18 @@ msgstr "no tiene código"
 msgid "it has no course code"
 msgstr "no tiene la sigla del curso"
 
+#, python-brace-format
+msgid "it has no curriculum, e.g. curriculum: {include: plan.yaml}"
+msgstr "le falta curriculum, p. ej. curriculum: {include: plan.yaml}"
+
 msgid "it has no email"
 msgstr "no tiene correo"
 
 msgid "it has no name"
 msgstr "no tiene nombre"
+
+msgid "it has the term when it starts, but not the year"
+msgstr "tiene el ciclo en que inicia, pero no el año"
 
 msgid "it is inside itself"
 msgstr "está dentro de sí misma"
@@ -10145,6 +10206,9 @@ msgstr "no es un objeto con un curso"
 
 msgid "it is not valid JSON or YAML"
 msgstr "no es JSON ni YAML válido"
+
+msgid "it is twice in the list"
+msgstr "está dos veces en la lista"
 
 #, python-format
 msgid "it must be a number from 0 to %(count)d"
@@ -12957,4 +13021,21 @@ msgstr ""
 #~ "Quien no es docente ni administrativo"
 #~ " se encuentra solo por su correo "
 #~ "completo."
+
+#~ msgid ""
+#~ "A YAML or JSON file with the "
+#~ "code of the plan and its courses."
+#~ " The courses and the data that "
+#~ "it does not have stay as they "
+#~ "are. In a repository, it is the"
+#~ " file curriculum.yaml of its root, "
+#~ "which may include others."
+#~ msgstr ""
+#~ "Un archivo YAML o JSON con el "
+#~ "código del plan y sus cursos. Los"
+#~ " cursos y los datos que no "
+#~ "tenga quedan como están. En un "
+#~ "repositorio, es el archivo curriculum.yaml "
+#~ "de su raíz, que puede incluir "
+#~ "otros."
 

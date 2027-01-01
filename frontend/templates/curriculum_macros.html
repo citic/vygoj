@@ -294,8 +294,8 @@
                   <input type="file" id="curriculum_file" name="curriculum" accept=".yaml,.yml,.json" required aria-describedby="curriculum_file_hint">
 {{- macros.review_button() }}
                 </p>
-                <p class="hint" id="curriculum_file_hint">{{ _('A YAML or JSON file with the code of the plan and its courses. The courses and the data that it does not have stay as they are. In a repository, it is the file curriculum.yaml of its root, which may include others.') }}</p>
-                <p class="examples"><a class="button outline action small" href="/examples/curriculum.yaml" download>{{ _('YAML example') }}</a></p>
+                <p class="hint" id="curriculum_file_hint">{{ _('A YAML or JSON file with the code of the plan and its courses. The courses and the data that it does not have stay as they are. In a repository, the file curriculum.yaml of its root lists the study plans, and each one may have a file of its own, which may include others.') }}</p>
+                <p class="examples"><a class="button outline action small" href="/examples/plan.yaml" download>{{ _('YAML example') }}</a></p>
               </form>
             </details>
 {%- endmacro %}

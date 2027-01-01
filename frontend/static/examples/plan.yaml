@@ -2,9 +2,16 @@
 # the page of the plan, in its academic unit. The courses and fields that it does not have stay as
 # they are in the plan, so it may have only some courses.
 #
-# In a git repository of yours, it is the file curriculum.yaml of the root, and each course, and each
-# concept map, may be in a file of its own, e.g.
-#   - include: curriculum/ci0113.yaml
+# A git repository of yours may have several plans. Its root has a file curriculum.yaml with the list
+# of them, by the date when they start, which includes files as this one:
+#   plans:
+#     - code: "420705"
+#       title: Bachillerato en Computación con varios énfasis
+#       start_year: 2017
+#       start_term: I
+#       curriculum: {include: 420705/plan.yaml}
+# There, each course, and each concept map, may be in a file of its own too, e.g.
+#   - include: 420705/ci0113.yaml
 
 # The code of the plan
 plan: "420705"

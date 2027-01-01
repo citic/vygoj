@@ -18,8 +18,9 @@
 {%- block main %}
       {#- Asks the user to confirm what a curriculum file changes in its study plan
           (CurriculumLoadController): a row per course of the file, with what changes in the plan and
-          in its outline, and the warnings of this one. A file with errors changes nothing, so the
-          page has only them. The form is below the table, since the user reviews it before deciding #}
+          in its outline, and the warnings of this one, after the ones about the data of the plan
+          that the load does not change. A file with errors changes nothing, so the page has only
+          them. The form is below the table, since the user reviews it before deciding #}
       <main class="academic_unit curriculum_load">
         <h2>{{ it.title }}</h2>
 {%- set load = it.load %}
@@ -47,6 +48,12 @@
         <p class="import_summary">{{ _('Review what the file changes before loading it. The outlines are stored without publishing them.') if load.has_changes else _('The plan already has everything that the file has, so there is nothing to load.') }}
 {%-   if load.new_emphases %} {{ _('New emphases: %(emphases)s.', emphases=load.new_emphases|join(', ', attribute='name')) }}{% endif %}
 {%-   if load.missing %} {{ ngettext('The plan has %(num)d course that the file does not have, which stays: %(courses)s.', 'The plan has %(num)d courses that the file does not have, which stay: %(courses)s.', load.missing|length, courses=load.missing|join(', ', attribute='code')) }}{% endif %}</p>
+{%-   if it.differences %}
+        <div class="plan_differences">
+{{- warning_list(it.differences) }}
+          <p class="hint">{{ _('Loading the curriculum does not change the title nor the start of the plan. If the ones of the repository are right, edit the plan.') }}</p>
+        </div>
+{%-   endif %}
         <div class="course_list">
           <table class="data_table" id="courses">
             <thead>

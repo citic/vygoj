@@ -13,6 +13,7 @@ from degrees.degree import StudyPlan
 from outlines.curriculum_file import CurriculumError, CurriculumFile
 from outlines.map_change import refresh_plan
 from outlines.curriculum_load import CurriculumLoad
+from outlines.plans_file import PlanEntry, PlansFile
 from repos.git_repo import COMMIT_PATTERN, GitError
 from repos.git_tree import GitTree
 from repos.professor_repo import ProfessorRepo
@@ -35,13 +36,16 @@ class CurriculumSource:
     fields: dict
     # What the activity log keeps
     event: dict
+    # The plan in the list of the repo, or None for a file that the user sent
+    listed: PlanEntry | None = None
 
     @staticmethod
-    def sent() -> 'CurriculumSource':
-        """ Return the file of the repo that the form chose, in the commit that the user reviewed or
-        else the last one, or the file that it sent. Raise CurriculumError if there is none """
+    def sent(plan_code: str) -> 'CurriculumSource':
+        """ Return the curriculum of the plan of the code in the repo that the form chose, in the
+        commit that the user reviewed or else the last one, or the file that the form sent. Raise
+        CurriculumError if there is none """
         if 'repo_id' in flask.request.form:
-            return CurriculumSource.of_repo(flask.request.form.get('repo_id', type=int))
+            return CurriculumSource.of_repo(flask.request.form.get('repo_id', type=int), plan_code)
         try:
             text = CurriculumSource.sent_text()
         except ValueError as error:
@@ -64,8 +68,9 @@ class CurriculumSource:
         return text
 
     @staticmethod
-    def of_repo(repo_id: int | None) -> 'CurriculumSource':
-        """ Return the file of the repo of the logged user with the given id """
+    def of_repo(repo_id: int | None, plan_code: str) -> 'CurriculumSource':
+        """ Return the curriculum of the plan of the code in the repo of the logged user with the
+        given id """
         repo = ProfessorRepo.find(flask.session['user']['email'], repo_id)
         if repo is None:
             raise CurriculumError(gettext('You do not have this repository anymore.'))
@@ -73,12 +78,14 @@ class CurriculumSource:
         try:
             if not COMMIT_PATTERN.fullmatch(commit):
                 commit = clone.head()
-            curriculum = CurriculumFile.of_tree(GitTree(clone.path, commit))
+            plans = PlansFile.of_tree(GitTree(clone.path, commit))
+            listed = plans.find_plan(plan_code)
+            curriculum = plans.read_curriculum(listed)
         except GitError as error:
             raise CurriculumError(gettext('The repository %(repo)s cannot be read. Update it in'
                 ' your repositories, and try again.', repo=repo.folder)) from error
         return CurriculumSource(curriculum, { 'repo_id': repo.id, 'commit': commit },
-            { 'source': 'repo', 'repo_id': repo.id, 'commit': commit })
+            { 'source': 'repo', 'repo_id': repo.id, 'commit': commit }, listed)
 
 class CurriculumLoadController:
     """ Loads the curriculum of a study plan """
@@ -90,12 +97,13 @@ class CurriculumLoadController:
         plan = find_allowed(StudyPlan, plan_id, UnitAccess())
         page_url = flask.url_for('get_unit', unit_id=plan.unit.id, plan=plan.id,
             _anchor='curriculum')
+        plan_code = plan.code
         # Forget the units and the plan, which may change before they are locked
         db.session.rollback()
         try:
             # A large file takes seconds to parse, so it is read before the lock, which the changes
             # of other users wait for, and only for who may change the plan
-            source = CurriculumSource.sent()
+            source = CurriculumSource.sent(plan_code)
             plan, access = find_for_change(StudyPlan, plan_id)
             load = CurriculumLoad(plan, access, source.curriculum)
             # The plan may have changed since the page showed the changes
@@ -122,13 +130,14 @@ class CurriculumLoadController:
             'user': flask.session.get('user'),
             'plan': plan,
             'load': load,
+            'differences': source.listed.differences(plan) if source.listed else [],
             'fields': source.fields,
             'breadcrumbs': UnitController.unit_links(plan.unit, page_url),
             'back_url': page_url,
         })
 
 def curriculum_repos() -> list:
-    """ Return the repos of the logged user whose last commit has the file of a curriculum, which
+    """ Return the repos of the logged user whose last commit has a list of study plans, which
     the form of the page of the unit offers """
     if not has_role('professor'):
         return []

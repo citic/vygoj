@@ -1,7 +1,7 @@
 """ The files that a configuration file of a repo includes, {"include": "courses/progra1.yaml"}: the
 courses and concept maps of a catalog (courses/course_config.py), and the ones of the curriculum of
-a study plan (outlines/curriculum_file.py). Each included file has the object that takes the place
-of its include, and its path, as every path of a repo, is relative to its root.
+a study plan (outlines/plans_file.py and curriculum_file.py). Each included file has the object that
+takes the place of its include, and its path, as every path of a repo, is relative to its root.
 
 Repos are untrusted, so an included file follows the rules of the configuration files
 (config_file.py), and more: it is a .json or .yaml file inside the repo, and a configuration file

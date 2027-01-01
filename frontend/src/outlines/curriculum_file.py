@@ -11,33 +11,35 @@ A course has the fields of PLAN_FIELDS, the columns of the table of degrees/plan
 ones of its outline (outlines/outline_content.py), whose concept_map may be an include too. They are
 a list, since the slots of a plan, e.g. OPT-, are several times in it.
 
-It is curriculum.yaml or curriculum.json (CURRICULUM_FILES) in the root of a repo of who manages the
-unit, which may have courses for the judge too (courses/course_config.py), or a single file that
-they send, without includes. The file is untrusted, as every configuration file (config_file.py),
-and its includes have the limits of config_includes.py. What is not valid is an error for the user,
-who corrects the file and loads it again. See "Curriculum file" in design/readme.adoc """
+It is in the list of study plans of the root of a repo of who manages the unit, or in a file that
+the list includes (outlines/plans_file.py), or it is a single file that they send, without includes.
+The file is untrusted, as every configuration file (config_file.py), and its includes have the
+limits of config_includes.py. What is not valid is an error for the user, who corrects the file and
+loads it again. See "Load of a curriculum" in design/readme.adoc """
 import dataclasses
 import json
 
 from flask_babel import gettext
 
 import vyg
-from config_file import CURRICULUM_FILES, ConfigError, ConfigFile, parse
+from config_file import ConfigError, parse
 from config_includes import ConfigIncludes, is_include
 from content.material_warnings import INCLUDE_TEXTS
 from courses.concept_map import MAX_LANGUAGES, check_locales
 from degrees.plan_course import MAX_PLAN_COURSES
 from forms import clean_line
 from outlines.outline_content import OUTLINE_FIELDS
-from repos.git_tree import GitTree
 
 # Fields of the file, of the place of a course in the plan, and the ones for the authors, which the
 # judge ignores
 FILE_FIELDS = ('plan', 'locales', 'courses')
 PLAN_FIELDS = ('code', 'name', 'credits', 'term', 'unit', 'requisites', 'corequisites', 'emphases')
 NOTE_FIELDS = ('notes', 'todo')
-# Most files that it includes: one per course, and one per concept map
-MAX_INCLUDES = 2 * MAX_PLAN_COURSES
+# Most files that the load of a plan includes: the one of the plan, one per course, and one per
+# concept map
+MAX_INCLUDES = 1 + 2 * MAX_PLAN_COURSES
+# The name of a file that the user sends, whose text is read as YAML, which JSON is too
+SENT_FILENAME = 'plan.yaml'
 # Most characters of a value of the file in an error
 MAX_SHOWN_LENGTH = 120
 # The includes of a file that the user sends, which has no repo
@@ -81,53 +83,34 @@ class CourseEntry:
             values[field] = clean_line(str(value))
         return values
 
-class CurriculumFile(ConfigFile):
-    """ The file of a curriculum, in the root of a repo, or sent by the user """
-    FILENAMES = CURRICULUM_FILES
+class CurriculumFile:
+    """ The curriculum of a study plan, in a repo, or sent by the user """
 
-    def __init__(self, tree: GitTree | None = None):
-        """ tree has the files of the commit of the repo, or is None for a file of the user """
-        super().__init__(tree)
+    def __init__(self, includes: ConfigIncludes | None = None):
+        """ includes reads the files of the repo, or is None for a file of the user """
+        self.includes = includes
         # The code of its plan, the languages of its texts, and its courses, CourseEntry[]
         self.plan_code, self.locales, self.courses = '', [], []
 
     @staticmethod
-    def of_tree(tree: GitTree) -> 'CurriculumFile':
-        """ Return the file of the root of the commit of a repo. Raise CurriculumError if it has
-        none, or it cannot be used """
-        try:
-            found = CurriculumFile(tree).load('')
-        except ConfigError as error:
-            raise CurriculumError(config_error_text(error)) from error
-        if found is None:
-            raise CurriculumError(gettext('The root of the repository has none of these files:'
-                ' %(names)s.', names=', '.join(CURRICULUM_FILES)))
-        return found
-
-    @staticmethod
     def of_text(text: str) -> 'CurriculumFile':
-        """ Return the file of the text that the user sent, in YAML, which JSON is too. Raise
-        CurriculumError if it cannot be used """
-        curriculum = CurriculumFile()
-        curriculum.filename = CURRICULUM_FILES[-1]
+        """ Return the curriculum of the text of the file that the user sent. Raise CurriculumError
+        if it cannot be used """
         try:
-            return curriculum.interpret(parse(text, curriculum.filename))
+            return CurriculumFile().read(parse(text, SENT_FILENAME))
         except ConfigError as error:
             raise CurriculumError(config_error_text(error)) from error
 
-    def interpret(self, data: dict) -> 'CurriculumFile':
-        """ Read the object of the file, and return the file. Raise CurriculumError if it is not a
-        curriculum """
+    def read(self, data: dict) -> 'CurriculumFile':
+        """ Read the object of the file, and return the curriculum. Raise CurriculumError if it is
+        not one """
         if unknown := [field for field in data if field not in FILE_FIELDS + NOTE_FIELDS]:
             raise CurriculumError(gettext('The file has the field %(field)s, but a curriculum has'
-                ' plan, locales, and courses.', field=unknown[0][:MAX_SHOWN_LENGTH]))
-        plan = data.get('plan')
-        # A code of only digits without quotes is a number in YAML
-        if isinstance(plan, bool) or not isinstance(plan, (str, int)) or not str(plan).strip():
+                ' plan, locales, and courses.', field=shown(unknown[0])))
+        self.plan_code = read_plan_code(data.get('plan'))
+        if not self.plan_code:
             raise CurriculumError(gettext('The file does not tell the code of its study plan, e.g.'
                 ' plan: "420705".'))
-        # What cannot be written in the page of its error is not the code of a plan either
-        self.plan_code = clean_line(str(plan).encode(errors='replace').decode())
         if data.get('locales') is not None:
             try:
                 self.locales = check_locales(data['locales'])
@@ -146,12 +129,10 @@ class CurriculumFile(ConfigFile):
 
     def read_courses(self, courses: list):
         """ Read the courses of the list, and the files that they include """
-        includes = ConfigIncludes(self.tree, self.size, MAX_INCLUDES)
-        files, errors = self.read_files(includes, { number: course
+        files, errors = self.read_files({ number: course
             for number, course in enumerate(courses) if is_include(course) })
         for number, course in enumerate(courses):
-            place = str(course['include'])[:MAX_SHOWN_LENGTH] if is_include(course) \
-                else str(number + 1)
+            place = shown(course['include']) if is_include(course) else str(number + 1)
             entry = CourseEntry(place, files.get(number, {}) if is_include(course) else course)
             if number in errors:
                 entry.errors.append(include_error_text(errors[number]))
@@ -159,14 +140,14 @@ class CurriculumFile(ConfigFile):
                 entry.data = {}
                 entry.errors.append(gettext('it is not an object'))
             self.courses.append(entry)
-        maps, errors = self.read_files(includes, { number: entry.data['concept_map']
+        maps, errors = self.read_files({ number: entry.data['concept_map']
             for number, entry in enumerate(self.courses)
             if is_include(entry.data.get('concept_map')) })
         for number, concept_map in maps.items():
             self.courses[number].data['concept_map'] = concept_map
         for number, error in errors.items():
             entry = self.courses[number]
-            path = str(entry.data.pop('concept_map')['include'])[:MAX_SHOWN_LENGTH]
+            path = shown(entry.data.pop('concept_map')['include'])
             entry.errors.append(f'{path}: {include_error_text(error)}')
         for entry in self.courses:
             if not is_text(entry.data):
@@ -177,13 +158,25 @@ class CurriculumFile(ConfigFile):
             entry.errors += [gettext('the field %(field)s is unknown',
                 field=field[:MAX_SHOWN_LENGTH]) for field in entry.data if field not in known]
 
-    def read_files(self, includes: ConfigIncludes, entries: dict) -> tuple:
+    def read_files(self, entries: dict) -> tuple:
         """ Return the objects of the files of the includes, {key: object}, and the codes of the
         errors of the ones that cannot be used, {key: code} """
         errors = {}
-        if self.tree is None:
+        if self.includes is None:
             return {}, dict.fromkeys(entries, NO_REPO)
-        return includes.read(entries, errors), errors
+        return self.includes.read(entries, errors), errors
+
+def read_plan_code(value) -> str:
+    """ Return the code of a study plan in a file, or an empty text if it is not valid """
+    # A code of only digits without quotes is a number in YAML
+    if isinstance(value, bool) or not isinstance(value, (str, int)):
+        return ''
+    return clean_line(shown(value))
+
+def shown(value) -> str:
+    """ Return a value of a file as a text for an error, short, and without the characters that no
+    page can show (is_text()) """
+    return str(value)[:MAX_SHOWN_LENGTH].encode(errors='replace').decode()
 
 def is_text(value) -> bool:
     """ Return whether UTF-8 carries all the texts of the value: an escape of JSON or YAML may be

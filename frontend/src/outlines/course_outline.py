@@ -9,7 +9,7 @@ import json
 
 from courses.section_calendar import today
 from db import db, is_id
-from degrees.degree import TERM_MONTHS
+from degrees.degree import TERM_MONTHS, start_name
 from units.academic_unit import AcademicUnit
 
 class CourseOutline(db.Model):
@@ -101,7 +101,7 @@ class CourseOutline(db.Model):
     def start_name(self) -> str:
         """ Return the year and term when it starts, e.g. 2027-I, or an empty text if it is not
         published """
-        return '-'.join(str(part) for part in (self.start_year, self.start_term) if part)
+        return start_name(self.start_year, self.start_term)
 
     def has_content(self, content: dict) -> bool:
         """ Return whether the outline has the same content, in the same order """

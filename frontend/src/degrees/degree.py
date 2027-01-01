@@ -228,12 +228,17 @@ class StudyPlan(Coordinated, db.Model):
     def start_name(self) -> str:
         """ Return the year and term when the plan starts, as the ones of a section, e.g. 2024-I,
         or an empty text while it is in preparation """
-        return '-'.join(str(part) for part in (self.start_year, self.start_term) if part)
+        return start_name(self.start_year, self.start_term)
 
     def values(self) -> dict:
         """ Return the fields of the plan for its form and the activity log """
         return { 'code': self.code, 'title': self.title, 'start_year': self.start_year,
             'start_term': self.start_term }
+
+def start_name(year: int | None, term: str) -> str:
+    """ Return the year and term when a study plan or an outline starts, e.g. 2024-I, or an empty
+    text without them """
+    return '-'.join(str(part) for part in (year, term) if part)
 
 def unit_degree_title(unit: AcademicUnit, level: str) -> str:
     """ Return the title of a new degree of the unit of the given level, one of UNIT_LEVELS """

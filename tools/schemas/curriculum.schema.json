@@ -1,30 +1,18 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/citic/vygoj/main/tools/schemas/curriculum.schema.json",
-  "title": "VygOJ curriculum of a study plan",
-  "description": "File curriculum.yaml or curriculum.json in the root of a repo of who manages an academic unit, or a file that they send (citic/vygoj#262): the courses of a study plan, and their outlines, the official programs of the courses. The unit loads it from the page of the plan. See tools/schemas/readme.adoc.",
+  "title": "VygOJ study plans of an academic unit",
+  "description": "File curriculum.yaml or curriculum.json in the root of a repo of who manages an academic unit: the list of its study plans, each one with its curriculum, or the include of its file. The unit loads the curriculum of each plan from its page. See tools/schemas/readme.adoc.",
   "type": "object",
-  "required": ["plan", "courses"],
+  "required": ["plans"],
   "additionalProperties": false,
   "properties": {
-    "plan": {
-      "description": "Code of the study plan that takes the courses, e.g. \"420705\". The file is only loaded in this plan.",
-      "type": ["string", "integer"]
-    },
-    "locales": {
-      "description": "Natural languages of the texts of the outlines, the main one first, e.g. [es, en]. Any language without them.",
-      "$ref": "course.schema.json#/properties/locales"
-    },
-    "courses": {
-      "description": "The courses of the plan, in the order of each term: written here (outline.schema.json), or included from files of their own. The ones that the file does not have stay in the plan as they are.",
+    "plans": {
+      "description": "The study plans, by the date when they start. The one in force in a degree is the last one that already started.",
       "type": "array",
       "minItems": 1,
-      "maxItems": 200,
-      "items": {
-        "if": { "type": "object", "required": ["include"] },
-        "then": { "$ref": "catalog.schema.json#/$defs/include" },
-        "else": { "$ref": "outline.schema.json" }
-      }
+      "maxItems": 30,
+      "items": { "$ref": "#/$defs/plan" }
     },
     "notes": {
       "description": "Metadata: notes and comments for the authors. The judge ignores them.",
@@ -33,6 +21,46 @@
     "todo": {
       "description": "Metadata: pending work, a text or a list of texts. The judge ignores it.",
       "$ref": "course.schema.json#/$defs/text_or_texts"
+    }
+  },
+  "$defs": {
+    "plan": {
+      "type": "object",
+      "required": ["code", "curriculum"],
+      "additionalProperties": false,
+      "dependentRequired": { "start_term": ["start_year"] },
+      "properties": {
+        "code": {
+          "description": "Code of the study plan, e.g. \"420705\", once in the list. Its curriculum has the same one in plan.",
+          "type": ["string", "integer"],
+          "minLength": 1,
+          "maxLength": 16
+        },
+        "title": {
+          "description": "Title of the plan. The load does not change the one of VygOJ, but warns if it is another one.",
+          "type": "string",
+          "maxLength": 200
+        },
+        "start_year": {
+          "description": "Year when the plan starts, e.g. 2017, or nothing while it is in preparation. The load does not change the one of VygOJ, but warns if it is another one.",
+          "type": "integer",
+          "minimum": 1900,
+          "maximum": 2100
+        },
+        "start_term": {
+          "description": "Term of the year when the plan starts.",
+          "enum": ["I", "II", "III"]
+        },
+        "curriculum": {
+          "description": "The courses of the plan: written here (plan.schema.json), or included from a file of their own.",
+          "type": "object",
+          "if": { "required": ["include"] },
+          "then": { "$ref": "catalog.schema.json#/$defs/include" },
+          "else": { "$ref": "plan.schema.json" }
+        },
+        "notes": { "$ref": "#/properties/notes" },
+        "todo": { "$ref": "#/properties/todo" }
+      }
     }
   }
 }

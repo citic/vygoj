@@ -368,8 +368,8 @@ class CourseRepo(GitRepo):
         """ Return the courses of the configuration file of the root (courses/course_config.py) in
         the commit, as {key: course}, with the files that it includes, and the errors of the
         includes that could not be used, whose courses are left out (CourseConfig.include_errors).
-        A repo may have only the curriculum of a study plan (outlines/curriculum_file.py), without
-        courses for the judge. Raise CloneError if it has none (no_catalog), or the file is too big
+        A repo may have only the curricula of study plans (outlines/plans_file.py), without courses
+        for the judge. Raise CloneError if it has none (no_catalog), or the file is too big
         or not a valid object (invalid_catalog), ValueError if the commit is not a full hash, or
         GitError if git fails """
         tree = GitTree(self.path, commit)

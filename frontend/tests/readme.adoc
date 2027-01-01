@@ -459,7 +459,7 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | `static/js/vyg.js` mirrors the shared model, every language of VygOJ is supported, and the catalogs of translations have every text of the interface with its placeholders.
 
 | `test_check_repo.py`
-| `make check-repo` (`tools/check_repo.py`), which checks the files of a course repo with the schemas (#46): the catalog, the files that it includes, and the problems, also the ones not committed yet, but not the ones that git ignores nor symbolic links; the text and place of each error, the files that cannot be read, and its exit status.
+| `make check-repo` (`tools/check_repo.py`), which checks the files of a course repo with the schemas (#46): the catalog, the files that it includes, the study plans with their curricula, and the problems, also the ones not committed yet, but not the ones that git ignores nor symbolic links; the text and place of each error, the files that cannot be read, and its exit status.
 
 | `test_schemas.py`
 | The schemas of `tools/schemas/`, which it takes from `tools/check_repo.py`, agree with the judge (#221): the fields of problems and of their test cases, the fields that courses, sections, and the entries of problems set for their problems, the names of materials, the paths of included files, and the fields and limits of concept maps. Their references resolve, and they accept and reject examples of problems, courses, concept maps, and catalogs; the judge takes the valid courses and maps without warnings.

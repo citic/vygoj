@@ -666,10 +666,11 @@ _Review_ shows the courses as the plan would have them, or the errors of the fil
 The outline of a course is its official program: its class hours, description, objectives, contents, and references. You write the outlines of your unit in a file, with the courses of the study plan, and load it in _Load the curriculum and its course outlines_, below the curriculum. The form has an example to download, and link:../tools/schemas/readme.adoc[the schemas] describe its fields and help your editor to complete them. The file comes from one of two places:
 
 * _From a file_: a YAML or JSON file of your computer, of up to 1 MiB. If it is longer, load its courses in several files.
-* _From your repository_: if you are a professor too, one of your repositories (<<courses>>) with a file `curriculum.yaml` in its root, which may include a file for each course. Update the repository before, in _Repositories_. Updating it never changes the plan by itself.
+* _From your repository_: if you are a professor too, one of your repositories (<<courses>>) with a file `curriculum.yaml` in its root, the list of your study plans. Each plan may be in a file of its own, and so may each of its courses. VygOJ loads only the plan of the page. Update the repository before, in _Repositories_. Updating it never changes the plan by itself.
 
 _Review_ shows what the file changes in each course of the plan and in its outline, and nothing is stored until you press _Load_:
 
+* The title and the start of the plan do not change. If the list of your repository has other ones, a warning tells it: when they are right, edit the plan.
 * The courses of the plan that the file does not have stay, and so do the data that the file does not tell. So a file may have only the outline of a course.
 * A file with errors changes nothing: the page tells where they are. Correct them and load it again.
 * The warnings do not stop the load. They tell what an outline lacks, the contents that contribute to no specific objective, and the objectives without contents that contribute to them. Each topic of the contents has the codes of its objectives (`objectives: [reuse]`), or else the ones of the topic that contains it.

@@ -26,10 +26,13 @@ https://json-schema.org/[JSON Schemas] (version 2020-12) of the files that profe
 |The concept map of a course, in the course or in a file of its own that the course includes (<<concept_map>>).
 
 |link:curriculum.schema.json[`curriculum.schema.json`]
-|The curriculum of a study plan, with the outlines of its courses: `curriculum.yaml` or `curriculum.json` in the root of a repo, or a file that the head of an academic unit sends (<<curriculum>>).
+|The list of the study plans of an academic unit: `curriculum.yaml` or `curriculum.json` in the root of a repo, which has their curricula or includes the files of their own (<<curriculum>>).
+
+|link:plan.schema.json[`plan.schema.json`]
+|The curriculum of a study plan, with the outlines of its courses: a plan of the list, a file that the list includes, or a file that the head of an academic unit sends (<<curriculum>>).
 
 |link:outline.schema.json[`outline.schema.json`]
-|A course of the curriculum, or a file of a course that the curriculum includes (<<curriculum>>).
+|A course of the curriculum of a plan, or a file of a course that it includes (<<curriculum>>).
 |===
 
 [[problem]]
@@ -312,16 +315,43 @@ A course requires up to 32 courses, directly or through others, and it reassesse
 
 [[editors]]
 [[curriculum]]
-== Curriculum of a study plan
+== Curricula of study plans
 
-The head of an academic unit loads the courses of a study plan, with their outlines, the official programs of the courses ({issues}/262[#262]), from a file `curriculum.yaml` or `curriculum.json`. It may be in the root of a repo, with a catalog of courses for the judge or without it, or be sent from the page of the plan. An example is in `frontend/static/examples/curriculum.yaml`.
+The head of an academic unit loads the courses of a study plan, with their outlines, the official programs of the courses ({issues}/262[#262]), from a repo, or from a file that they send from the page of the plan.
+
+A repo has in its root a file `curriculum.yaml` or `curriculum.json`, with a catalog of courses for the judge or without it. It is the list of the study plans, by the date when they start, and each load is of one of them:
+
+[source,yaml]
+----
+# curriculum.yaml
+plans:
+  - code: "420705"
+    title: Bachillerato en Computación con varios énfasis
+    start_year: 2017
+    start_term: I
+    curriculum: {include: 420705/plan.yaml}
+----
 
 [cols="1,3",options="header"]
 |===
 |Field |Value
-|`plan` |The code of the study plan, e.g. `"420705"`: the file is only loaded in it.
+|`plans` |The list of up to 30 study plans, objects with the fields below.
+|`code` |The code of the plan, e.g. `"420705"`, once in the list.
+|`title` |The title of the plan.
+|`start_year`, `start_term` |When it starts: the year, and the term, `I`, `II`, or `III`, which may be left out. A plan without them is in preparation. The one in force in a degree is the last one that already started.
+|`curriculum` |The courses of the plan, an object with the fields of the next table, or the include of its file, `{include: 420705/plan.yaml}`, relative to the root of the repo.
+|===
+
+Only `code` and `curriculum` are required. The load does not change the title nor the start of the plan in VygOJ, but warns if the ones of the list are others.
+
+The curriculum of a plan, in the list, in the file that it includes, or in the file that is sent, has these fields. An example is in `frontend/static/examples/plan.yaml`.
+
+[cols="1,3",options="header"]
+|===
+|Field |Value
+|`plan` |The code of the study plan, e.g. `"420705"`: the file is only loaded in it. In a repo, it is the one of the plan in the list.
 |`locales` |The languages of the texts, the main one first, e.g. `[es, en]`. Any language without it.
-|`courses` |The list of the courses, in the order of each term. Each one is an object with the fields below, or `include: curriculum/ci0113.yaml`, the file that has them, relative to the root of the repo. A curriculum includes up to 400 files, of up to 1 MiB with it, and a file that is sent includes none.
+|`courses` |The list of the courses, in the order of each term. Each one is an object with the fields below, or `include: 420705/ci0113.yaml`, the file that has them, relative to the root of the repo, as every path. A plan has up to 401 files with its own one, of up to 1 MiB with the list, and a file that is sent includes none.
 |===
 
 A course has its place in the plan and its outline. Only `code` is required: the plan keeps what the file does not have, and a new course needs its `name` and `credits` too.
@@ -347,7 +377,7 @@ The texts are the same in every language, or one per language, as the ones of a 
 
 [source,yaml]
 ----
-# curriculum/ci0113.yaml
+# 420705/ci0113.yaml
 code: CI-0113
 name: Programación II
 credits: 4
@@ -425,7 +455,7 @@ A file in JSON cannot name its schema in it: a `$schema` key would be one more c
 make check-repo REPO=~/dev/pexercises
 ----
 
-It checks the catalog, the files of the courses and concept maps that it includes, the curriculum and its own ones, and the configuration file of every folder, also of the problems that no course has yet. It reads them from the working folder as the judge reads a commit: the changes not committed yet count, and neither the files that git ignores nor symbolic links do. It writes a line per error, with the file and the place, where the materials of a course have their names instead of their numbers, and a summary, and it ends with an error if there are any, so a script or a hook of git may use it:
+It checks the catalog, the files of the courses and concept maps that it includes, the curricula of all the study plans and their own ones, and the configuration file of every folder, also of the problems that no course has yet. It reads them from the working folder as the judge reads a commit: the changes not committed yet count, and neither the files that git ignores nor symbolic links do. It writes a line per error, with the file and the place, where the materials of a course have their names instead of their numbers, and a summary, and it ends with an error if there are any, so a script or a hook of git may use it:
 
 [source]
 ----
@@ -436,9 +466,9 @@ courses/progra1.yaml: contents[1.3_loops].contents[collatz]: Unevaluated propert
 
 The first run installs `jsonschema` in the virtual environment of the frontend, as the tests do; neither the database nor the servers are needed. It finds what the schemas refuse. What needs more than a file, such as a concept that the map of the course does not have, or a test case without its output file, is in the warnings that the page of each problem shows to its professor. The program is `tools/check_repo.py`.
 
-Any other validator of JSON Schema 2020-12 checks a whole repo, e.g. the package https://pypi.org/project/jsonschema/[jsonschema] of Python: the catalog with `catalog.schema.json`, its included files with `course.schema.json`, the files of the concept maps with `concepts.schema.json`, the curriculum with `curriculum.schema.json`, its included files with `outline.schema.json`, and the configuration file of each problem with `problem.schema.json`. To read YAML as the judge does, a validator reads dates and numbers with leading zeros as texts (see `_SafeYamlLoader` in `frontend/src/config_file.py`).
+Any other validator of JSON Schema 2020-12 checks a whole repo, e.g. the package https://pypi.org/project/jsonschema/[jsonschema] of Python: the catalog with `catalog.schema.json`, its included files with `course.schema.json`, the files of the concept maps with `concepts.schema.json`, the list of study plans with `curriculum.schema.json`, its included files with `plan.schema.json`, the ones of their courses with `outline.schema.json`, and the configuration file of each problem with `problem.schema.json`. To read YAML as the judge does, a validator reads dates and numbers with leading zeros as texts (see `_SafeYamlLoader` in `frontend/src/config_file.py`).
 
-The schema of the catalog refers to the one of courses, which refers to the ones of concept maps and problems, and the ones of the curriculum to all of them but the one of problems, by URLs relative to their `$id`. A validator that does not download them needs all the files, e.g. in a `referencing.Registry` of Python with each schema under its `$id`, as `tools/check_repo.py` does.
+The schema of the catalog refers to the one of courses, which refers to the ones of concept maps and problems, and the ones of the curricula to all of them, by URLs relative to their `$id`. A validator that does not download them needs all the files, e.g. in a `referencing.Registry` of Python with each schema under its `$id`, as `tools/check_repo.py` does.
 
 [[development]]
 == Development
@@ -448,5 +478,5 @@ The judge does not read the schemas, nor depends on `jsonschema`: `frontend/src/
 * A new field, or a new option of a field, goes to `problem.schema.json` in the same change, with a description, and to the table of <<problem>> with its status. The description of a pending field that the judge ignores starts with `Pending (` and its issues, and the one of an ignored or unknown field with `Metadata:`. The judge ignores those fields without a warning (`IGNORED_FIELDS` of `problem_config.py`), and warns the professor about any other that it does not have. When the judge uses a field, its description loses that start, its status becomes supported, and it moves from `IGNORED_FIELDS` to `PROBLEM_FIELDS`.
 * A new field of the entries of the catalog goes to `course.schema.json` and to the table of <<catalog>>, a change of its includes to `catalog.schema.json` and to `included_file` of `course.schema.json`, and one of the concept maps to `concepts.schema.json` and to <<concept_map>>. A new field that courses and sections set for their problems (`vyg.INHERITED_FIELDS`) goes to `problem_fields` of `course.schema.json`, which refers to its definition in `problem.schema.json`.
 * `frontend/tests/test_schemas.py` (`make test-quick` in `frontend/`, with `jsonschema` and `referencing` in its `TEST_DEPS`) checks that the schema of problems has the fields of the judge (`PROBLEM_FIELDS` and `TEST_FIELDS`) and no other besides the metadata and the pending fields, their options, the bounds of the points (`vyg.MAX_POINTS`), the languages of VygOJ, and the tools of the backend; that the schema of courses has the fields that problems take (`vyg.INHERITED_FIELDS` and `vyg.INHERITED_TEST_FIELDS`) and the names of the judge (`NAME_PATTERN`); that the schema of concept maps has the fields, relations, and limits of `frontend/src/courses/concept_map.py`, and refuses maps about which the judge warns; that the judge accepts every path of an include that the schemas accept (`include_path()`); that every `$ref` resolves; and that the schemas accept and reject a few examples, and the judge takes the valid courses without warnings.
-* A change of the fields of a curriculum goes to `curriculum.schema.json` or `outline.schema.json`, and to the tables of <<curriculum>>. Its reader refuses what the schemas refuse, instead of skipping it with a warning, and `frontend/tests/test_outline_content.py` checks that both agree.
+* A change of the fields of a curriculum goes to `curriculum.schema.json`, `plan.schema.json`, or `outline.schema.json`, and to the tables of <<curriculum>>. Its readers refuse what the schemas refuse, instead of skipping it with a warning, and `frontend/tests/test_outline_content.py` and `test_curriculum_load.py` check that both agree.
 * Editors and validators read the schemas of the `main` branch by their URL (their `$id`), so a change reaches them when it is pushed to `main`.

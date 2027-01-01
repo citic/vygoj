@@ -116,19 +116,52 @@ def test_repo_without_catalog(tmp_path):
     assert 'none of vygoj.json' in errors['.'][0] and errors['sum/info.json']
 
 def test_curriculum(tmp_path):
-    """ The curriculum of a study plan is checked with its courses and their concept maps, in a repo
-    with a catalog or without it """
-    files = { 'curriculum.yaml': 'plan: "4207"\ncourses:\n  - {include: plan/ci0113.yaml}\n'
+    """ The curriculum of each study plan is checked with its courses and their concept maps, in a
+    repo with a catalog or without it """
+    files = { 'curriculum.yaml': 'plans:\n'
+            '  - {code: 4207, curriculum: {include: plan/4207.yaml}}\n'
+            '  - code: "4208"\n'
+            '    curriculum: {plan: 4208, courses: [{include: plan/ci0113.yaml}]}\n',
+        'plan/4207.yaml': 'plan: "4207"\ncourses:\n  - {include: plan/ci0113.yaml}\n'
             '  - {code: CI-0112, credits: many}\n  - {include: plan/ci0114.yaml}\n',
         'plan/ci0113.yaml': 'code: CI-0113\nhours: {theory: 3}\nconcept_map: {include: io.yaml}',
         'io.yaml': 'io: {objectives: [reuse], topic: {}}' }
     errors = check(tmp_path / 'alone', files)
-    assert set(errors) == { 'curriculum.yaml', 'plan/ci0113.yaml', 'io.yaml' }
-    assert [error.partition(': ')[0] for error in errors['curriculum.yaml']] == [
+    assert set(errors) == { 'curriculum.yaml', 'plan/4207.yaml', 'plan/ci0113.yaml', 'io.yaml' }
+    assert errors['curriculum.yaml'] == []
+    assert [error.partition(': ')[0] for error in errors['plan/4207.yaml']] == [
         'courses[1].credits', 'include']
     assert not errors['plan/ci0113.yaml'] and "'topic' was unexpected" in errors['io.yaml'][0]
     errors = check(tmp_path / 'both', { **files, 'vygoj.json': catalog_of() })
-    assert errors['vygoj.json'] == [] and len(errors['curriculum.yaml']) == 2
+    assert errors['vygoj.json'] == [] and len(errors['plan/4207.yaml']) == 2
+
+def test_list_of_plans(tmp_path):
+    """ The codes of the plans are once in the list, and the same as in their curricula, and a
+    wrong plan does not stop the check of the others. A file of only a plan is not a list """
+    course = 'courses: [{code: CI-0112}]'
+    errors = check(tmp_path / 'list', { 'plan.yaml': f'plan: "1"\n{course}',
+        'curriculum.yaml': 'plans:\n  - {code: a1, curriculum: {include: plan.yaml}}\n'
+            f'  - {{code: A1, curriculum: {{plan: A1, {course}}}}}\n  - 5\n  - {{title: No code}}\n'
+            '  - {code: b, start_term: I, curriculum: {include: none.yaml}}\n' })
+    assert errors['plan.yaml'] == ['plan: 1 is not a1, its code in the list']
+    texts = ' '.join(errors['curriculum.yaml'])
+    for text in ('plans: the plan A1 is twice in the list', "'start_year' is a dependency",
+            "'code' is a required property", '5 is not of type', 'none.yaml does not exist'):
+        assert text in texts
+    errors = check(tmp_path / 'plan', { 'curriculum.yaml': f'plan: "1"\n{course}' })
+    assert "'plans' is a required property" in errors['curriculum.yaml']
+
+def test_limits_of_each_plan(tmp_path):
+    """ The files of a plan have the limits of a single one, without the ones of other plans """
+    long = '#' * (MAX_SIZE * 2 // 3)
+    plans = [{ 'code': code, 'curriculum': { 'include': f'{code}.yaml' } } for code in 'ab']
+    files = { f'{code}.yaml': f'plan: {code}\ncourses: [{{include: {code}1.yaml}}]\n'
+        for code in 'ab' } | { 'a1.yaml': f'code: CI-0112\n{long}',
+        'b1.yaml': f'code: CI-0113\n{long}', 'curriculum.json': json.dumps({ 'plans': plans }) }
+    assert not any(check(tmp_path / 'small', files).values())
+    files['a.yaml'] += long
+    errors = check(tmp_path / 'large', files)
+    assert 'together with the files' in errors['a.yaml'][0] and not errors['b.yaml']
 
 def test_folder_that_is_not_a_repo(tmp_path, capsys):
     """ A folder that git cannot list, or no folder, give the status 2, without a stack trace """

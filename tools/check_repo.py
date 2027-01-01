@@ -1,7 +1,7 @@
 """ Check the files that professors write in a course repo with the schemas of tools/schemas/: its
-catalog, the files of the courses and of the concept maps that it includes, the curriculum of a
-study plan with its includes, and the configuration file of each problem, also of the ones that no
-course has yet. It reads the working folder of the repo, so it finds the mistakes before they are
+catalog, the files of the courses and of the concept maps that it includes, the curricula of its
+study plans with their includes, and the configuration file of each problem, also of the ones that
+no course has yet. It reads the working folder of the repo, so it finds the mistakes before they are
 committed, as the judge reads a commit: the same names, formats, and sizes, without the files that
 git ignores nor following symbolic links.
 
@@ -47,7 +47,7 @@ def load_schema(name: str) -> dict:
         return json.load(file)
 
 SCHEMAS = { name: load_schema(name) for name in ('problem', 'course', 'concepts', 'catalog',
-    'outline', 'curriculum') }
+    'outline', 'plan', 'curriculum') }
 # The schemas refer to each other by URLs relative to their $id, which validators resolve from
 # the schemas that they have, without downloading them
 REGISTRY = Registry().with_resources((schema['$id'], Resource.from_contents(schema))
@@ -120,17 +120,17 @@ class RepoCheck:
         # Errors of each file, as {path: [text]}, in the order in which they are checked. A file
         # without errors has an empty list
         self.errors = {}
-        # Bytes of the catalog, or of the curriculum, and of the files that it includes, and how
-        # many it includes
+        # Bytes of the catalog, or of the curriculum of a plan, and of the files that it includes,
+        # and how many it includes
         self.total_size = 0
         self.includes = 0
         self.check_catalog()
-        self.check_curriculum()
+        self.check_curricula()
         self.check_problems()
 
     def check_catalog(self):
         """ Check the catalog of the repo and the files that it includes. A repo may have only the
-        curriculum of a study plan """
+        curricula of study plans """
         found = find(self.tree, '')
         if found:
             filename, entry = found
@@ -140,16 +140,42 @@ class RepoCheck:
         elif not find(self.tree, '', CURRICULUM_FILES):
             self.errors['.'] = [f'the root of the repo has none of {", ".join(CONFIG_FILES)}']
 
-    def check_curriculum(self):
-        """ Check the curriculum of the repo, if it has one, and the files that it includes, apart
-        from the ones of the catalog """
+    def check_curricula(self):
+        """ Check the list of study plans of the repo, if it has one, and the curriculum of each
+        plan """
         found = find(self.tree, '', CURRICULUM_FILES)
-        if found:
-            filename, entry = found
+        if not found:
+            return
+        filename, entry = found
+        plans = (self.check_file(filename, 'curriculum') or {}).get('plans')
+        codes = set()
+        for plan in plans if isinstance(plans, list) else []:
+            # The schema tells what is wrong in the others
+            if not isinstance(plan, dict) or 'code' not in plan \
+                    or not isinstance(plan.get('curriculum'), dict):
+                continue
+            code = str(plan['code']).strip()
+            if code.lower() in codes:
+                self.errors[filename].append(f'plans: the plan {code} is twice in the list')
+            codes.add(code.lower())
+            # Each load reads only the files of a plan, whose limits count the list too
             self.total_size, self.includes = entry.size, 0
-            courses = (self.check_file(filename, 'curriculum') or {}).get('courses')
-            self.check_courses(filename, courses if isinstance(courses, list) else [], 'outline',
-                MAX_CURRICULUM_INCLUDES)
+            self.check_curriculum(filename, code, plan['curriculum'])
+
+    def check_curriculum(self, filename: str, code: str, curriculum: dict):
+        """ Check the curriculum of the plan of the code, in the file of the given name or in the
+        one that it includes, and the files that it includes """
+        if is_include(curriculum):
+            path, curriculum = self.check_include(filename, curriculum, 'plan')
+            if curriculum is None:
+                return
+            filename = path
+        other = str(curriculum.get('plan')).strip()
+        if 'plan' in curriculum and other.lower() != code.lower():
+            self.errors[filename].append(f'plan: {other} is not {code}, its code in the list')
+        courses = curriculum.get('courses')
+        self.check_courses(filename, courses if isinstance(courses, list) else [], 'outline',
+            MAX_CURRICULUM_INCLUDES)
 
     def check_courses(self, filename: str, courses, schema: str, max_includes: int):
         """ Check the files that the file of the given name includes: the ones of its courses, with
@@ -185,7 +211,7 @@ class RepoCheck:
 
     def check_problems(self):
         """ Check the configuration file of each folder but the root, except the files that the
-        catalog and the curriculum include, whose names may be the ones of configuration files """
+        catalog and the curricula include, whose names may be the ones of configuration files """
         for folder in sorted(self.tree.folders):
             found = find(self.tree, folder) if folder else None
             if found and join_path(folder, found[0]) not in self.errors:

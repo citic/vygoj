@@ -21,7 +21,7 @@ from problems.problem_config import MAX_WEIGHT
 
 app = conftest.app
 EXAMPLE = os.path.join(os.path.dirname(conftest.SOURCE_FOLDER), 'static', 'examples',
-    'curriculum.yaml')
+    'plan.yaml')
 LOCALES = ['es', 'en']
 SCHEMA, VALIDATOR = SCHEMAS['outline'], VALIDATORS['outline']
 TEXT = { 'es': 'Un texto', 'en': 'A text' }
@@ -92,10 +92,10 @@ def test_schemas():
     for name, length in (('description', MAX_DESCRIPTION_LENGTH),
             ('objective', MAX_OBJECTIVE_LENGTH), ('reference', MAX_REFERENCE_LENGTH)):
         assert definitions[f'{name}_text']['maxLength'] == length
-    curriculum = SCHEMAS['curriculum']['properties']
+    curriculum = SCHEMAS['plan']['properties']
     assert set(curriculum) == { *FILE_FIELDS, *NOTE_FIELDS }
     assert curriculum['courses']['maxItems'] == MAX_PLAN_COURSES
-    assert MAX_INCLUDES == 2 * MAX_PLAN_COURSES
+    assert MAX_INCLUDES == 1 + 2 * MAX_PLAN_COURSES
 
 def test_example():
     """ The example that the page of the unit offers is valid, and its outline lacks nothing """

@@ -12,10 +12,11 @@ import yaml
 
 import conftest
 import support
-from config_file import MAX_SIZE
+from check_repo import VALIDATORS
+from config_file import MAX_SIZE, parse
 from db import db
 from degrees.curriculum import Curriculum
-from degrees.degree import StudyPlan
+from degrees.degree import MAX_PLANS, StudyPlan
 from degrees.plan_course import MAX_PLAN_COURSES, InstitutionCourse, delete_unused_courses
 from outlines.course_outline import CourseOutline
 from outlines.curriculum_file import CurriculumFile
@@ -27,6 +28,9 @@ OUTLINE = { 'hours': { 'theory': 3 }, 'description': { 'es': 'Un curso', 'en': '
     'references': ['Un libro'],
     'concept_map': { 'objects': { 'objectives': ['zeta', 'alfa'],
         'concepts': { 'class': 'Clase' } } } }
+
+# The curriculum of the plan 420705 in the list of a repo
+PLAN = { 'plan': 420705, 'courses': [{ 'code': 'CI-0112', 'credits': 9 }] }
 
 @pytest.fixture(name='manager')
 def fixture_manager(client, admin):
@@ -48,6 +52,13 @@ def curriculum(*entries, **fields) -> str:
     """ Return the text of a file with the courses for the plan 420705 """
     return yaml.safe_dump({ 'plan': '420705', 'locales': ['es', 'en'], 'courses': list(entries),
         **fields }, allow_unicode=True, sort_keys=False)
+
+def plans(content: dict, *others, **fields) -> str:
+    """ Return the text of the list of study plans of a repo, with the given curriculum of the plan
+    420705, or its include, after the other plans """
+    # YAML is a superset of JSON, which does not write the objects that are twice as aliases
+    return json.dumps({ 'plans': [*others, { 'code': '420705', 'curriculum': content,
+        **fields }] })
 
 def send(client, text: str | bytes, plan_id: int = 1, **options):
     """ Send the file of the text, and return the page with what it changes """
@@ -297,7 +308,8 @@ def test_load_from_a_repo(client, units, plan_id, professor, make_repo):
     judge """
     support.set_head(app, units['ECCI'], professor)
     repo = make_repo(professor, {
-        'curriculum.yaml': curriculum({ 'include': 'courses/ci0113.yaml' }),
+        'curriculum.yaml': plans({ 'include': 'plan.yaml' }),
+        'plan.yaml': curriculum({ 'include': 'courses/ci0113.yaml' }),
         'courses/ci0113.yaml': yaml.safe_dump({ 'code': 'CI-0113', **OUTLINE,
             'concept_map': { 'include': 'courses/map.yaml' } }),
         'courses/map.yaml': yaml.safe_dump(OUTLINE['concept_map']) })
@@ -312,10 +324,89 @@ def test_load_from_a_repo(client, units, plan_id, professor, make_repo):
     [(_, _, content)] = outlines()
     assert content['hours'] == { 'theory': 3 } and 'objects' in content['concept_map']
 
+@pytest.fixture(name='review')
+def fixture_review(client, units, plan_id, professor, make_repo):
+    """ A function that gives the head of ECCI a repo with the files, and returns the page with what
+    its curriculum changes in the plan 420705, or the page of the unit with the error """
+    support.set_head(app, units['ECCI'], professor)
+    client.login(professor)
+    def send_repo(files: dict):
+        make_repo(professor, files)
+        return client.post(f'/admin/plans/{plan_id}/load', data={ 'repo_id': '1' },
+            follow_redirects=True)
+    return send_repo
+
+def test_plan_of_the_list(client, review):
+    """ Only the files of the plan of the page are read, from a list with others. The title and the
+    start that are not the ones of VygOJ are warnings, and the load does not change them """
+    page = review({ 'curriculum.yaml': plans(PLAN,
+        { 'code': '420704', 'curriculum': { 'include': 'missing.yaml' } },
+        title='Bachillerato', start_year=2017, start_term='I') })
+    text = html.unescape(page.text)
+    assert 'title of the plan is “Bachillerato” in the repository, but “—” in VygOJ' in text
+    assert 'start of the plan is “2017-I” in the repository, but “In preparation” in VygOJ' in text
+    confirm(client, page)
+    assert courses()['CI-0112'][1] == 9
+    with app.app_context():
+        plan = db.session.get(StudyPlan, 1)
+        assert (plan.title, plan.start_year) == ('', None)
+
+def test_plan_with_the_same_data(review):
+    """ A plan with the same start, and without title in the list, has no warnings """
+    assert 'in the repository, but' not in review({ 'curriculum.yaml': plans(PLAN) }).text
+
+@pytest.mark.parametrize('text, error', [
+    (curriculum(PLAN['courses'][0]), 'has the field plan, but it only has plans'),
+    ('plans: []', 'has no plans'), ('plans: 420705', 'has no plans'), ('notes: [a]', 'no plans'),
+    (json.dumps({ 'plans': [{}] * (MAX_PLANS + 1) }), f'more than {MAX_PLANS} study plans'),
+    (yaml.safe_dump({ 'plans': [{ 'code': '420704', 'curriculum': PLAN }] }),
+        'does not have the plan 420705, but these ones: 420704.'),
+    (plans(PLAN, 5), 'plan 1 of the list of study plans is not valid: it is not an object'),
+    (plans(PLAN, { 'curriculum': PLAN }), 'it has no code'),
+    (plans(PLAN, { 'code': True, 'curriculum': PLAN }), 'it has no code'),
+    (plans(PLAN, { 'code': '1' * 17, 'curriculum': PLAN }), 'the field code is not valid'),
+    (plans(PLAN, { 'code': 420705, 'curriculum': PLAN }), 'it is twice in the list'),
+    (plans(PLAN, { 'code': '1' }), 'plan 1 of the list of study plans is not valid: it has no'),
+    (plans(PLAN, curso=1), 'the field curso is unknown'),
+    (plans(PLAN, title=5), 'the field title is not valid'),
+    (plans(PLAN, title='x' * 201), 'the field title is not valid'),
+    (plans(PLAN, start_year='2017'), 'the field start_year is not valid'),
+    (plans(PLAN, start_year=True), 'the field start_year is not valid'),
+    (plans(PLAN, start_year=1899), 'the field start_year is not valid'),
+    (plans(PLAN, start_year=2017, start_term='IV'), 'the field start_term is not valid'),
+    (plans(PLAN, start_year=2017, start_term=['I']), 'the field start_term is not valid'),
+    (plans(PLAN, start_term='I'), 'but not the year'),
+    (plans([PLAN]), 'the field curriculum is not valid'),
+    (plans({ **PLAN, 'plan': '420706' }), 'the plan 420706, not of 420705'),
+    (plans({ 'include': '../plan.yaml' }), '../plan.yaml: '),
+    (plans({ 'include': 'missing.yaml' }), 'missing.yaml: '),
+    (plans({ 'include': 'other.yaml' }), 'other.yaml: The file has no courses.'),
+    (plans({ 'include': 'large.yaml' }), 'large.yaml: ')])
+def test_invalid_lists(review, text, error):
+    """ A list that is not valid, or without the plan, goes back to its page with the reason, and
+    the schema refuses it too, but for what needs more than the value of a field """
+    page = review({ 'curriculum.yaml': text, 'other.yaml': 'plan: 420705',
+        'large.yaml': '#' * MAX_SIZE })
+    assert error in html.unescape(page.text) and not can_confirm(page)
+    assert courses()['CI-0112'][1] == 4
+    if any(part in error for part in ('not have the plan', 'twice', '420706', '.yaml: ')) \
+            and '../' not in error:
+        return
+    assert not VALIDATORS['curriculum'].is_valid(parse(text, 'curriculum.yaml'))
+
+def test_characters_that_no_page_can_show(client, review):
+    """ Half a character (a lone surrogate) in the errors of a list, or of a file that the user
+    sends, does not break the page """
+    surrogate = '"\\ud800"'
+    page = review({ 'curriculum.yaml': f'plans: [{{code: 420705, {surrogate}: 1}}]' })
+    assert 'the field ? is unknown' in page.text
+    for text in (f'{surrogate}: 1', f'plan: 420705\ncourses: [{{include: {surrogate}}}]'):
+        assert '?' in send(client, text, follow_redirects=True).text
+
 @pytest.mark.usefixtures('plan_id')
 def test_repos_of_others(client, units, professor, make_user, make_repo):
     """ A user never loads the repo of another one, nor a file that it does not have """
-    make_repo(professor, { 'curriculum.yaml': curriculum({ 'code': 'CI-0112', 'credits': 9 }) })
+    make_repo(professor, { 'curriculum.yaml': plans(PLAN) })
     other = make_user('other', 'professor')
     support.set_head(app, units['ECCI'], other)
     client.login(other)
