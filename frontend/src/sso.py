@@ -332,7 +332,8 @@ class SsoAdminController:
         provider = SsoProvider.find(alias) if alias else SsoProvider()
         if not provider:
             flask.abort(404)
-        form = SsoProviderForm(obj=provider)
+        # The columns of a new provider are empty, and would replace the defaults of the form
+        form = SsoProviderForm(obj=provider if alias else None)
         # Nobody chose the institution of a new provider yet
         form.institution_id.choices = choices([*([] if alias else [(0, gettext('Choose one'))]),
             *((unit.id, unit.full_name()) for unit in institutions())])

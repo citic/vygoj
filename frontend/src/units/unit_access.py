@@ -51,6 +51,10 @@ class UnitAccess:
         """ Return whether the user heads the unit """
         return unit.id in self.headed
 
+    def institutions(self) -> list:
+        """ Return the institutions of the units that the user heads """
+        return list({ unit.institution() for unit in map(AcademicUnit.find, self.headed) if unit })
+
     def may_add(self, unit: AcademicUnit) -> bool:
         """ Return whether the user may put units inside the given one: they manage or head it """
         return self.is_admin or any(map(self.heads, unit.path()))

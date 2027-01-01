@@ -28,6 +28,7 @@ def fixture_people(make_user, units) -> dict:
     support.add_plan_courses(app, 1, [('CI-0112', 'Programación I', 4, 1)])
     for name in ('Ciencias', 'Software'):
         support.add_emphasis(app, 1, name)
+    support.add_identities(app, units['UCR'], people['ann'], people['eve'])
     return people
 
 @pytest.fixture(name='manager')

@@ -300,3 +300,27 @@ def test_calendar_of_an_institution(page: Page, admin, professor, make_repo):
     expect(page.get_by_text('Calendar of Universidad de Costa Rica (UCR) saved.')).to_be_visible()
     with app.app_context():
         assert not db.session.scalars(db.select(LessonBreak)).all()
+
+def test_sso_provider_of_an_institution(page: Page, admin):
+    """ The administrator adds a provider: without institutions the page sends them to add one, with
+    its email domains, and then the form offers it """
+    log_in(page, admin)
+    page.goto('/admin/sso/new')
+    page.click('.sso_provider .empty a')
+    page.fill('#name', 'Universidad de Costa Rica')
+    page.fill('#acronym', 'UCR')
+    page.select_option('#institution_type', 'public')
+    page.fill('#email_domains', 'ucr.ac.cr, ecci.ucr.ac.cr')
+    page.click('#save')
+    expect(page.locator('#units tbody tr')).to_have_count(1)
+    page.goto('/admin/sso/new')
+    page.fill('#alias', 'ucr')
+    page.fill('#name', 'Universidad de Costa Rica')
+    page.select_option('#institution_id', label='Universidad de Costa Rica (UCR)')
+    page.fill('#discovery_url', 'https://sso.example.com/realms/ucr')
+    page.fill('#client_id', 'vygoj')
+    page.check('input[name="status"][value="active"]')
+    page.click('#save')
+    expect(page.locator('.domains code')).to_have_text('ecci.ucr.ac.cr, ucr.ac.cr')
+    page.click('.domains a')
+    expect(page.locator('#email_domains')).to_have_value('ecci.ucr.ac.cr, ucr.ac.cr')

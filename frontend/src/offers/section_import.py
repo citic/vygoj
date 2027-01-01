@@ -95,7 +95,7 @@ class SectionImport: # pylint: disable=too-many-instance-attributes
         # does not show, e.g. the free ones
         self.taken = taken_in_term(offer, [offered.course for offered in courses.values()])
         self.count = sum(section.offer_id == offer.id for section in sections)
-        self.professors = ProfessorIndex()
+        self.professors = ProfessorIndex(access)
         self.virtualities = option_values(VIRTUALITIES)
         # The sections, as ImportedSection, by their course and number
         self.sections = {}

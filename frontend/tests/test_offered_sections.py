@@ -41,6 +41,7 @@ def fixture_people(units, make_user, professor) -> dict:
         AcademicUnit.find(units['UCR']).campus = 'Rodrigo Facio'
         AcademicUnit.find(units['UCR']).campus_code = 11
         db.session.commit()
+    support.add_identities(app, units['UCR'], people['ann'])
     return people
 
 @pytest.fixture(name='manager')
@@ -448,7 +449,10 @@ def test_sections_of_an_offer_in_preparation(client, units, people):
         client.logout()
 
 def test_search_professors(manager, people, make_user):
-    """ The search finds the active professors, the ones of the unit first """
+    """ The search finds the active professors of the institution, the ones of the unit first, and
+    the others only by their whole email """
+    # Another institution
+    make_user('uma', fullname='Uma Mora', roles=('professor',), email='uma@una.cr')
     make_user('mora', fullname='Zoe Mora', roles=('student',))
     make_user('sam', fullname='Sam Mora', roles=('professor',), status='suspended')
     with app.app_context():
@@ -460,6 +464,7 @@ def test_search_professors(manager, people, make_user):
         return [user['name'] for user in response.json['users']]
     assert found('MORA') == ['Zacarías Mora', 'Ann Mora', 'Dean Mora', 'Eve Mora']
     assert found('zacarias') == ['Zacarías Mora'] and found('eve')[0] == 'Eve Mora'
+    assert found('uma') == found('uma@una') == [] and found('UMA@una.cr') == ['Uma Mora']
     assert found('m') == found('') == found('%%') == []
     assert manager.get('/admin/offers/9/professors?q=mora').status_code == 404
 

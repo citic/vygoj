@@ -903,8 +903,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `head_search.py`: `find_head()`, the active user of a username or email, and `HeadController`,
     the users that the head field of that form, and the one of a professor, find while the user writes
     (`static/js/admin/head-search.js`, see "Search of the heads" in `design/readme.adoc`). Who is
-    not an administrator finds only professors and staff by their names, and the others by their
-    whole email: keep it so.
+    not an administrator finds only professors and staff of their institution by their names
+    (`is_near()`, also for the professors of `professor_search.py`), and the others by their whole
+    email: keep it so.
   - `unit_sections.py`: `UnitSectionController`, the sections that a unit offers
     (`/admin/units/<id>/sections`, `templates/unit_sections.html`), for administrators and heads, who
     delete or archive them (`courses/section_removal.py`): never show them who the students are.

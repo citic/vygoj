@@ -45,6 +45,7 @@ def fixture_people(units, make_user) -> dict:
         unit = AcademicUnit.find(units['ECCI'])
         unit.head_id, unit.campus, unit.campus_code = people['dean'].id, 'Rodrigo Facio', 11
         db.session.commit()
+    support.add_identities(app, units['UCR'], *people.values())
     return people
 
 @pytest.fixture(name='manager')
@@ -219,18 +220,33 @@ def test_shared_courses(manager, people, units):
 @pytest.mark.parametrize('text, found', [('ana', 'ana'), ('Ana', 'ana'), ('mora', None),
     ('ROJAS MORA', 'ana'), ('Mora Rojas, Ana', 'ana'), ('Anna Mora', None), ('An Mora', None),
     ('Carlos Mora', None), ('Eve Mora', None), ('stu', None), ('Mora; Ana', None), (';', None)])
-def test_professors(manager, make_user, people, text, found):
+def test_professors(manager, make_user, units, people, text, found): # pylint: disable=too-many-arguments,too-many-positional-arguments
     """ A name finds the only active professor with all its words, in any order, or none if there
     are several, or if nobody has it """
-    make_user('eve', fullname='Eve Mora', roles=('professor',))
-    make_user('stu', fullname='Carlos Mora')
-    make_user('sam', fullname='Sam Mora', roles=('professor',))
+    support.add_identities(app, units['UCR'],
+        make_user('eve', fullname='Eve Mora', roles=('professor',)),
+        make_user('stu', fullname='Carlos Mora'),
+        make_user('sam', fullname='Sam Mora', roles=('professor',)))
     with app.app_context():
         db.session.scalar(db.select(User).filter_by(username='eve')).status = 'suspended'
         db.session.commit()
     confirm(manager, send(manager, COLUMNS + row(professors=text)))
     expected = [people['ana'].id] if found or text == 'Mora; Ana' else []
     assert sections()[0][2] == expected
+
+@pytest.mark.usefixtures('people')
+@pytest.mark.parametrize('text, is_found', [('Zoe Paz', False), ('zoe', False),
+    ('ZOE@una.cr', True)])
+def test_professors_of_other_institutions(client, manager, admin, make_user, text, is_found): # pylint: disable=too-many-arguments,too-many-positional-arguments
+    """ The head of a unit names the professors of other institutions only by their whole email, and
+    an administrator also by their names """
+    zoe = make_user('zoe', fullname='Zoe Paz', roles=('professor',), email='zoe@una.cr')
+    confirm(manager, send(manager, COLUMNS + row(professors=text)))
+    assert sections()[0][2] == ([zoe.id] if is_found else [])
+    if not is_found:
+        client.login(admin)
+        confirm(client, send(client, COLUMNS + row(professors=text)))
+        assert sections()[0][2] == [zoe.id]
 
 @pytest.mark.usefixtures('people')
 @pytest.mark.parametrize('text, value', [('low', 'low'), ('SLIGHTLY VIRTUAL', 'low'),

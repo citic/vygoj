@@ -301,7 +301,8 @@ def test_units_with_professors_are_not_deleted(manager, units, professor):
     assert page.count('A unit inside it has professors') == 2
     for name in ('ECCI', 'FI', 'UCR'):
         manager.post(f'/admin/units/{units[name]}/delete')
-        assert 'or has professors, so it was not deleted' in manager.flashes()[-1][1]
+        assert 'or has professors or single sign-on providers, so it was not deleted' \
+            in manager.flashes()[-1][1]
     assert support.count(app, AcademicUnit) == len(units)
     manager.post('/admin/unit-professors/1/delete')
     manager.post(f'/admin/units/{units["FI"]}/delete')
@@ -327,7 +328,7 @@ def test_who_manages_the_professors(client, units, make_user, professor):
     with app.app_context():
         AcademicUnit.find(units['FI']).head_id = director.id
         db.session.commit()
-    make_user('ann', roles=('professor',))
+    support.add_identities(app, units['UCR'], make_user('ann', roles=('professor',)))
     ids = { name: support.add_professor(app, units[name], professor)
         for name in ('FI', 'ECCI', 'FC') }
     before = bases()

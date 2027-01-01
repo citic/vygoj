@@ -183,6 +183,7 @@ def test_choose_heads(client, units, make_user, log_events):
     """ A head chooses the ones of the units inside theirs, who get the staff role and manage what
     is inside their own unit """
     eva = make_user('eva', roles=('professor',))
+    support.add_identities(app, units['UCR'], eva)
     fields = { 'name': 'EIE', 'parent_id': units['FI'] }
     assert send(client, f'/unit/{units["EIE"]}', **fields, head='eva').status_code == 302
     assert roles(eva) == ['professor', 'staff']
@@ -199,19 +200,33 @@ def found(client, text: str) -> list:
     return [user['head'] for user in response.json['users']]
 
 def test_users_that_heads_find(client, units, make_user):
-    """ Heads find the professors and the staff by their names, and the other users only by their
-    whole email, since the list of users is only for administrators """
-    make_user('prof', fullname='Ana Mora', roles=('professor',), email='prof@ucr.ac.cr')
+    """ Heads find the professors and the staff of their institution by their names, and the other
+    users, also the professors of other institutions, only by their whole email, since
+    the list of users is only for administrators """
+    prof = make_user('prof', fullname='Ana Mora', roles=('professor',), email='prof@ucr.ac.cr')
+    support.add_professor(app, units['FC'], prof, status='retired')
+    eva = make_user('eva', fullname='Eva Mora', roles=('professor',))
+    support.add_identities(app, units['UCR'], eva)
+    uma, una = (make_user(name, fullname='Una Mora', roles=('professor',),
+        email=f'{name}@una.cr') for name in ('uma', 'una'))
+    support.add_identities(app, units['UNA'], uma)
+    support.set_head(app, units['UNA'], una)
     ann = make_user('ann', fullname='Ann Mora', email='ann@ucr.ac.cr')
     make_user('sue', fullname='Sue Mora', email='sue@ucr.ac.cr', status='suspended')
-    assert found(client, 'mora') == ['prof', 'dean']
-    for text in ('ann', 'ann@', 'ann@ucr.ac.c', 'Ann Mora', '%@ucr.ac.cr', 'sue@ucr.ac.cr'):
+    support.add_identities(app, units['UCR'], ann)
+    # By their emails, but who has none
+    assert found(client, 'mora') == ['prof@ucr.ac.cr', 'dean@ucr.ac.cr', 'eva']
+    assert found(client, 'una@una.cr') == ['una@una.cr']
+    for text in ('uma', 'una', 'Una Mora', 'ann', 'ann@', 'ann@ucr.ac.c', 'Ann Mora',
+            '%@ucr.ac.cr', 'sue@ucr.ac.cr'):
         assert not found(client, text)
     assert found(client, 'ANN@ucr.ac.cr') == ['ann@ucr.ac.cr']
     url, fields = f'/unit/{units["PE"]}', { 'name': 'PE', 'parent_id': units['EIE'] }
     # Neither does the form tell who has a username
-    response = send(client, url, **fields, head='ann')
-    assert response.status_code == 200 and 'Ann Mora' not in response.text
+    for username in ('ann', 'uma'):
+        response = send(client, url, **fields, head=username)
+        assert response.status_code == 200 and 'Mora</output>' not in response.text
+    assert send(client, url, **fields, head='uma@una.cr').status_code == 302
     assert send(client, url, **fields, head='ann@ucr.ac.cr').status_code == 302
     assert roles(ann) == ['student', 'staff'] and head_of(units['PE']) == 'ann'
     # The head that the unit has stays, by the username that the form shows

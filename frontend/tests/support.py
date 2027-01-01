@@ -37,7 +37,7 @@ from repos.git_repo import GitError, user_folder
 from repos.git_tree import GitTree
 from repos.professor_repo import ProfessorRepo
 from reports import BACKEND_LIMITS
-from sso_provider import SsoProvider
+from sso_provider import SsoProvider, UserIdentity
 from students.institution_student import InstitutionStudent
 from students.plan_student import PlanStudent
 from units.academic_unit import AcademicUnit, update_staff
@@ -531,6 +531,15 @@ def add_provider(app: flask.Flask, institution_id: int, alias: str = 'ucr', **fi
             'discovery_url': f'https://sso.example.com/realms/{alias}/.well-known/'
                 'openid-configuration', 'client_id': 'vygoj', 'institution_id': institution_id,
             **fields }))
+        db.session.commit()
+
+def add_identities(app: flask.Flask, institution_id: int, *users: TestUser):
+    """ Link the users to the single sign-on of the institution of the given id, so who heads a unit
+    of it finds them by their names """
+    with app.app_context():
+        db.session.add_all(UserIdentity(user_id=user.id, provider='sso', issuer='https://sso',
+            subject=f'{institution_id}-{user.id}', institution_id=institution_id)
+            for user in users)
         db.session.commit()
 
 def add_professor(app: flask.Flask, unit_id: int, user: TestUser, **fields) -> int:
