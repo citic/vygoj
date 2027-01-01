@@ -157,6 +157,11 @@ class Scale(SharedItem, db.Model):
             raise ValueError('not a level of the scale')
         return number
 
+    def grading(self) -> tuple:
+        """ Return what the scores of its grades depend on: two scales with the same ones, whatever
+        their texts say, give a value the same score """
+        return self.kind, tuple(level.value for level in self.levels)
+
     def level_of(self, value: float | None):
         """ Return the level of a value of the scale (ScaleLevel), or None: the level of that value
         in a discrete scale, or the highest one whose minimum the value reaches in a continuous
@@ -268,6 +273,13 @@ class Rubric(SharedItem, db.Model):
         total = sum(criterion.weight * criterion.scale.fraction(value)
             for criterion, value in zip(self.criteria, values) if value is not None)
         return round(min(max(total * MAX_SCORE / TOTAL_WEIGHT, 0), MAX_SCORE), SCORE_DECIMALS)
+
+    def grading(self) -> tuple:
+        """ Return what the scores of its grades depend on, and the names of its criteria, which
+        tell what each value is about: the values of a rubric serve in another one with the same
+        ones """
+        return tuple((criterion.name, criterion.weight, criterion.scale.grading())
+            for criterion in self.criteria)
 
     def scales(self) -> list:
         """ Return the scales of the criteria, each one once, in their order """

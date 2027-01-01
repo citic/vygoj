@@ -134,13 +134,29 @@ def join_team(section: CourseSection):
     others = [other for other in team.sections if other != section]
     section.assessment_scheme = applied_scheme(others) or section.assessment_scheme
     section.modality = section.first_modality()
-    model = next((other for other in others if other.configured), None)
-    if model is None:
-        return
+    if (model := configured_section(others)) is not None:
+        take_settings(section, team, model)
+
+def configured_section(sections: list) -> CourseSection | None:
+    """ Return the section whose settings another one of the team of the given sections takes, or
+    None if nobody configured any """
+    return next((section for section in sections if section.configured), None)
+
+def taken_version(section: CourseSection, team: SectionTeam, model: CourseSection) -> tuple:
+    """ Return the course of a repo and the commit that the section shows once it takes the
+    settings of another one of the team: the ones of that one, if it has a repo that its owner
+    shares, or else its own ones """
+    shown = section if model.course is None or not team.shares(model.course) else model
+    return shown.course, shown.commit
+
+def take_settings(section: CourseSection, team: SectionTeam, model: CourseSection):
+    """ Give the section the settings that the ones of the team share, and their repo
+    (taken_version()), from one that somebody configured """
     for name in SHARED_FIELDS:
         setattr(section, name, getattr(model, name))
-    if model.course is not None and team.shares(model.course):
-        show_repo(section, model.course, model.commit)
+    course, commit = taken_version(section, team, model)
+    if (course, commit) != (section.course, section.commit):
+        show_repo(section, course, commit)
 
 def suggest_modality(section: CourseSection):
     """ Give a stored section the modality that it starts with, after the unit changed

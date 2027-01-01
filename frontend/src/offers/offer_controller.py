@@ -92,9 +92,11 @@ def offer_view(offer: PlanOffer, viewer: UnitViewer) -> dict:
             # What the form of the coordinator of each course starts with, by the id of the course
             coordinated={ offered.course.id: coordinator_values(offered.team)
                 for offered in courses if viewer.access.may_add(offered.course.unit) },
-            # The courses with sections that nobody configures: without professors nor coordinator
-            unattended=[offered.course.code for offered in courses if not offered.coordinator
-                and any(section.is_self_taught for section in offered.sections)])
+            # The courses with sections that nobody configures: without professors nor coordinator,
+            # or out of the team, if the account of their professor was deleted
+            unattended=[offered.course.code for offered in courses if any(section.is_self_taught
+                and not (offered.coordinator and section.in_team)
+                for section in offered.sections)])
     elif not viewer.works_here:
         for offered in courses:
             offered.sections = [section for section in offered.sections

@@ -111,6 +111,7 @@ def test_change_sections(page: Page, admin, offer_url):
     box = second.locator('.box:visible')
     expect(box).to_be_focused()
     expect(box).to_contain_text('To be assigned')
+    expect(box).not_to_contain_text('Out of the teaching team')
     expect(tab(first, '02')).to_have_attribute('aria-selected', 'true')
     page.keyboard.press('Enter')
     form = page.locator('.floating_form')

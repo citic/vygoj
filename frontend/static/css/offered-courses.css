@@ -16,8 +16,9 @@
     width: 30%;
   }
 
-  /* The careers that a section is reserved for, below its professors */
-  & .reserved {
+  /* The careers that a section is reserved for, and that it is out of its team, below its
+     professors */
+  & :is(.reserved, .out_of_team) {
     display: block;
     color: var(--muted-text);
     overflow-wrap: anywhere;
@@ -64,12 +65,17 @@
         inset: 100% 0 auto;
         width: auto;
       }
+    }
 
-      & :is(.remove, .sees_grades) {
-        display: flex;
-        gap: 0.4rem;
-        align-items: center;
-      }
+    & :is(.remove, .sees_grades, .in_team) {
+      display: flex;
+      gap: 0.4rem;
+      align-items: center;
+    }
+
+    & :is(.in_team, .in_team + .hint) {
+      grid-column: 1 / -1;
+      margin: 0;
     }
   }
 

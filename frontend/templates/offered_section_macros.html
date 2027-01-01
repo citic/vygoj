@@ -31,6 +31,11 @@
 {%- if section.reserved_degrees %} <small class="reserved" title="{{ section.reserved_degrees|map(attribute='code')|join(', ') }}">{{ macros.reserved_text(section) }}</small>{% endif %}
 {%- endmacro %}
 
+{#- That the section is out of the teaching team of its course, for who changes the section #}
+{%- macro out_of_team(section, it) %}
+{%- if it.can_edit and section.id in it.changeable and not section.in_team %} <small class="out_of_team" title="{{ _('Its professors configure and assess it, and who coordinates the course does not see it') }}">{{ _('Out of the teaching team') }}</small>{% endif %}
+{%- endmacro %}
+
 {#- The name of a professor. Visitors get no link to their page, which they cannot open #}
 {%- macro professor_name(user, links=true) %}
 {%- set name = user.fullname or user.username %}
@@ -84,7 +89,7 @@
                 <tr class="offered_section" id="offered_section_{{ section.id }}" data-level="2" data-course="{{ course.id }}" data-section="{{ section.id }}">
                   <td class="name"><button type="button" class="choose code" title="{{ _('Show in the schedule') }}" aria-label="{{ _('Show section %(number)s of %(name)s in the schedule', **names) }}">{{ names.number }}</button>
 {{- section_repo(section, it) }}</td>
-                  <td class="section_professors">{{ professor_names(section, it) }}{{ section_reservation(section) }}</td>
+                  <td class="section_professors">{{ professor_names(section, it) }}{{ section_reservation(section) }}{{ out_of_team(section, it) }}</td>
                   <td class="schedule">{{ macros.section_lessons(section) }}</td>
                   <td class="room">{{ section.room }}</td>
                   <td class="virtuality">{{ it.virtualities.get(section.virtuality, '') }}</td>
@@ -146,6 +151,7 @@
                         <span class="schedule">{{ macros.section_schedule(section) }}</span>
 {%- endif %}
 {{- section_reservation(section) }}
+{{- out_of_team(section, it) }}
 {{- section_repo(section, it) }}
                       {{ '</button>'|safe if can_change else '</div>'|safe }}
 {%- endmacro %}
@@ -178,7 +184,7 @@
                     </div>
 {%-   if next_number %}
 {%-     set label = _('Add section %(number)s of %(name)s', number='%03d'|format(next_number), name=item.code) %}
-                    <button type="button" class="add_section" data-url="{{ url_for('add_offered_section', offer_id=it.offer.id, course_id=item.course_id, emphasis=it.emphasis_id) }}" data-values='{{ {'number': next_number, 'virtuality': it.form.virtuality.data}|tojson }}' title="{{ label }}" aria-label="{{ label }}">{{ '%02d'|format(next_number) }}</button>
+                    <button type="button" class="add_section" data-url="{{ url_for('add_offered_section', offer_id=it.offer.id, course_id=item.course_id, emphasis=it.emphasis_id) }}" data-values='{{ {'number': next_number, 'virtuality': it.form.virtuality.data, 'in_team': 'y'}|tojson }}' title="{{ label }}" aria-label="{{ label }}">{{ '%02d'|format(next_number) }}</button>
 {%-   endif %}
                     <div id="{{ panel }}_course" role="tabpanel">
 {{- course_box(item, coordinator) }}
@@ -272,7 +278,7 @@
               </div>
 {%-   if it.unattended %}
               <ul class="message_log unattended_note">
-                <li data-category="warning"><span class="icon" aria-hidden="true">warning</span><p>{{ _('Nobody coordinates %(courses)s, so nobody can configure the sections without a professor, and students cannot enroll in them. Press “not assigned” to choose who coordinates each course.', courses=it.unattended|join(', ')) }}</p></li>
+                <li data-category="warning"><span class="icon" aria-hidden="true">warning</span><p>{{ _('Nobody can configure the sections without a professor of %(courses)s, and students cannot enroll in them. Choose who coordinates each course by pressing “not assigned”, and check “In the teaching team” in those sections.', courses=it.unattended|join(', ')) }}</p></li>
               </ul>
 {%-   endif %}
 {{- section_table(it) }}
@@ -316,6 +322,8 @@
                 <small class="hint" id="{{ it.form.degree_ids.id }}_hint">{{ _('Optional. Only their students enroll in the section by themselves, e.g. because their academic unit pays for it.') }}</small>
               </div>
 {%- endif %}
+              <p class="in_team">{{ it.form.in_team(**{'aria-describedby': it.form.in_team.id ~ '_hint'}) }} {{ it.form.in_team.label }}</p>
+              <small class="hint" id="{{ it.form.in_team.id }}_hint">{{ _('Who coordinates the course, if anybody, configures and assesses the section with the other ones. Without this box, its professors do it by themselves.') }}</small>
 {{- degree_macros.form_actions(can_delete=true) }}
             </form>
           </template>

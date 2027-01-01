@@ -74,6 +74,9 @@ class OfferedInTerm(SectionAudience):
     virtuality = db.Column(db.String(16), nullable=False, default='', server_default='')
     # The place of the lessons as a text, or empty
     room = db.Column(db.String(MAX_ROOM_LENGTH), nullable=False, default='', server_default='')
+    # Whether who coordinates the course, if anybody, configures and assesses the section with the
+    # other ones (courses/section_team.py), or its professors do it alone (#255)
+    in_team = db.Column(db.Boolean, nullable=False, default=True, server_default=db.true())
 
     @declared_attr
     def offer(self):

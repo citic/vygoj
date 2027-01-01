@@ -121,7 +121,7 @@ def test_changes_of_the_section(client, professor, student, admin, course_repo, 
         offer_id = db.session.get(CourseSection, section_id).offer_id
     client.login(admin)
     assert client.post(f'/admin/offers/{offer_id}/sections/{section_id}', data={ 'number': '7',
-        'virtuality': 'low', 'professor_ids': professor.id }).status_code == 200
+        'virtuality': 'low', 'in_team': 'y', 'professor_ids': professor.id }).status_code == 200
     assert assistants()[0]['number'] == 7
     client.login(professor)
     catalog = { 'progra1': { **support.SAMPLE_CATALOG['progra1'], 'title': 'Programming One' } }

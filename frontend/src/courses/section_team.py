@@ -4,7 +4,8 @@ institution in a term, whatever unit or campus offers them, but the complementar
 (offers/teaching_team.py), only they change the settings of its sections, their assessment
 (courses/scheme_owner.py), and their version, from any of them, and all of them change at once; the
 professors of each section only see it, and change its password, if it may have one. Without a
-coordinator, a section is configured alone by its professors. The coordinator may also see the
+coordinator, a section is configured alone by its professors, and so are the ones that their unit
+takes out of the team (#255, courses/team_membership.py). The coordinator may also see the
 grades of the sections that others teach, if their unit gives them the permission (#255). See
 "Settings of a team" in design/readme.adoc """
 import collections
@@ -30,11 +31,14 @@ class SectionTeam:
     """ A section with the other ones that its settings are shared with, and what the logged user
     may do with them """
 
-    def __init__(self, section: CourseSection):
+    def __init__(self, section: CourseSection, returns: bool = False):
+        """ Find the team of the section, or the one that it is out of, if it returns to it """
         self.section = section
         self.user_id = User.logged_id()
-        # Who coordinates the course of the section in its term, or None if nobody does
-        teams = find_teams([section.offered_course_id], section)
+        # Who coordinates the course of the section in its term, or None if nobody does, or if the
+        # section is out of the team
+        teams = find_teams([section.offered_course_id], section) \
+            if section.in_team or returns else []
         self.team = teams[0] if teams and teams[0].coordinator else None
 
     @staticmethod
@@ -108,14 +112,14 @@ class SectionTeam:
     @functools.cached_property
     def sections(self) -> list:
         """ The sections that share their settings, by their numbers: the ones of the course in the
-        term, also of the offers in preparation, which have them when they are published, or only
-        this one if nobody coordinates it """
+        term but the ones out of the team, also of the offers in preparation, which have them when
+        they are published, or only this one if nobody coordinates it """
         if self.team is None:
             return [self.section]
         return db.session.scalars(db.select(CourseSection)
             .options(joinedload(CourseSection.course).joinedload(RepoCourse.repo),
                 selectinload(CourseSection.professor_links).joinedload(SectionProfessor.user))
-            .where(team_condition([self.team.course_id], self.team))
+            .where(team_condition([self.team.course_id], self.team), CourseSection.in_team)
             .order_by(CourseSection.number, CourseSection.campus_code)).all()
 
     @property
@@ -166,7 +170,7 @@ def own_period(section: CourseSection) -> tuple:
 
 def team_condition(course_ids, item):
     """ Return the SQL condition of the sections of the courses of the institution of the given ids
-    in the term of the given section, team, or offer """
+    in the term of the given section, team, or offer, also of the ones out of their team """
     return db.and_(CourseSection.offered_course_id.in_(course_ids),
         in_term_of(CourseSection, item))
 
@@ -186,9 +190,9 @@ def coordinated_sections(user_id: int) -> list:
         .order_by(*CourseSection.order())).all()
 
 def team_of_section():
-    """ Return the SQL condition that joins each section with its team """
+    """ Return the SQL condition that joins each section with its team, if it is in it """
     return db.and_(TeachingTeam.course_id == CourseSection.offered_course_id,
-        in_term_of(TeachingTeam, CourseSection))
+        in_term_of(TeachingTeam, CourseSection), CourseSection.in_team)
 
 def coordinator_ids(section_ids: list) -> dict:
     """ Return who coordinates the courses of the sections of the given ids, as {section id: user

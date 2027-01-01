@@ -145,6 +145,20 @@ def event_grades(event: dict) -> list:
     return [(course, code, name, None, None, grades[shared])
         for course, code, shared in places if is_grade(grades[shared])]
 
+def move_items(users: dict, event: dict):
+    """ Give the grades of the tasks of a section, {user: {item: grade}} of rebuild(), to the
+    components that took them when it left its teaching team or returned to it
+    (courses/team_membership.py), which the event of its new assessment tells """
+    pairs = (event.get('data') or {}).get('moved_components')
+    if not isinstance(pairs, list):
+        return
+    moved = { pair[0]: pair[1] for pair in pairs
+        if isinstance(pair, list) and len(pair) == 2 and all(map(is_id, pair)) }
+    place = (event['course'], event['section_code'])
+    for user, grades in users.items():
+        users[user] = { (*item[:3], moved.get(item[3], item[3]), *item[4:])
+            if item[:2] == place else item: grade for item, grade in grades.items() }
+
 def rebuild(events) -> int:
     """ Replace the history of the grades with the one of the events of the activity log
     (activity_log.read_events()), and return the number of rows. The deleted users are left out,
@@ -160,6 +174,8 @@ def rebuild(events) -> int:
             users = { user: { item: grade for item, grade in grades.items()
                 if item[:2] != place } for user, grades in users.items() }
             continue
+        if event['event'] == 'assessment_apply':
+            move_items(users, event)
         found, moment = event_grades(event), event_moment(event)
         if not found or not moment:
             continue

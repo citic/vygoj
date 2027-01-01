@@ -31,6 +31,8 @@ class OfferedSectionForm(flask_wtf.FlaskForm):
         filters=[clean_line], validators=[validators.Length(max=MAX_SCHEDULE_LENGTH)])
     room = wtforms.StringField(lazy_gettext('Room'), id='offered_room', filters=[clean_line],
         validators=[validators.Length(max=MAX_ROOM_LENGTH)])
+    in_team = wtforms.BooleanField(lazy_gettext('In the teaching team'), id='offered_in_team',
+        default=True)
     # The careers that pay for the section, only in the offers of the careers and service courses
     degree_ids = IdsField(lazy_gettext('Reserved for the degrees'), id='offered_degrees')
 
@@ -60,8 +62,9 @@ class OfferedSectionForm(flask_wtf.FlaskForm):
     def check(self, section: CourseSection):
         """ Add an error to the form if another section of the course has the number in the term,
         also one of another institution whose course has the same name, if the section has students,
-        whose solutions its number names, if its professors are not users with that role, or if it
-        cannot be reserved for its degrees. The ones that the section has may stay """
+        whose solutions its number names, if its professors are not users with that role, if nobody
+        would configure it out of the team, or if it cannot be reserved for its degrees. The ones
+        that the section has may stay """
         same_number = db.select(CourseSection.id).where(
             CourseSection.offered_course_id == section.offered_course_id,
             CourseSection.year == section.year, CourseSection.term == section.term,
@@ -81,6 +84,9 @@ class OfferedSectionForm(flask_wtf.FlaskForm):
         # A tuple while it has no errors
         self.professor_ids.errors = self.professor_errors(section.professor_ids)
         self.degree_ids.errors = self.degree_errors(section)
+        if section.is_extracurricular and not (self.professor_ids.data or self.in_team.data):
+            self.in_team.errors = [gettext('A section without a professor stays in the team, since'
+                ' only who coordinates the course configures it.')]
 
     def professor_errors(self, current_ids: list) -> list:
         """ Return the errors of the professors, given the ids of the current ones """
@@ -113,4 +119,6 @@ def form_values(section: CourseSection) -> dict:
     suggests the usual one """
     return { 'number': section.padded_number(),
         'virtuality': section.virtuality or OfferedSectionForm.DEFAULT_VIRTUALITY,
-        'schedule': section.schedule(), 'room': section.room }
+        'schedule': section.schedule(), 'room': section.room,
+        # The value of the box, in a list as the ones of a group of them (floating-form.js)
+        'in_team': ['y'] if section.in_team else [] }

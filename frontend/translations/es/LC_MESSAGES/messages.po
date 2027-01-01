@@ -946,6 +946,13 @@ msgid "A section is reserved for at most %(max)s degrees."
 msgstr "Un grupo se reserva para a lo sumo %(max)s carreras."
 
 msgid ""
+"A section without a professor stays in the team, since only who "
+"coordinates the course configures it."
+msgstr ""
+"Un grupo sin docente permanece en la cátedra, porque solo lo configura "
+"quien coordina el curso."
+
+msgid ""
 "A solid arrow goes from a requisite to the course that needs it, and a "
 "dashed one from a corequisite."
 msgstr ""
@@ -3173,6 +3180,9 @@ msgstr ""
 "En los grupos sin docente nadie agrega a los estudiantes: solo se "
 "inscriben por sí mismos."
 
+msgid "In the teaching team"
+msgstr "En la cátedra"
+
 msgid "Inactive"
 msgstr "Inactivo"
 
@@ -3313,6 +3323,11 @@ msgstr "Su curso no se pudo cargar, así que sus fechas podrían cambiar."
 
 msgid "Its prerequisites are achieved: the difficulty is in the concept itself"
 msgstr "Sus requisitos están logrados: la dificultad está en el concepto mismo"
+
+msgid ""
+"Its professors configure and assess it, and who coordinates the course "
+"does not see it"
+msgstr "Sus docentes lo configuran y evalúan, y quien coordina el curso no lo ve"
 
 msgid "Its questions take no answers."
 msgstr "Sus preguntas no reciben respuestas."
@@ -3818,13 +3833,14 @@ msgstr "Ningún usuario coincide con la búsqueda."
 
 #, python-format
 msgid ""
-"Nobody coordinates %(courses)s, so nobody can configure the sections "
-"without a professor, and students cannot enroll in them. Press “not "
-"assigned” to choose who coordinates each course."
+"Nobody can configure the sections without a professor of %(courses)s, and"
+" students cannot enroll in them. Choose who coordinates each course by "
+"pressing “not assigned”, and check “In the teaching team” in those "
+"sections."
 msgstr ""
-"Nadie coordina %(courses)s, así que nadie puede configurar los grupos sin"
-" docente, ni los estudiantes inscribirse en ellos. Presione «no asignado»"
-" para escoger quién coordina cada curso."
+"Nadie puede configurar los grupos sin docente de %(courses)s, ni los "
+"estudiantes inscribirse en ellos. Presione «no asignado» para escoger "
+"quién coordina cada curso, y marque «En la cátedra» en esos grupos."
 
 msgid ""
 "Nobody has worked in this section, so it can be deleted. This cannot be "
@@ -4274,6 +4290,9 @@ msgstr ""
 
 msgid "Others"
 msgstr "Otros"
+
+msgid "Out of the teaching team"
+msgstr "Fuera de la cátedra"
 
 msgid "Output"
 msgstr "Salida"
@@ -5097,6 +5116,16 @@ msgstr[0] ""
 msgstr[1] ""
 "El grupo %(number)s de %(course)s ya está configurado. %(names)s ya no lo"
 " verán, ni a sus estudiantes."
+
+#, python-format
+msgid ""
+"Section %(number)s of %(course)s returns to the team: its settings, "
+"repository, and assessment will be the ones of the other sections, and "
+"the grades of its students will be calculated with them. Continue?"
+msgstr ""
+"El grupo %(number)s de %(course)s vuelve a la cátedra: su configuración, "
+"repositorio y evaluación serán los de los demás grupos, y las "
+"calificaciones de sus estudiantes se calcularán con ellos. ¿Continuar?"
 
 #, python-format
 msgid "Section %(number)s of %(name)s"
@@ -5961,6 +5990,20 @@ msgstr ""
 #, python-format
 msgid "The component %(name)s has grades: it cannot be removed."
 msgstr "El rubro %(name)s tiene calificaciones: no se puede quitar."
+
+#, python-format
+msgid ""
+"The component %(names)s has grades, and the assessment of the team has "
+"none with that name that grades its tasks in the same way."
+msgid_plural ""
+"The components %(names)s have grades, and the assessment of the team has "
+"none with those names that grade their tasks in the same way."
+msgstr[0] ""
+"El rubro %(names)s tiene calificaciones, y la evaluación de la cátedra no"
+" tiene uno con ese nombre que califique de la misma forma."
+msgstr[1] ""
+"Los rubros %(names)s tienen calificaciones, y la evaluación de la cátedra"
+" no tiene unos con esos nombres que califiquen de la misma forma."
 
 msgid "The component has graded tasks already: its breakdown cannot change."
 msgstr ""
@@ -7216,6 +7259,14 @@ msgstr ""
 msgid "The repository of %(name)s does not have the course anymore."
 msgstr "El repositorio de %(name)s ya no tiene el curso."
 
+#, python-format
+msgid ""
+"The repository of the team does not have these contents, whose grades the"
+" section would lose: %(names)s."
+msgstr ""
+"El repositorio de la cátedra no tiene estos contenidos, cuyas "
+"calificaciones perdería el grupo: %(names)s."
+
 msgid "The requested resource was not found in this site."
 msgstr "El recurso solicitado no se encontró en este sitio."
 
@@ -7256,6 +7307,13 @@ msgid ""
 msgstr ""
 "El grupo no se pudo guardar, porque algo cambió mientras tanto. Recargue "
 "la página e intente de nuevo."
+
+msgid ""
+"The section has assessed concepts already with another rubric than the "
+"one of the team."
+msgstr ""
+"El grupo ya ha evaluado conceptos con una rúbrica distinta a la de la "
+"cátedra."
 
 msgid ""
 "The section has no start date, so its contents are already open, and have"
@@ -7581,6 +7639,13 @@ msgid ""
 msgstr ""
 "No se puede leer la versión del curso del grupo. Actualice el repositorio"
 " (Pull) e intente de nuevo."
+
+msgid ""
+"The version of the course that the team shows could not be compared with "
+"the one of the section. Try again later."
+msgstr ""
+"No se pudo comparar la versión del curso que muestra la cátedra con la "
+"del grupo. Intente más tarde."
 
 #, python-format
 msgid ""
@@ -8405,6 +8470,15 @@ msgid ""
 msgstr ""
 "Quien coordina un curso puede ver las calificaciones de los grupos que "
 "imparten otros docentes"
+
+msgid ""
+"Who coordinates the course, if anybody, configures and assesses the "
+"section with the other ones. Without this box, its professors do it by "
+"themselves."
+msgstr ""
+"Quien coordina el curso, si alguien lo hace, configura y evalúa este "
+"grupo junto con los demás. Sin esta casilla, lo hacen sus docentes por su"
+" cuenta."
 
 msgid ""
 "Who is not a professor nor of the staff is found only by their whole "
@@ -11934,4 +12008,17 @@ msgstr ""
 
 #~ msgid "Ask for an institution"
 #~ msgstr "Solicitar una institución"
+
+#~ msgid ""
+#~ "Nobody coordinates %(courses)s, so nobody "
+#~ "can configure the sections without a "
+#~ "professor, and students cannot enroll in"
+#~ " them. Press “not assigned” to choose"
+#~ " who coordinates each course."
+#~ msgstr ""
+#~ "Nadie coordina %(courses)s, así que "
+#~ "nadie puede configurar los grupos sin"
+#~ " docente, ni los estudiantes inscribirse"
+#~ " en ellos. Presione «no asignado» "
+#~ "para escoger quién coordina cada curso."
 

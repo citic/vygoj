@@ -13,6 +13,7 @@ from courses.section_repository import join_team, release_version, suggest_modal
 from courses.section_roster import is_used
 from courses.section_team import lock_teams
 from courses.section_work import delete_section
+from courses.team_membership import TeamChange
 from db import commit_unique, db
 from degrees.curriculum import chosen_emphasis
 from degrees.plan_course import delete_unused_courses
@@ -58,9 +59,10 @@ class OfferedSectionController:
     def find(offer_id: int, section_id: int) -> tuple:
         """ Return the section of the given id, which the user may change, and the offer of the
         given id, or stop the request with 404 if the offer does not show it to the user """
-        find_for_change(OfferedSection, section_id)
-        # A professor may be configuring it, so read it again after them
-        CourseSection.lock(section_id)
+        section, _ = find_for_change(OfferedSection, section_id)
+        # A professor may be configuring it, or who coordinates its course all its sections, so read
+        # it again after them
+        lock_teams([section.offered_course_id], section)
         db.session.expire_all()
         section, offer = OfferedSection.find(section_id), PlanOffer.find(offer_id)
         if (section is None or offer is None or not UnitViewer(offer.unit).sees_offer(offer)
@@ -80,9 +82,8 @@ class OfferedSectionController:
     @staticmethod
     def save(section: CourseSection, offer: PlanOffer):
         """ Store the data of the form in the section, new or not, and answer the courses of the
-        offer that shows it, or the errors of the form. If the form removes professors of a section
-        that one of them configured, ask first (remove=1): it goes on with its settings and
-        students, and they lose their access to it """
+        offer that shows it, or the errors of the form. Ask first what the user has to accept
+        (questions()) """
         form = OfferedSectionForm()
         if form.validate_on_submit():
             form.check(section)
@@ -90,10 +91,14 @@ class OfferedSectionController:
             return refuse_form(form)
         is_new = section.id is None
         old_values = None if is_new else OfferedSection.values(section)
-        removed = form.removed_professors(section)
-        if removed and flask.request.form.get('remove') != '1':
-            return ask(OfferedSectionController.removal_question(section, removed,
-                bool(form.professor_ids.data)), { 'remove': '1' })
+        change = TeamChange.of(section, form.in_team.data)
+        if error := change.error():
+            return refuse({ 'in_team': error })
+        questions = OfferedSectionController.questions(section, form, change)
+        if any(flask.request.form.get(name) != '1' for name in questions):
+            return ask('\n\n'.join(questions.values()), dict.fromkeys(questions, '1'))
+        change.store()
+        section.in_team = form.in_team.data
         section.number, section.virtuality = form.number.data, form.virtuality.data
         section.room, section.lesson_times = form.room.data, form.lesson_times
         section.professor_ids = form.professor_ids.data
@@ -110,12 +115,28 @@ class OfferedSectionController:
             # The units are locked, but not the users nor the sections that their professors change
             return refuse({ 'number': gettext('The section could not be saved, because something'
                 ' changed meanwhile. Reload the page and try again.') })
+        change.stored()
         if is_new:
             OfferedSection.log(section, 'add', offer_id=section.offer_id,
                 **OfferedSection.values(section))
         elif changes := changed_values(old_values, OfferedSection.values(section)):
             OfferedSection.log(section, 'update', changes=changes)
         return OfferedSectionController.answer(offer)
+
+    @staticmethod
+    def questions(section: CourseSection, form: OfferedSectionForm, change: TeamChange) -> dict:
+        """ Return the questions that the user accepts before the form changes the section, as {name
+        of the value that tells it: question}: if it removes professors of a section that one of
+        them configured (remove), which goes on with its settings and students, and they lose their
+        access to it, and if the section returns to its team, whose settings and assessment replace
+        its own ones (return_to_team) """
+        questions = {}
+        if removed := form.removed_professors(section):
+            questions['remove'] = OfferedSectionController.removal_question(section, removed,
+                bool(form.professor_ids.data))
+        if question := change.question():
+            questions['return_to_team'] = question
+        return questions
 
     @staticmethod
     def removal_question(section: CourseSection, removed: list, has_others: bool) -> str:

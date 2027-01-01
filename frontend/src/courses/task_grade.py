@@ -105,6 +105,17 @@ class TaskGrade(db.Model):
         return dict(rows)
 
     @staticmethod
+    def last_tasks(component_ids: list, course: str, section_code: str) -> dict:
+        """ Return the highest number of the tasks of each of the given components that have a
+        score or notes in the section of the given course and code, as graded_tasks() """
+        rows = db.session.execute(db.select(TaskGrade.component_id,
+            db.func.max(TaskGrade.task_number)).where(
+            TaskGrade.component_id.in_(component_ids), TaskGrade.course == course,
+            TaskGrade.section_code == section_code, TaskGrade.graded())
+            .group_by(TaskGrade.component_id)).all()
+        return dict(rows)
+
+    @staticmethod
     def graded_sections(component_ids: list) -> dict:
         """ Return the sections whose students have a score or notes in some task of the given
         components, and which of them, as {(course, section code): {component id}} """

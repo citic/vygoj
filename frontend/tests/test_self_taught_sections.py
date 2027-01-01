@@ -20,7 +20,7 @@ app = conftest.app
 FORM = { 'duration': 'indefinite', 'start_date': '2026-01-01', 'modality': 'self_paced',
     'self_enroll': 'y', 'password': '', 'cost': '0', 'currency': 'USD', 'course_id': '1',
     'share_period': 'y', 'save': 'Save' }
-SECTION = { 'virtuality': 'virtual' }
+SECTION = { 'virtuality': 'virtual', 'in_team': 'y' }
 
 @pytest.fixture(name='people')
 def fixture_people(units, make_user, professor, course_repo) -> dict:
@@ -113,19 +113,19 @@ def test_sections_that_nobody_configures(manager, people, units):
     """ The offer tells who manages the unit which courses have sections without a professor and
     nobody who coordinates them. The others see that the section has none """
     url = f'/unit/{units["ECCI"]}?offer=1'
-    warning = 'Nobody coordinates PY-1, so nobody can configure'
+    warning = 'Nobody can configure the sections without a professor of PY-1, and'
     response = add_section(manager, 'CI-0112', 999)
-    assert 'Nobody coordinates' not in text(response)
+    assert 'Nobody can configure' not in text(response)
     response = add_section(manager, 'PY-1', 999)
     assert warning in text(response) and support.cells(response, 'section_professors') \
         == ['Without a professor'] * 2
     assert warning in text(manager.get(url))
     manager.login(people['student'])
     page = manager.get(url)
-    assert 'Without a professor' in page.text and 'Nobody coordinates' not in page.text
+    assert 'Without a professor' in page.text and 'Nobody can configure' not in page.text
     support.add_team(app, 'PY-1', people['ann'], year=0, term='', kind='free')
     manager.login(people['prof'])
-    assert 'Nobody coordinates' not in manager.get(url).text
+    assert 'Nobody can configure' not in manager.get(url).text
 
 # Coordinator --------------------------------------------------------------------------------------
 

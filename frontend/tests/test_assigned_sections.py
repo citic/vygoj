@@ -94,7 +94,7 @@ def shown_schedules(page: str) -> list:
 def edit_form(**fields) -> dict:
     """ Return the fields of the form of the unit for the section """
     return { 'number': '1', 'virtuality': 'low', 'schedule': 'K-V 17-18:50', 'room': 'Aula 102',
-        **fields }
+        'in_team': 'y', **fields }
 
 # Before the settings ------------------------------------------------------------------------------
 

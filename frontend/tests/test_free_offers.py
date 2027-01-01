@@ -23,7 +23,7 @@ app = conftest.app
 ADD_URL = '/admin/plans/2/offers/new'
 PERMANENT_FIELDS = { 'year': 0, 'term': '', 'duration': 'indefinite', 'weeks': None }
 PERMANENT = { 'year': '', 'term': '', 'duration': 'indefinite' }
-SECTION = { 'virtuality': 'virtual' }
+SECTION = { 'virtuality': 'virtual', 'in_team': 'y' }
 
 @pytest.fixture(name='people')
 def fixture_people(units, make_user) -> dict:

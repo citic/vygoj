@@ -140,6 +140,47 @@ def test_assessment(page: Page, people):
     expect(form.locator('.components_table button:visible, .copy:visible, .actions')) \
         .to_have_count(0)
 
+@pytest.mark.browser_errors
+def test_section_out_of_the_team(page: Page, people, admin, course_repo):
+    """ The box of the form of a section takes it out of the team, which both views tell, and puts
+    it again in the team after a question, or the form shows why it cannot return """
+    assert course_repo and people
+    with app.app_context():
+        db.session.get(CourseSection, 2).configured = True
+        db.session.get(CourseSection, 2).cost = 20
+        db.session.commit()
+    log_in(page, admin)
+    page.goto('/unit/2?offer=1#offer')
+    row, form = page.locator('#offered_section_1'), page.locator('.floating_form')
+    mark, box = row.locator('.out_of_team'), form.locator('[name="in_team"]')
+    edit, save = row.locator('.open_form'), form.locator('[type="submit"]')
+    edit.click()
+    expect(box).to_be_checked()
+    form.get_by_label('In the teaching team').uncheck()
+    save.click()
+    expect(mark).to_have_text('Out of the teaching team')
+    assert stored('in_team') == [False, True, True]
+    questions = answer_confirmations(page)
+    edit.click()
+    expect(box).not_to_be_checked()
+    box.check()
+    with page.expect_event('dialog'):
+        save.click()
+    expect(form).to_have_js_property('ariaBusy', 'false')
+    save.click()
+    expect(mark).to_have_count(0)
+    assert len(questions) == 2 and questions[0].startswith('Section 001 of CI-0112 returns')
+    assert stored('in_team') == [True] * 3 and stored('cost') == [20, 20, 0]
+    # A new section starts in the team, and both views have the mark
+    page.locator('.offered_course .actions .open_form').first.click()
+    expect(box).to_be_checked()
+    box.uncheck()
+    save.click()
+    expect(page.locator('.table_view .out_of_team')).to_have_count(1)
+    page.click('.views [data-view="curriculum"]')
+    page.locator('.curriculum_view').get_by_role('tab', name='04').click()
+    expect(page.locator('.curriculum_view .box:visible .out_of_team')).to_be_visible()
+
 def test_grades_of_the_coordinator(page: Page, people, make_user, admin, course_repo):
     """ The unit gives the coordinator the permission to see grades, which another coordinator does
     not take, and they open the ones of a section that they do not teach, in tables without links
@@ -223,7 +264,7 @@ def test_section_without_professor(page: Page, admin, professor, course_repo):
     form.locator('[type="submit"]').click()
     expect(page.locator('.table_view .offered_section .section_professors')).to_have_text(
         'Without a professor')
-    expect(warning).to_contain_text('Nobody coordinates CI-0112')
+    expect(warning).to_contain_text('without a professor of CI-0112')
     page.locator('.table_view .coordinator .open_form').click()
     form.locator('[name="coordinator"]').fill('prof')
     form.locator('[role="option"]').first.click()

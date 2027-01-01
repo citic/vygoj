@@ -380,7 +380,7 @@ def add_section_of_the_unit(client, people):
     course_id = support.institution_course_id(app, 'CI-0112')
     client.login(people['admin'])
     response = client.post(f'/admin/offers/1/courses/{course_id}/sections/new', data={
-        'number': '005', 'virtuality': 'low', 'schedule': '', 'room': '',
+        'number': '005', 'virtuality': 'low', 'schedule': '', 'room': '', 'in_team': 'y',
         'professor_ids': [people['ann'].id] })
     assert response.status_code == 200, response.text
 

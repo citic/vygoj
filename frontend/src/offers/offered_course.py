@@ -60,7 +60,7 @@ class OfferedSection:
         return { 'number': section.number, 'professor_user_ids': section.professor_ids,
             'lessons': [[day, start.isoformat('minutes'), end.isoformat('minutes')]
                 for day, start, end in section.lesson_times],
-            'room': section.room, 'virtuality': section.virtuality,
+            'room': section.room, 'virtuality': section.virtuality, 'in_team': section.in_team,
             'reserved_degree_ids': [degree.id for degree in section.reserved_degrees] }
 
     @staticmethod
@@ -97,6 +97,7 @@ def new_section(offer: PlanOffer, course_id: int) -> CourseSection:
     unit, (campus, campus_code) = offer.unit, offer.unit.own_campus()
     return CourseSection(offer_id=offer.id, offered_course_id=course_id, configured=False,
         course_name=db.session.get(InstitutionCourse, course_id).section_name(),
+        in_team=True,
         # The study plans tell who enrolls by themselves in a regular section
         kind=offer.kind, self_enroll=offer.is_extracurricular,
         year=offer.year, term=offer.term, campus=campus, campus_code=campus_code,

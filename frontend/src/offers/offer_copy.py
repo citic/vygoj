@@ -69,6 +69,7 @@ class OfferCopy:
             copied.append(section)
             copy.number, copy.virtuality = section.number, section.virtuality
             copy.room, copy.lesson_times = section.room, section.lesson_times
+            copy.in_team = section.in_team
             copy.professor_ids = [user_id for user_id in section.professor_ids
                 if user_id in professor_ids]
             # Also for the degrees that no longer have the course, so the copy is not for everybody

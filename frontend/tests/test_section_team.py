@@ -412,7 +412,7 @@ def test_new_section_joins_the_team(configured, people):
         db.session.commit()
     course_id = support.institution_course_id(app, 'CI-0112')
     response = configured.post(f'/admin/offers/1/courses/{course_id}/sections/new', data={
-        'number': '005', 'virtuality': 'low', 'schedule': '', 'room': '',
+        'number': '005', 'virtuality': 'low', 'schedule': '', 'room': '', 'in_team': 'y',
         'professor_ids': [people['ann'].id] })
     assert response.status_code == 200, response.text
     assert stored('number', 'course_id', 'cost', 'configured', 'password', 'start_date')[-1] == \

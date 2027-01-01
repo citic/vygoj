@@ -25,7 +25,7 @@ TODAY = datetime.date.today()
 DAY = datetime.timedelta(days=1)
 # The columns of a file with the reservations
 HEADER = 'code\tnumber\treserved\n'
-FORM = { 'number': '1', 'virtuality': 'in_person', 'schedule': '', 'room': '' }
+FORM = { 'number': '1', 'virtuality': 'in_person', 'schedule': '', 'room': '', 'in_team': 'y' }
 # The ids of the degrees, whose study plans have the same ones
 SERVICE, ELECTRICAL, CIVIL, HISTORY = 1, 2, 3, 4
 

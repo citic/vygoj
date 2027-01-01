@@ -338,6 +338,14 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `SHARED_FIELDS`, the same in all the sections, or to `OWN_PERIOD_FIELDS`, or is of each section,
     as the password, which who coordinates only sees in a section without professors
     (`sees_password`, see "Settings of a team" in `design/readme.adoc`).
+  - `team_membership.py`: `TeamChange`, the sections that their unit takes out of the team
+    (`in_team` of `offered_section.py`, #255) or puts there again: out of it, `SectionTeam` has only
+    the section, as without a coordinator. Ask `SectionTeam`, never `find_teams()` alone, who
+    coordinates a section. `scheme_copy.py`: `SchemeCopy`, the copies of the schemes, rubrics, and
+    scales that the section shared, and `move_grades()`, which gives the grades of its tasks to
+    other components: a new table with ids of components goes there too, and log the ids
+    (`moved_components`), which `make activity` needs (see "Sections out of the team" in
+    `design/readme.adoc`).
   - `section_form.py`: `SectionForm`, the form of the settings of a section (`of_team()`), only what
     its professors decide (`SETTINGS`), with the fields that the logged user cannot change read
     only, whatever a request sends (`fix()`).

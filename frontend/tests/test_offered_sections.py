@@ -57,7 +57,7 @@ def add_url(code: str, offer_id: int = 1) -> str:
 def form(**fields) -> dict:
     """ Return the fields of the form of a section """
     return { 'number': '001', 'virtuality': 'low', 'schedule': 'K-V 17-18:50', 'room': 'Aula 102',
-        **fields }
+        'in_team': 'y', **fields }
 
 def sections() -> list:
     """ Return the offer, course, and number of the sections of the database """
@@ -96,7 +96,7 @@ def test_add_section(manager, people, units, log_events):
     assert [event['data'] for event in log_events('offered_section')] == [{ 'action': 'add',
         'section_id': 1, 'offer_id': 1, 'course_code': 'CI-0112', 'number': 1,
         'professor_user_ids': professors, 'lessons': [[2, '17:00', '18:50'], [5, '17:00', '18:50']],
-        'room': 'Aula 102', 'virtuality': 'low', 'reserved_degree_ids': [] }]
+        'room': 'Aula 102', 'virtuality': 'low', 'in_team': True, 'reserved_degree_ids': [] }]
 
 def test_edit_section(manager, people, log_events):
     """ Only what changed is logged. The professors stay in the order of the form """
@@ -180,7 +180,7 @@ def test_delete_section(manager, log_events):
     assert [event['data'] for event in log_events('offered_section')] == [{ 'action': 'delete',
         'section_id': 1, 'offer_id': 1, 'course_code': 'CI-0112', 'number': 1,
         'professor_user_ids': [], 'lessons': [[1, '09:00', '12:00']], 'room': '',
-        'virtuality': 'in_person', 'reserved_degree_ids': [] }]
+        'virtuality': 'in_person', 'in_team': True, 'reserved_degree_ids': [] }]
 
 # Offers -------------------------------------------------------------------------------------------
 
@@ -275,7 +275,7 @@ def test_curriculum_of_an_offer(manager, units, people):
     assert tabs(manager.get(url).text) == { 'CI-0112': ['C', '01', '02', '101', '[03]'],
         'MA-0291': [], 'CI-0113': ['C', '[01]'], 'OPT-': [], 'CI-0141': ['C', '[01]'] }
     # The button sends the least data of a section
-    data = { 'number': '3', 'virtuality': 'in_person' }
+    data = { 'number': '3', 'virtuality': 'in_person', 'in_team': 'y' }
     response = manager.post(add_url('CI-0112'), data=data)
     assert tabs(response.text)['CI-0112'] == ['C', '01', '02', '03', '101', '[04]']
     manager.logout()
