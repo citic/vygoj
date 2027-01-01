@@ -267,16 +267,25 @@ def read_concept_map(value, locales: list = (), requisites: list = (),
     """ Return the concept map of the given concept_map and locales of a course, linked with the
     maps of the courses that it requires, whose concepts it reassesses with the given weight by
     default, as the ones of a catalog (linked_courses()) """
-    concept_map = load_concept_map(value, locales)
-    concept_map.link(requisites, reassess_weight)
+    concept_map = load_concept_map(value, locales, reassess_weight)
+    concept_map.link(requisites)
     return concept_map
 
-def linked_courses(catalog: dict, folder: str = 'repo') -> dict:
+def linked_courses(catalog: dict, folder: str = 'repo', requisites: dict = None) -> dict:
     """ Return the valid courses of the catalog of a repo, with the files in the folder, by their
-    name, each one with its concept map linked, as the pages load it (parse_courses()), which
-    does not change the catalog """
-    return { name: parse_courses(copy.deepcopy(catalog), folder, name)[0][name]
-        for name in parse_courses(copy.deepcopy(catalog), folder)[0] }
+    name, each one with its concept map linked with the ones of the courses that it requires,
+    {name: [name]}, the nearest ones first, as the study plan gives them to the pages
+    (outlines/linked_map.py), and with its warnings. The catalog does not change """
+    found = {}
+    for name in parse_courses(copy.deepcopy(catalog), folder)[0]:
+        # A map is linked once, so each course needs the other ones as they were read
+        courses = parse_courses(copy.deepcopy(catalog), folder)[0]
+        found[name] = courses[name]
+        found[name].concept_map.link([courses[other].concept_map
+            for other in (requisites or {}).get(name, ())])
+        for code, params in found[name].concept_map.warnings:
+            found[name].add_warning(code, params)
+    return found
 
 # Errors of Ruby when the memory of asciidoctor runs out (ASCIIDOCTOR_MAX_MEMORY)
 MEMORY_ERRORS = b'failed to allocate memory\n  Use --trace to show backtrace\n'
@@ -421,6 +430,25 @@ def make_offer(unit: AcademicUnit, kind: str, year: int, term: str) -> PlanOffer
         offer.publish(True)
     return offer
 
+def default_institution() -> AcademicUnit:
+    """ Return TEST_INSTITUTION, which offers the sections of add_section() by default """
+    return db.session.scalar(db.select(AcademicUnit).filter_by(name=TEST_INSTITUTION)) \
+        or make_row(AcademicUnit, name=TEST_INSTITUTION, institution_type='private')
+
+def require_courses(app: flask.Flask, requisites: dict):
+    """ Add courses to the study plan of the sections that TEST_INSTITUTION offers, as {code:
+    (requisites, corequisites)}, as the database keeps them, e.g. { 'CI0113': ('CI0112', '') } """
+    with app.app_context():
+        unit = default_institution()
+        plan = make_offer(unit, 'regular', 2026, 'II').plan
+        for code, (needed, corequisites) in requisites.items():
+            course = InstitutionCourse.with_code(unit.id, code) or make_row(InstitutionCourse,
+                code=code, name=code, institution_id=unit.id, unit_id=unit.id)
+            db.session.add(PlanCourse(plan_id=plan.id, course_id=course.id, credits=4, term=1,
+                position=0, requisites=needed, corequisites=corequisites))
+        unit.renew_curriculum()
+        db.session.commit()
+
 def add_section(app: flask.Flask, course: str = SAMPLE_COURSE, repo_id: int = None,
         **fields) -> int:
     """ Add a section of the prepared course, in the commit of its last pull, with the given
@@ -434,9 +462,7 @@ def add_section(app: flask.Flask, course: str = SAMPLE_COURSE, repo_id: int = No
         offering_id = fields.pop('institution_id', None)
         if fields.get('unit_ids'):
             offering_id = fields['unit_ids'][0]
-        unit = AcademicUnit.find(offering_id) or db.session.scalar(
-            db.select(AcademicUnit).filter_by(name=TEST_INSTITUTION)) or make_row(AcademicUnit,
-            name=TEST_INSTITUTION, institution_type='private')
+        unit = AcademicUnit.find(offering_id) or default_institution()
         institution_id = unit.institution().id
         repo_course = next(row for row in RepoCourse.named(course)
             if repo_id in (None, row.repo_id))
@@ -720,6 +746,7 @@ def add_outline(app: flask.Flask, course_code: str, start: tuple = (None, ''), *
         outline = CourseOutline(course_id=course.id, content=content, start_year=start[0],
             start_term=start[1])
         db.session.add(outline)
+        course.unit.renew_curriculum()
         db.session.commit()
         return outline.id
 

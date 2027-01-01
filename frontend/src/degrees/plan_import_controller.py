@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from db import db
 from degrees.degree import StudyPlan
 from degrees.plan_import import PlanImport, read_courses
+from outlines.map_change import refresh_plan
 from table_file import TableFileError, is_confirmed, sent_text
 from units.unit_change import find_for_change
 from units.unit_controller import UnitController
@@ -42,6 +43,7 @@ class PlanImportController:
             flask.flash(gettext('Two courses or emphases of the file have the same name, so nothing'
                 ' was imported.'), 'error')
             return flask.redirect(page_url)
+        refresh_plan(plan)
         count = len(courses.courses_read)
         flask.flash(ngettext('%(num)d course imported.', '%(num)d courses imported.', count),
             'success')

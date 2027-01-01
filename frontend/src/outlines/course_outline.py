@@ -43,11 +43,13 @@ class CourseOutline(db.Model):
         return db.session.get(CourseOutline, outline_id) if is_id(outline_id) else None
 
     @staticmethod
-    def of_courses(course_ids: list) -> dict:
+    def of_courses(course_ids: list, with_content: bool = True) -> dict:
         """ Return the outlines of the courses, by the ids of the courses, {id: CourseOutline[]}:
-        first the one that is not published, and then from the last one that starts """
+        first the one that is not published, and then from the last one that starts. Without their
+        content, which may be large, it is read when somebody asks for it """
         outlines = { course_id: [] for course_id in course_ids }
-        for outline in db.session.scalars(db.select(CourseOutline)
+        options = () if with_content else (db.defer(CourseOutline.content),)
+        for outline in db.session.scalars(db.select(CourseOutline).options(*options)
                 .where(CourseOutline.course_id.in_(outlines))):
             outlines[outline.course_id].append(outline)
         for versions in outlines.values():
@@ -73,7 +75,7 @@ class CourseOutline(db.Model):
         """ Return the outline of each course that the curricula show on the date, as in_force(),
         or else the first one that will be """
         found = {}
-        for course_id, versions in CourseOutline.of_courses(course_ids).items():
+        for course_id, versions in CourseOutline.of_courses(course_ids, False).items():
             published = [outline for outline in versions if outline.is_published]
             outline = next((outline for outline in published if outline.start_date() <= date),
                 published[-1] if published else None)

@@ -196,6 +196,9 @@ WARNING_TEXTS = {
         'items named %(name)s'),
     'repeated_question': lazy_gettext('The question %(question)s was left out: another question of '
         'the page has its id'),
+    'replaced_concept_map': lazy_gettext('The course takes its concepts from its outline, in force '
+        'since %(start)s, so the concept_map of the repository counts only in the terms before it. '
+        'Cite the concepts of the outline, and remove concept_map once no section needs it'),
     'required_solution_tests': lazy_gettext('%(file)s: min_solution_tests is more than the '
         '%(count)s test cases that students may write, so they must write %(count)s'),
     'several_item_names': lazy_gettext('The question %(question)s was left out: an item of '
@@ -250,8 +253,6 @@ WARNING_TEXTS = {
         'have up to %(count)s items'),
     'too_many_relations': lazy_gettext('The concept map has more than %(count)s '
         'relations, so it ignored the rest'),
-    'too_many_requisites': lazy_gettext('The course requires more than %(count)s courses, '
-        'directly or through others, so its concept map ignored the ones of the rest'),
     'too_many_solution_tests': lazy_gettext('%(file)s: max_solution_tests is more than the '
         '%(count)s test cases that students may write in the judge, so they may write %(count)s'),
     'too_many_tests': lazy_gettext('The problem has more than %(count)s test cases, so nobody can '
@@ -274,14 +275,11 @@ WARNING_TEXTS = {
     'unknown_page_format': lazy_gettext('%(file)s is not AsciiDoc (.adoc), Markdown (.md), nor '
         'HTML (.html), so the page is empty'),
     'unknown_reassess': lazy_gettext('The concept map: ignored %(concept)s in reassess of '
-        '%(place)s: the maps of the courses that this one requires (prerequisites and '
-        'corequisites) do not have that concept'),
+        '%(place)s: the maps of the courses that this one requires in the study plan (requisites '
+        'and corequisites) do not have that concept'),
     'unknown_relation_concept': lazy_gettext('The concept map: ignored %(concept)s in '
         '%(field)s of %(place)s: neither the map nor the ones of the courses that this one '
         'requires have that concept'),
-    'unknown_requisite': lazy_gettext('The configuration file of the course: ignored '
-        '%(course)s in %(field)s, which must be the key of another course of the configuration '
-        'file of the repository, e.g. progra1'),
     'unknown_test': lazy_gettext('%(file)s: ignored %(test)s of tests: no input file of the tests '
         'folder has its numbers'),
     'unknown_test_fields': lazy_gettext('%(file)s: ignored the fields %(fields)s of its test '
@@ -306,7 +304,6 @@ KIND_TEXTS = {
     'attempts': lazy_gettext('an integer from 1 to 10'),
     'count': lazy_gettext('an integer from 0'),
     # MAX_CREDITS of problems/problem_config.py
-    'credits': lazy_gettext('a number from 0 to 100'),
     'default_tests': lazy_gettext('an object with the fields of the test cases of its problems in '
         'default, e.g. {"default": {"points": 10}}'),
     # DATE_PATTERN of problems/problem_config.py
@@ -348,9 +345,6 @@ KIND_TEXTS = {
     'positive_points': lazy_gettext('a number more than 0, up to 1000000'),
     # The similarity of a text field of pages/question_reader.py
     'similarity': lazy_gettext('a percentage from 1 to 100, e.g. 80%'),
-    # MAX_INFO_ITEMS of problems/problem_config.py
-    'requisites': lazy_gettext('a list of up to 32 keys of other courses of the configuration '
-        'file of the repository, e.g. [progra1]'),
     'status': lazy_gettext('"draft", or left out when the problem is finished'),
     'tests': lazy_gettext('a list of test cases or an object of settings'),
     'text': lazy_gettext('a text'),

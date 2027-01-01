@@ -19,6 +19,8 @@ from courses.student_concepts import StudentConcepts
 from courses.student_dates import dates_for
 from courses.student_sections import StudentSections
 from courses.student_tasks import StudentTasks
+from outlines.course_place import repo_place, section_place
+from outlines.linked_map import link_course
 from profiles.progress_charts import mastery_chart
 from repos.git_repo import COMMIT_PATTERN, GitError
 from repos.professor_repo import CloneError, CourseRepo
@@ -34,8 +36,8 @@ _cache_lock = threading.Lock()
 
 def empty_course(section: CourseSection) -> vyg.Course:
     """ Return the course that a section of an offer without a repo shows: only its name, and its
-    title, as the study plans tell it, without contents nor concepts, so its students have no grades
-    in them. Its repo and commit are empty """
+    title, as the study plans tell it, without contents nor concepts, also if its outline has some,
+    so its students have no grades in them. Its repo and commit are empty """
     course = vyg.Course({ 'type': 'course', 'name': section.course_name,
         'title': section.offered_course.name }, '')
     course.concept_map = ConceptMap()
@@ -46,27 +48,32 @@ class CourseController:
     version of a course: the owner of its repo and administrators the main branch of the repo, and
     its students, and the other professors of its sections, the commit of their section
     (section_controller.py) """
-    # Cache of the loaded courses, as {(id of the RepoCourse, commit): vyg.Course}, since several
-    # repos may have a course of the same name. Each gunicorn worker is a
-    # separate process with its own cache, so do not read it directly, use load_course(): the
-    # commit of the course or of the section tells when a pull or an update in another process
-    # changed it. Problems load their files later from the same commit of the clone
+    # Cache of the loaded courses, as {(id of the RepoCourse, commit, CoursePlace): vyg.Course},
+    # since several repos may have a course of the same name, and a commit has other concepts in
+    # other terms. Each gunicorn worker is a separate process with its own cache, so do not read it
+    # directly, use load_course(): the commit of the course or of the section tells when a pull or
+    # an update in another process changed it, and its place, when somebody changed a study plan or
+    # an outline. Problems load their files later from the same commit of the clone
     all_courses = {}
 
     @staticmethod
-    def load_course(repo_course: RepoCourse, section: CourseSection = None) -> vyg.Course | None:
+    def load_course(repo_course: RepoCourse, section: CourseSection = None,
+            shown_in: CourseSection = None) -> vyg.Course | None:
         """ Return the course in the last pull of the main branch of its clone, or in the commit
-        of the section, from the cache if it has it, with the commit and the repo of that version.
-        Return None if it cannot be loaded """
+        of the section, from the cache if it has it, with the commit and the repo of that version,
+        and with the concepts of its outline in the term of the section, or where its owner
+        prepares it (repo_place()). shown_in gives the last pull as that section would show it,
+        e.g. before its update. Return None if it cannot be loaded """
         commit = repo_course.commit if section is None else section.commit
-        key = (repo_course.id, commit)
+        place = section_place(section or shown_in) if section or shown_in \
+            else repo_place(repo_course)
+        key = (repo_course.id, commit, place)
         cached = CourseController.all_courses.get(key)
         if cached:
             return cached
         folder = repo_course.repo.clone().path
         try:
-            courses, _ = parse_courses(CourseRepo(folder).read_catalog(commit)[0], folder,
-                repo_course.name)
+            courses, _ = parse_courses(CourseRepo(folder).read_catalog(commit)[0], folder)
             course = courses.get(repo_course.name)
         except CloneError:
             app.logger.warning('could not read the courses of %s in %s', folder, commit)
@@ -75,6 +82,7 @@ class CourseController:
             app.logger.exception('could not read the courses of %s in %s', folder, commit)
             return None
         if course:
+            link_course(course, place, courses)
             course.commit, course.repo = commit, repo_course.repo_path()
             CourseController.cache(key, course)
         return course

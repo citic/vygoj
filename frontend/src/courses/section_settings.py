@@ -87,7 +87,9 @@ class SettingsChange:
         be loaded """
         if self.course is None:
             return empty_course(section)
-        return CourseController.load_course(self.course, self.section if self.keeps_repo else None)
+        if self.keeps_repo:
+            return CourseController.load_course(self.course, self.section)
+        return CourseController.load_course(self.course, shown_in=section)
 
     def new_period(self, section: CourseSection) -> dict:
         """ Return the values of the section that change the dates of its contents

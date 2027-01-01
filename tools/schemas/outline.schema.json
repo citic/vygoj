@@ -94,6 +94,12 @@
       "then": { "$ref": "catalog.schema.json#/$defs/include" },
       "else": { "$ref": "concepts.schema.json" }
     },
+    "reassess_weight": {
+      "description": "Weight, in the grade of the concepts of a student, of the concepts of other courses that this one reassesses, unless they set theirs: 1 by default, 0 to leave them out. The weight that they have in their course does not count.",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1000
+    },
     "notes": {
       "description": "Metadata: notes and comments for the authors. The judge ignores them.",
       "$ref": "problem.schema.json#/$defs/texts"

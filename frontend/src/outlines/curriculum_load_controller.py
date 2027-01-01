@@ -10,6 +10,7 @@ from flask_babel import gettext, ngettext
 from config_file import CURRICULUM_FILES, find
 from degrees.degree import StudyPlan
 from outlines.curriculum_file import CurriculumError, CurriculumFile
+from outlines.map_change import refresh_plan
 from outlines.curriculum_load import CurriculumLoad
 from repos.git_repo import COMMIT_PATTERN, GitError
 from repos.git_tree import GitTree
@@ -81,6 +82,7 @@ class CurriculumLoadController:
             if not is_confirmed() or load.errors:
                 return CurriculumLoadController.render(load, source, page_url)
             load.store(source.event)
+            refresh_plan(plan)
         except CurriculumError as error:
             flask.flash(str(error), 'error')
             return flask.redirect(page_url)

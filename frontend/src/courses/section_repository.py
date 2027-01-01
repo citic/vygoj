@@ -77,13 +77,13 @@ def name_error(course: RepoCourse, old_name: str) -> str:
         ' same number in the same year, term, and campus code. Choose a repository that uses the'
         ' name %(old)s.', name=course.name, old=old_name)
 
-def first_weights(course: RepoCourse, is_self_taught: bool = False) -> tuple:
-    """ Return the weights that the assessment scheme of a section starts with when it shows the
+def first_weights(course: RepoCourse, section: CourseSection) -> tuple:
+    """ Return the weights that the assessment scheme of the section starts with when it shows the
     course (default_weights()). Nobody assesses the concepts of a section without professors, so
     only its exercises weigh """
-    if is_self_taught:
+    if section.is_self_taught:
         return default_weights(has_concepts=False)
-    version = CourseController.load_course(course)
+    version = CourseController.load_course(course, shown_in=section)
     return default_weights(bool(version and course_counts(version)['concepts']))
 
 def show_repo(section: CourseSection, course: RepoCourse | None, commit: str | None):
@@ -92,7 +92,7 @@ def show_repo(section: CourseSection, course: RepoCourse | None, commit: str | N
     section.course, section.commit = course, commit
     # A new section has no id yet
     if course is not None and section.assessment_scheme.owner_section is section:
-        section.assessment_scheme.weigh_catalog(first_weights(course, section.is_self_taught))
+        section.assessment_scheme.weigh_catalog(first_weights(course, section))
 
 class RepoChanges(typing.NamedTuple):
     """ What the students of a section would lose with another repo """

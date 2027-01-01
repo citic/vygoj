@@ -11,7 +11,7 @@
   "additionalProperties": { "$ref": "#/$defs/topic" },
   "$defs": {
     "reassess": {
-      "description": "Concepts of the courses that this one requires (its prerequisites and corequisites) that it assesses again, in this topic: codes, or objects with a code and its fields, e.g. [loop, {condition: {weight: 0.5}}].",
+      "description": "Concepts of the courses that this one requires (its requisites and corequisites in the study plan) that it assesses again, in this topic: codes, or objects with a code and its fields, e.g. [loop, {condition: {weight: 0.5}}].",
       "type": "array",
       "items": {
         "oneOf": [

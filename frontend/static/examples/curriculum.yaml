@@ -60,5 +60,8 @@ courses:
         objectives: [test]
         concepts:
           unit_test: {es: Prueba de unidad, en: Unit test}
+    # A topic may assess again concepts of the courses that it requires, e.g. reassess: [loop], with
+    # this weight in the grade of the concepts, 1 by default
+    reassess_weight: 0.5
     references:
       - "Stroustrup, B. (2013). *The C++ Programming Language*. 4th ed. Addison-Wesley."

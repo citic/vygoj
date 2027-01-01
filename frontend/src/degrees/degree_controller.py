@@ -14,6 +14,7 @@ from degrees.plan_course import copy_courses, course_counts, delete_unused_cours
 from degrees.unit_degree import next_plan, unit_degree, with_unit_degrees
 from offers.plan_offer import offers_of
 from students.plan_student import student_counts
+from outlines.map_change import refresh_plan
 from units.academic_unit import AcademicUnit
 from units.unit_change import changed_values, find_for_change, refuse, refuse_form
 from units.unit_viewer import UnitViewer
@@ -144,6 +145,9 @@ class DegreeController:
                     **added.values(), **(origin if added is item else {}))
         elif changes := changed_values(old_values, item.values()):
             DegreeController.log(item, 'update', changes=changes)
+            # Another plan may rule its courses now
+            if isinstance(item, StudyPlan) and changes.keys() & { 'start_year', 'start_term' }:
+                refresh_plan(item)
         return flask.render_template('degrees.html', it=degree_tab(UnitViewer(item.unit)))
 
     @staticmethod

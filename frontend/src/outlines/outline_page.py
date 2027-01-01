@@ -8,10 +8,7 @@ from flask_babel import get_locale
 from markupsafe import Markup
 
 from content.rich_text import rich_html
-from courses.concept_map import ConceptMap, load_concept_map, localized
-from db import db
-from degrees.degree import Degree, StudyPlan
-from degrees.plan_course import PlanCourse
+from courses.concept_map import ConceptMap, localized
 from outlines.outline_content import HOUR_KINDS, topic_objectives
 
 @dataclasses.dataclass
@@ -30,14 +27,10 @@ class ContentRow:
 class OutlineText:
     """ The content of an outline in the language of the user, or else in its main one """
 
-    def __init__(self, content: dict, concept_map: ConceptMap | None = None):
-        """ concept_map is the one of the content, if it is already read and linked """
-        self.content = content
-        if concept_map is None:
-            concept_map = load_concept_map(content.get('concept_map'), content['locales'])
-            # It finds the names of the concepts
-            concept_map.link()
-        self.map = concept_map
+    def __init__(self, content: dict, concept_map: ConceptMap):
+        """ concept_map is the one of the content, linked with the ones of the courses that it
+        requires (linked_outline_map() of outlines/linked_map.py) """
+        self.content, self.map = content, concept_map
         self.language = str(get_locale())
 
     @property
@@ -110,12 +103,3 @@ class OutlineText:
         """ Return the codes of the concepts of the topic, the ones that it reassesses first,
         whether its map is linked or not """
         return list(dict.fromkeys([*topic.reassess, *topic.concepts]))
-
-def plan_items_of(course_id: int) -> list:
-    """ Return the places of the course in the study plans (PlanCourse), first the ones in force,
-    the ones of careers, and the last ones """
-    items = db.session.scalars(db.select(PlanCourse).join(StudyPlan).join(Degree)
-        .where(PlanCourse.course_id == course_id)).all()
-    return sorted(items, key=lambda item: (item.plan.has_started(), item.plan.is_career,
-        item.plan.start_date() is not None and item.plan.start_date().toordinal(), -item.id),
-        reverse=True)

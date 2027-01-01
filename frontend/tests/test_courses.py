@@ -243,7 +243,7 @@ def counted_points() -> tuple:
     loading its problems, and its problems loaded as their pages load them """
     with app.test_request_context():
         MaterialCache.clear()
-        course = CourseController.load_course(repo_course())
+        course = CourseController.load_course(RepoCourse.named(support.SAMPLE_COURSE)[0])
         points = points_of(CourseController.material_values(course))
         problems = [problem for _, problem in list_materials(course.contents)
             if problem.type == "problem"]

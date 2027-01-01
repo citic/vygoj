@@ -12,12 +12,15 @@ def find_for_change(model: type, item_id: int) -> tuple:
     unit the user may change the professors and degrees of, and the access of the user, or stop the
     request with 404 if it does not exist, or with 403 if the user may not change it. The units are
     locked before (UnitAccess.for_change()), so two changes at once never share a code, leave two
-    base units, nor exceed the limits """
+    base units, nor exceed the limits. A change of a degree, of a plan, or of its courses renews the
+    curriculum of the institution, so the courses take their concepts and requisites again """
     access = UnitAccess.for_change()
     item = model.find(item_id)
     if item is None:
         flask.abort(404)
     access.require(access.may_add(item if isinstance(item, AcademicUnit) else item.unit))
+    if getattr(model, 'RULES_COURSES', False):
+        item.unit.renew_curriculum()
     return item, access
 
 def refuse(errors: dict):

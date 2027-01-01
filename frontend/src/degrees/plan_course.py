@@ -77,6 +77,8 @@ class PlanCourse(db.Model):
     course is once in each emphasis, so it may be again in the plan, with other values, in others
     """
     __tablename__ = 'plan_courses'
+    # As the ones of a degree (degrees/degree.py)
+    RULES_COURSES = True
     __table_args__ = (
         db.CheckConstraint("(course_id IS NULL) = (slot_code <> '')",
             name='plan_courses_slot_code_check'),

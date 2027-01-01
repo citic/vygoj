@@ -17,6 +17,7 @@ from outlines.curriculum_file import (FILE_FIELDS, MAX_INCLUDES, NOTE_FIELDS, PL
 from outlines.outline_content import (HOUR_KINDS, MAX_DESCRIPTION_LENGTH, MAX_HOURS,
     MAX_OBJECTIVE_LENGTH, MAX_OBJECTIVES, MAX_REFERENCE_LENGTH, MAX_REFERENCES, OUTLINE_FIELDS,
     outline_warnings, read_content)
+from problems.problem_config import MAX_WEIGHT
 
 app = conftest.app
 EXAMPLE = os.path.join(os.path.dirname(conftest.SOURCE_FOLDER), 'static', 'examples',
@@ -33,7 +34,8 @@ VALID_FIELDS = [
     ('objectives', { 'reuse': TEXT, 'test-1': 'Probar' }), ('references', [TEXT, 'Un libro']),
     ('references', ['x' * MAX_REFERENCE_LENGTH] * MAX_REFERENCES),
     ('objectives', { f'o{number}': 'x' for number in range(MAX_OBJECTIVES) }),
-    ('concept_map', { 'io': { 'objectives': ['reuse'], 'concepts': { 'stdin': TEXT } } })]
+    ('concept_map', { 'io': { 'objectives': ['reuse'], 'concepts': { 'stdin': TEXT } } }),
+    ('reassess_weight', 0), ('reassess_weight', 0.5), ('reassess_weight', MAX_WEIGHT)]
 INVALID_FIELDS = [
     ('hours', 5), ('hours', {}), ('hours', { 'theory': -1 }),
     ('hours', { 'theory': MAX_HOURS + 1 }),
@@ -86,6 +88,7 @@ def test_schemas():
     assert properties['emphases']['oneOf'][0]['maxItems'] == MAX_EMPHASES
     assert properties['objectives']['maxProperties'] == MAX_OBJECTIVES
     assert properties['references']['maxItems'] == MAX_REFERENCES
+    assert properties['reassess_weight']['maximum'] == MAX_WEIGHT
     for name, length in (('description', MAX_DESCRIPTION_LENGTH),
             ('objective', MAX_OBJECTIVE_LENGTH), ('reference', MAX_REFERENCE_LENGTH)):
         assert definitions[f'{name}_text']['maxLength'] == length

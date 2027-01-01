@@ -124,7 +124,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     the section of their solutions and grades (`find_course_version()`: the one of their section, or
     `NO_SECTION_CODE`; `course_view()` decides both without loading the course, and
     `section_code_of()` gives the code for the activity log), and caches each version by the row of
-    its repo and commit, read from that commit of the clone (`CourseRepo.read_catalog()`), with its
+    its repo, its commit, and the place where it is taught (`outlines/course_place.py`), which gives
+    its concepts, read from that commit of the clone (`CourseRepo.read_catalog()`), with its
     commit and repo in the `commit` and `repo` of the `vyg.Course`. The course page
     (`get_course()`) has the grade of the user in their section in its summary (`grade_of()`, by the assessment scheme of the
     section, also in the card of the course in the home page, `course_grade()` of `home_page.py`),
@@ -161,10 +162,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     (`check_media_url()`). A change of the fields of the catalog changes
     `tools/schemas/course.schema.json` too, and one of its includes
     `tools/schemas/catalog.schema.json` (`tests/test_schemas.py`). It reads the concept maps of
-    all the courses (`parse_course()`), and then links only the one of the course that a page
-    loads (`linked`) with the ones of the courses that it requires (`find_requisites()`,
-    `link_concept_map()`); a pull links none, since the linked maps of a catalog with thousands of
-    courses would take gigabytes.
+    all the courses (`parse_course()`) and links none, since the linked maps of a catalog with
+    thousands of courses would take gigabytes: `load_course()` links the one of its course. The
+    credits and requisites of a course are in the study plans, never in the catalog.
   - `course_section.py`: the sections of the courses: `CourseSection` (`course_sections` table:
     duration, weeks, optional year, term, dates, who offers it (`section_unit.py`), campus and its
     code, number, modality, enrollment methods and password, cost, the commit that it shows, and its
@@ -609,9 +609,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     its texts in the locales of the course (`in_locales()`), shown in the language of the user or
     else in its main locale (`text()`), whose warnings `parse_courses()` keeps in the course, in
     the `concept_map` of the `vyg.Course`; `ConceptMap.link()`, which completes it with the maps
-    of the courses that it requires (#227): `concepts` has only the ones that the course assesses,
-    the ones that it defines and the ones that its topics reassess, and `known` also the other
-    ones of those courses, which its materials may cite; `ConceptMap.prerequisites()`, the
+    of the courses that it requires (#227, `outlines/linked_map.py`): `concepts` has only the ones
+    that the course assesses, the ones that it defines and the ones that its topics reassess, and
+    `known` also the other ones of those courses, which its materials may cite; `ConceptMap.prerequisites()`, the
     concepts that one depends on, also through the ones more general than it; `assessed_in`, the
     required courses that assess each concept that it takes from them; and the concepts of
     problems and pages,
@@ -1053,6 +1053,14 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `curriculum_load_controller.py`: `CurriculumLoadController`, which shows it first
     (`templates/curriculum_load.html`) and stores it when the user confirms (see "Load of a
     curriculum" in `design/readme.adoc`).
+  - `linked_map.py`: `link_course()`, the concept map of a course in the sections: the one of the
+    outline in force in their term, or else the one of its repo, linked with the ones of the courses
+    that its study plan requires (`required_courses()`). `course_place.py`: `CoursePlace`, the course
+    of the institution and the date that give them. `map_change.py`: `OutlineChange`, which stops a
+    publication that would take assessed concepts from a section, and `refresh_grades()`. Call it
+    after the commit of a change of the requisites, and `renew_curriculum()` of the institution in
+    the transaction of any change of its plans or outlines out of `find_for_change()`, or the workers
+    keep the old concepts (see "Concepts of the outlines" in `design/readme.adoc`).
 - `src/students/`: package with the students of the degrees (#256, imported as
   `students.plan_student`...), see "Students of the degrees" in `design/readme.adoc`. Their student
   codes, names, and emails are personal data: only who manages the unit sees them, and never log

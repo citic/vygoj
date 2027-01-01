@@ -26,8 +26,8 @@ a section assesses them. Texts are a string, the same in every language, or one 
 locales of the course if it has them, whose first one is the language of the texts that lack the one
 of the user (localized(), ConceptMap.text()).
 
-A course may require others of its catalog (its prerequisites and corequisites, found by
-courses/repo_course.py). Their concepts are known in it: its materials cite them, and its concepts
+A course may require others, the requisites and corequisites that its study plan tells
+(outlines/linked_map.py). Their concepts are known in it: its materials cite them, and its concepts
 relate to them, but it assesses only the ones that it defines and the ones of reassess. So a map is
 read (load_concept_map()), and then linked with the ones of the courses that it requires
 (ConceptMap.link()), which finds the concepts of reassess and of the relations wherever they are
@@ -208,6 +208,8 @@ class ConceptMap: # pylint: disable=too-many-instance-attributes
         # texts that lack the one of the user (FALLBACK_LANGUAGE without them), str[]
         self.locales = list(locales)
         self.fallback = self.locales[0] if self.locales else FALLBACK_LANGUAGE
+        # Weight of the concepts of other courses that it reassesses, unless they set theirs
+        self.reassess_weight = 1
         # Topics of the first level, in their order, Topic[]
         self.topics = []
         # Concepts that the map defines, by their code, {code: Concept}, and the relations that it
@@ -327,11 +329,10 @@ class ConceptMap: # pylint: disable=too-many-instance-attributes
         else:
             self._hidden_warnings += 1
 
-    def link(self, requisites: list = (), reassess_weight: int | float = 1):
+    def link(self, requisites: list = ()):
         """ Complete the map, after it was read, with the maps of the courses that its course
         requires, the nearest ones first, which were read too, linked or not: find the concepts
-        that its materials may cite, the ones that its topics reassess, with the given weight if
-        they do not set theirs, and the concepts of the relations, whatever the order in which
+        that its materials may cite, the ones that its topics reassess, and the concepts of the relations, whatever the order in which
         they were defined. It must be called once """
         self.known = dict(self.defined)
         for other in requisites:
@@ -341,7 +342,7 @@ class ConceptMap: # pylint: disable=too-many-instance-attributes
                 else:
                     self.known[code] = concept
         self.link_courses(requisites)
-        self.link_concepts(reassess_weight)
+        self.link_concepts()
         self.link_relations(requisites)
         if self._hidden_warnings:
             self.warnings.append(('more_concept_map_warnings', {'count': self._hidden_warnings}))
@@ -363,9 +364,9 @@ class ConceptMap: # pylint: disable=too-many-instance-attributes
                 if code in self.assessed_in:
                     self.assessed_in[code] += (other.course,)
 
-    def link_concepts(self, reassess_weight: int | float):
+    def link_concepts(self):
         """ Find the concepts that the course assesses: the known ones that each topic reassesses,
-        as concepts of the topic with their weight, or else the given one, and the ones that it
+        as concepts of the topic with their weight, or else reassess_weight, and the ones that it
         defines. A concept of reassess that the map defines, or that is not known, or beyond
         MAX_CONCEPTS, is skipped with a warning """
         room = MAX_CONCEPTS - len(self.defined)
@@ -382,7 +383,7 @@ class ConceptMap: # pylint: disable=too-many-instance-attributes
                 else:
                     room -= 1
                     again[code] = dataclasses.replace(self.known[code], topic=topic.code,
-                        weight=reassess_weight if weight is None else weight)
+                        weight=self.reassess_weight if weight is None else weight)
             self.concepts.update(again)
             self.concepts.update({ code: self.defined[code] for code in topic.concepts })
             topic.concepts = [*again, *topic.concepts]
@@ -634,13 +635,16 @@ class MapReader:
                     return
                 self.map.declared.append(Relation(code, kind, target))
 
-def load_concept_map(value, locales: list = ()) -> ConceptMap:
+def load_concept_map(value, locales: list = (),
+        reassess_weight: int | float = 1) -> ConceptMap:
     """ Return the concept map of the concept_map of the entry of a course in the catalog, whose
-    texts are in the given locales of the course (none: any language), with the warnings of what it
+    texts are in the given locales of the course (none: any language), and which reassesses the
+    concepts of other courses with the given weight by default, with the warnings of what it
     skipped, to link it with the ones of the courses that it requires (ConceptMap.link()): an empty
     map without it, with a value that is not an object, or with the error of an include that could
     not be used (courses/course_config.py) """
     concept_map = ConceptMap(locales)
+    concept_map.reassess_weight = reassess_weight
     if isinstance(value, ConfigError):
         concept_map.warn('concept_map_include', file=value.params['file'], reason=value.code)
     elif isinstance(value, dict):

@@ -16,6 +16,7 @@ from degrees.plan_course_form import PlanCourseForm
 from degrees.requisites import rename_requisite
 from degrees.service_courses import may_have, service_units
 from forms import clean_line
+from outlines.map_change import refresh_grades
 from units.academic_unit import MAX_NAME_LENGTH, AcademicUnit
 from units.unit_access import UnitAccess
 from units.unit_change import changed_values, find_for_change, refuse, refuse_form
@@ -87,11 +88,14 @@ class CurriculumController:
         """ Delete the course of the given id from its plan """
         item, _ = find_for_change(PlanCourse, item_id)
         curriculum, plan, values = Curriculum.chosen(item.plan), item.plan, item.values()
+        course_id = item.course_id
         db.session.delete(item)
         delete_unused_courses(plan.degree.institution_id)
         db.session.commit()
         log_event('plan_course', { 'action': 'delete', 'plan_course_id': item_id,
             'plan_id': plan.id, **values })
+        if values['requisites'] or values['corequisites']:
+            refresh_grades(plan.degree.institution_id, [course_id] if course_id else [])
         return Curriculum(plan, curriculum.emphasis).answer()
 
     @staticmethod
@@ -123,9 +127,12 @@ class CurriculumController:
         if is_new:
             log_event('plan_course', { 'action': 'add', 'plan_course_id': item.id,
                 'plan_id': plan.id, **item.values() })
+            changes = { name: value for name, value in item.values().items() if value }
         elif changes := changed_values(old_values, item.values()):
             log_event('plan_course', { 'action': 'update', 'plan_course_id': item.id,
                 'changes': changes })
+        if item.course_id and changes.keys() & { 'code', 'requisites', 'corequisites' }:
+            refresh_grades(plan.degree.institution_id, [item.course_id])
         return Curriculum(plan, curriculum.emphasis).answer()
 
     @staticmethod

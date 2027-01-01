@@ -15,7 +15,6 @@ coordinate it in different terms: they are the same course for its students, bec
 never share their code, whatever repo they show (CourseSection), so the work of their students never
 mixes. See "A course in several repositories" in design/readme.adoc """
 
-import collections
 import datetime
 import os
 
@@ -35,14 +34,6 @@ from repos.student_repo import NAME_PATTERN
 # Names that a message tells, and courses that a pull reports, so a repo with many of them cannot
 # make a large state of its job
 MAX_REPORTED_NAMES = 20
-
-# Fields of the entry of a course with the courses that it requires, by their keys in the catalog:
-# the ones that students pass before it, and the ones that they take before it or with it. Both
-# make their concepts known in the course
-REQUISITE_FIELDS = ('prerequisites', 'corequisites')
-# Most courses that a course requires, directly or through others, whose concept maps are linked
-# with its own, so a catalog with many courses does not take the time or the memory of a worker
-MAX_REQUISITES = 32
 
 def reported_names(names: list) -> str:
     """ Return the names for a message, up to MAX_REPORTED_NAMES """
@@ -201,41 +192,6 @@ def read_locales(value, course: vyg.Course) -> list:
         course.add_warning('invalid_locales', {'count': MAX_LANGUAGES})
         return []
 
-def find_requisites(key: str, catalog: dict, courses: dict) -> list:
-    """ Return the keys of the courses that the one of the given key requires, directly or through
-    others, among the given ones ({key: vyg.Course}): the nearest ones first, once each, so courses
-    may require each other, and never itself. The course gets a warning for the professor for each
-    key of its own that is not another of those courses, and one if it requires more than
-    MAX_REQUISITES courses, without the rest """
-    course = courses[key]
-    for field in REQUISITE_FIELDS:
-        for other in catalog[key].get(field, []):
-            if other == key or other not in courses:
-                course.add_warning('unknown_requisite', {'field': field, 'course': other})
-    # A dictionary keeps the order of its keys
-    found, pending = {key: None}, collections.deque([key])
-    while pending:
-        entry = catalog[pending.popleft()]
-        for other in [other for field in REQUISITE_FIELDS for other in entry.get(field, [])]:
-            if other not in courses or other in found:
-                continue
-            if len(found) > MAX_REQUISITES:
-                course.add_warning('too_many_requisites', {'count': MAX_REQUISITES})
-                return list(found)[1:]
-            found[other] = None
-            pending.append(other)
-    return list(found)[1:]
-
-def link_concept_map(key: str, catalog: dict, courses: dict):
-    """ Link the concept map of the course of the given key, already read as the ones of the other
-    given courses ({key: vyg.Course}), with the ones of the courses that it requires, and add its
-    warnings to the course, so its problems show them """
-    course = courses[key]
-    requisites = [courses[other].concept_map for other in find_requisites(key, catalog, courses)]
-    course.concept_map.link(requisites, catalog[key].get('reassess_weight', 1))
-    for code, params in course.concept_map.warnings:
-        course.add_warning(code, params)
-
 def parse_course(key: str, contents: dict, folder: str) -> vyg.Course:
     """ Return the course of an entry of the catalog of a repo, by its key, with the files in the
     folder. The fields that the entries of the course and its sections set for their problems and
@@ -243,24 +199,24 @@ def parse_course(key: str, contents: dict, folder: str) -> vyg.Course:
     the professor in the materials inside them, and so are the locales of the course
     (read_locales()) and its concept map (courses/concept_map.py), whose texts are in those
     locales. The map is read, but not linked yet with the ones of other courses
-    (link_concept_map()). Raise an exception if the contents are not a valid tree of materials """
+    (outlines/linked_map.py). Raise an exception if the contents are not a valid tree of materials """
     warnings = check_course_defaults(contents)
     course = vyg.Course(contents, folder)
     add_warnings(course, warnings)
     course.locales = read_locales(contents.get('locales'), course)
-    course.concept_map = load_concept_map(contents.get('concept_map'), course.locales)
+    course.concept_map = load_concept_map(contents.get('concept_map'), course.locales,
+        contents.get('reassess_weight', 1))
     course.concept_map.course = CourseName(course.name, course.title, str(key))
     return course
 
-def parse_courses(catalog: dict, folder: str, linked: str = None) -> tuple:
+def parse_courses(catalog: dict, folder: str) -> tuple:
     """ Return the valid courses of the catalog of a repo (the object of its configuration file),
     with the files in the folder, as {name: vyg.Course}, and the number of courses that are not
     valid: their contents are not a valid tree of materials (parse_course()), or their names are
-    not valid or repeated. Only the concept map of the course of the linked name, if any, is linked
-    with the ones of the courses that it requires, which may be later in the catalog: a linked map
-    takes memory for the concepts of all of them, and a catalog may have thousands of courses. The
-    maps of the other courses know no concepts, so do not show those courses """
-    courses, names, invalid = {}, set(), 0
+    not valid or repeated. Their concept maps know no concepts until CourseController.load_course()
+    links the one of the course that a page shows: a linked map takes memory for the concepts of all
+    the courses that it requires, and a catalog may have thousands of courses """
+    courses, invalid = {}, 0
     for key, contents in catalog.items():
         try:
             course = parse_course(key, contents, folder)
@@ -270,15 +226,11 @@ def parse_courses(catalog: dict, folder: str, linked: str = None) -> tuple:
             invalid += 1
             continue
         if (not isinstance(course.name, str) or not NAME_PATTERN.fullmatch(course.name)
-                or course.name in names):
+                or course.name in courses):
             invalid += 1
             continue
-        names.add(course.name)
-        courses[key] = course
-    for key, course in courses.items():
-        if course.name == linked:
-            link_concept_map(key, catalog, courses)
-    return { course.name: course for course in courses.values() }, invalid
+        courses[course.name] = course
+    return courses, invalid
 
 def sync_courses(repo: ProfessorRepo, names: list, commit: str):
     """ Make the courses of the repo be the ones of the given names, found in its commit: new

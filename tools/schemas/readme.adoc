@@ -160,16 +160,13 @@ The entries of the catalog have the fields of the table, whose statuses are the 
 |`languages` |course, section, problem |list of texts |[blue]#supported# |Languages by extension or name, as `languages` in <<problem>>, which replace the ones of the course and of the outer sections. They restrict the problems inside: one that restricts its languages too gets the ones in common. Without any, the problems have every language of VygOJ.
 |`media_url` |all |text |[blue]#supported# |Address of the folder of a media server with the videos, audio, and images of the statements and pages that are not in the repo ({issues}/215[#215]): an `https://` address, which replaces the ones of the course and of the outer sections, or a path, which is joined to them, with a final `/` or without it. E.g. in a section with `media_url: week1` of a course with `media_url: https://media.example.edu/progra1`, `video::cursor.mp4[]` plays the file `cursor.mp4` of the folder of its page or problem, or else `https://media.example.edu/progra1/week1/cursor.mp4`. The administrator of the judge must allow the server. A course has an `https://` address. The judge ignores a value that is not valid, with a warning for the professor.
 |`contents` |course, section |list of objects |[blue]#supported# |Materials of the course or section, in their order.
-|`concept_map` |course |object |[blue]#supported# |The concepts that the students of the course learn, in a tree of topics, and the relations between them, or an include of the file that has them, e.g. `{include: courses/progra1-concepts.yaml}` (<<concept_map>>, {issues}/228[#228]).
-|`prerequisites` |course |list of texts |[blue]#supported# |The courses that students pass before this one, up to 32, by their keys in the catalog (`progra1`, not `CI0112`). The course knows their concepts: it may cite, relate to, and reassess them (<<requisites>>, {issues}/227[#227]). The judge ignores a key that the catalog does not have, with a warning for the professor. It does not check whether a student passed them.
-|`corequisites` |course |list of texts |[blue]#supported# |The courses that students take before this one or with it, as `prerequisites`. Two courses may be corequisites of each other.
+|`concept_map` |course |object |[blue]#supported# |The concepts that the students of the course learn, in a tree of topics, and the relations between them, or an include of the file that has them, e.g. `{include: courses/progra1-concepts.yaml}` (<<concept_map>>, {issues}/228[#228]). It only counts while the course has no outline with contents: the one of the outline that is in force in the term of a section takes its place, with a warning for the professor (<<curriculum>>, {issues}/262[#262]).
 |`reassess_weight` |course |number |[blue]#supported# |Weight of the concepts of other courses that the course reassesses, from 0 to 1000, for the ones that do not set their own (<<requisites>>): 1 by default.
 |`concepts` |problem, page |list of texts |[blue]#supported# |Codes of the concepts of the concept map that the material practices or teaches, e.g. `[loop, condition]`, as `concepts` in <<problem>>. The ones of a problem are joined with the ones of its configuration file, and the ones of a page with the `:concepts:` attribute of its file in AsciiDoc, e.g. `:concepts: loop, condition`.
 |`folder` |section, problem |text |[blue]#supported# |Folder of the section or problem, relative to the folder of the section that holds it, or to the root of the repo. Required in a problem.
 |`file` |page |text |[blue]#supported# |File of the page, `.adoc`, `.md`, or `.html`, relative to the folder of the section that holds it, or to the root of the repo, e.g. `_lessons/file_concept.adoc`. Its folder is the folder of the page. Required.
 |`time_unit` |course |text |[blue]#supported# |The unit of the `start` and `finish` of the materials of the course: `week` (the default) or `day`.
 |`duration` |course |integer |[blue]#supported# |How many of those units the course is planned for, e.g. `16`, up to 1000. The judge fits them to the weeks of each section, e.g. to a summer course of 8 weeks. Without it, each unit takes its real time.
-|`credits` |course |number |[blue]#supported# |Credits of the course in its institution, from 0 to 100, e.g. `4`, for the academic record in the résumé of its students ({issues}/241[#241]).
 |`start`, `finish` |section, problem, page |integer or text |[blue]#supported# |The week (or day) of each section when the material opens and closes, from 1 to 1000, or a day of a week: `mon`, `tue`, `wed`, `thu`, `fri`, `sat`, or `sun`. A material opens at the beginning of what `start` names, and closes at the end of what `finish` names: `start: 3` opens the first day of the week 3 at 00:00, `finish: 4` closes the last day of the week 4 (e.g. on Saturday) at 23:59, and `finish: 4 wed` closes the Wednesday of the week 4 at 23:59. A course whose `time_unit` is `day` has no weekdays. A material without them takes the ones of the nearest section that contains it, or else it is always open. The deadline of a section itself is the latest one of its problems and pages with questions. The configuration file of a problem cannot set them.
 |`overdue_policy` |section, problem, page |text |[blue]#supported#; [darkorange]#pending# `half`, {issues}/233[#233] |What students can do with the material after its `finish`: `hidden`, nothing, since they cannot open it anymore, `disabled` (the default), read it and what they sent, but not run, save, nor answer it, or `half`, solve it for half of its points, which the judge takes as `disabled` for now. The one of the nearest section that contains it by default.
 |`weight` |problem, page |number |[blue]#supported# |Weight of the problem or page in the grade of the exercises of the course, as in <<problem>>: the points of its test cases or questions by default. The judge ignores one that is not a number from 0 to 1000, with a warning for the professor.
@@ -188,7 +185,7 @@ The entries of the catalog have the fields of the table, whose statuses are the 
 * A course has `type: course`, which the judge does not check, and its materials one of the six types: the judge skips a course with another type in its contents.
 * `name` matches `[A-Za-z0-9_+-]{1,64}` in every material. The judge skips a course with another name, and warns the professor of a problem with another one, which students cannot run.
 * `tests` of a course or section has only `default`, with the fields of the test cases whose scope has `course` in <<problem>>; the judge skips the others with a warning. The entry of a problem has no `tests`, which would make the judge skip the course.
-* `prerequisites` and `corequisites` do not repeat a key, and `concept_map` has the include or the topics, never both.
+* `concept_map` has the include or the topics, never both.
 * An `include` is a path inside the repo without `..` nor a final `/`, of a `.json` or `.yaml` file. The judge also accepts paths that go back inside the repo, such as `courses/../progra1.yaml`.
 
 For example, in YAML:
@@ -268,7 +265,7 @@ Problems and pages cite in `concepts` only the concepts that they practice or te
 [[requisites]]
 ==== Concepts of other courses
 
-A course that requires others (`prerequisites`, `corequisites`) knows their concepts, and also the ones of the courses that these require ({issues}/227[#227]). For example, _Programación II_, which requires the course of the map above:
+A course knows the concepts of the courses that it requires, and also the ones of the courses that these require ({issues}/227[#227]). The files of the courses do not tell which ones they are: VygOJ takes them from the requisites and corequisites of the study plan that the academic unit keeps ({issues}/262[#262]). The map of each one is the one of its outline, or else the one of the course with its `name` in the same repo. For example, _Programación II_, which requires the course of the map above in its study plan:
 
 [source,yaml]
 ----
@@ -277,8 +274,7 @@ type: course
 name: CI0113
 title: Programación II
 locales: [es, en]
-prerequisites: [progra1]        # its key in vygoj.yaml
-reassess_weight: 0.5            # weight of the concepts of progra1 that it reassesses
+reassess_weight: 0.5            # weight of the concepts of CI0112 that it reassesses
 concept_map:
   include: courses/progra2-concepts.yaml
 contents:
@@ -344,6 +340,7 @@ A course has its place in the plan and its outline. Only `code` is required: the
 |`objectives` |The specific objectives by their codes, in their order, up to 50.
 |`references` |The list of bibliographic references, in Markdown, up to 100.
 |`concept_map` |The contents: a concept map (<<concept_map>>), or the include of its file. Each topic tells in `objectives` the codes of the ones that it contributes to, or else it has the ones of the topic that contains it. A topic without objectives, and an objective without topics, are warnings when the file is loaded.
+|`reassess_weight` |The weight of the concepts of the courses that it requires that its topics reassess (<<requisites>>), from 0 to 1000, 1 by default.
 |===
 
 The texts are the same in every language, or one per language, as the ones of a concept map.

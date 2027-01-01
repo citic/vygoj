@@ -11,6 +11,8 @@ from flask_babel import gettext
 from courses.course_controller import CourseController
 from courses.course_section import CourseSection, Enrollment, section_code
 from courses.section_assistant import SectionAssistant
+from courses.section_calendar import today
+from outlines.linked_map import plan_items_of
 from resumes.resume import entry_order
 from users import Progress
 
@@ -22,6 +24,8 @@ class CourseRecord(typing.NamedTuple):
     # The grade of the student in the section (grade_summary() of courses/section_grade.py), only
     # once it ended, since the grade changes until then. VygOJ has no final grades yet (#242)
     grade: dict | None = None
+    # The credits of the course in its study plan, or None if the plan tells none
+    credits: int | None = None
 
     def ended(self) -> bool:
         """ Return whether the lessons of the section ended. One without an end date never does """
@@ -37,24 +41,39 @@ def newest_first(sections: list) -> list:
             section.start_date or first_day, section.term, section.id)
     return sorted(sections, key=order, reverse=True)
 
+def credits_of(sections: list) -> dict:
+    """ Return the credits of the courses of the sections, {section id: credits}: the ones of the
+    study plan whose unit offers the section, or else of the plan in force that has the course. The
+    courses out of the plans, and the ones that show no credits, have None """
+    items = plan_items_of(list({ section.offered_course_id for section in sections }), today())
+    found = {}
+    for section in sections:
+        places = items[section.offered_course_id]
+        item = next((item for item in places if item.plan_id == section.offer.plan_id),
+            next(iter(places), None))
+        found[section.id] = item.credits if item and item.shows_credits else None
+    return found
+
 def section_records(sections: list) -> list:
     """ Return the sections, the newest first, with their versions of their courses, without grades
     (CourseRecord) """
-    return [CourseRecord(section, CourseController.section_course(section))
-        for section in newest_first(sections)]
+    course_credits = credits_of(sections)
+    return [CourseRecord(section, CourseController.section_course(section),
+        credits=course_credits[section.id]) for section in newest_first(sections)]
 
 def courses_taken(user_id: int) -> list:
     """ Return the academic record of the user: the courses where they are enrolled, the newest
     first, with their grade in the ones that ended (CourseRecord) """
-    records = []
-    for section in newest_first(Enrollment.sections_of(user_id)):
+    records, sections = [], newest_first(Enrollment.sections_of(user_id))
+    course_credits = credits_of(sections)
+    for section in sections:
         course = CourseController.section_course(section)
         grade = None
         if course and section.has_ended():
             code = section_code(section)
             grades = Progress.of_users(course.name, code, [user_id]).get(user_id, {})
             grade = CourseController.grade_of(course, section, code, grades, user_id)[2]
-        records.append(CourseRecord(section, course, grade))
+        records.append(CourseRecord(section, course, grade, course_credits[section.id]))
     return records
 
 def courses_taught(user_id: int) -> list:

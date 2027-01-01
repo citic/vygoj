@@ -8,6 +8,7 @@ staff role, which nobody else has (update_staff()). A unit may have a website an
 "Academic units" in design/readme.adoc """
 
 import collections
+import secrets
 import typing
 
 import sqlalchemy
@@ -105,8 +106,18 @@ class AcademicUnit(db.Model):
     # inside another one
     coordinators_see_grades = db.Column(db.Boolean, nullable=False, default=False,
         server_default=db.false())
+    # A new guid for each change of the study plans of an institution or of the outlines of their
+    # courses, so the workers leave the versions of the courses that they keep with the previous
+    # concepts and requisites (outlines/course_place.py). None before the first one, and in a unit
+    # inside another one
+    curriculum_guid = db.Column(db.String(32))
     parent = db.relationship('AcademicUnit', remote_side=[id])
     head = db.relationship(User)
+
+    def renew_curriculum(self):
+        """ Give the institution of the unit another curriculum_guid, in the transaction of the
+        request that changes a study plan or an outline """
+        self.institution().curriculum_guid = secrets.token_hex(16)
 
     @staticmethod
     def find(unit_id: int) -> 'AcademicUnit | None':

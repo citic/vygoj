@@ -28,7 +28,7 @@ app = conftest.app
 # A course that requires the sample course, with the concepts of MAP: it reassesses the condition,
 # and its iterator depends on it, and on the loop, which it does not reassess
 SECOND = { 'type': 'course', 'name': 'CI0113', 'title': 'Programming II',
-    'prerequisites': ['progra1'], 'concept_map': { 'generics': { 'name': 'Generics',
+    'concept_map': { 'generics': { 'name': 'Generics',
         'reassess': ['condition'], 'concepts': { 'iterator': { 'name': 'Iterator',
             'depends_on': ['condition', 'loop'] } } } } }
 
@@ -54,6 +54,7 @@ def enroll_in_both(course_repo, student) -> tuple[int, int]:
     course, and return the ids of both sections """
     course_repo.commit({ 'vygoj.json': catalog_with(progra2=SECOND) })
     sections = (support.add_section(app, term='I', number=2), support.add_section(app, 'CI0113'))
+    support.require_courses(app, { 'CI0112': ('', ''), 'CI0113': ('CI0112', '') })
     for section_id in sections:
         support.enroll(app, student, section_id)
     return sections
@@ -94,15 +95,15 @@ def test_courses_that_assess_a_concept():
     one that defines it, and the ones that reassess it, also through other courses. A code that
     several courses define names a different concept in each one, so only the course of the known
     one counts, and none for the concepts that the map defines """
-    def course(name: str, topic: dict, *requisites) -> dict:
+    def course(name: str, topic: dict) -> dict:
         return { 'type': 'course', 'name': name, 'title': f'Course {name}',
-            'prerequisites': list(requisites), 'concept_map': { 'all': topic } }
+            'concept_map': { 'all': topic } }
     maps = { name: value.concept_map for name, value in linked_courses({
         'c1': course('C1', { 'concepts': dict.fromkeys(['a', 'b', 'shared', 'own']) }),
-        'c2': course('C2', { 'reassess': ['a'], 'concepts': { 'shared': None } }, 'c1'),
-        'c3': course('C3', { 'reassess': ['shared', 'a'] }, 'c2'),
-        'c4': course('C4', { 'reassess': ['a'], 'concepts': { 'own': None } }, 'c3'),
-    }).items() }
+        'c2': course('C2', { 'reassess': ['a'], 'concepts': { 'shared': None } }),
+        'c3': course('C3', { 'reassess': ['shared', 'a'] }),
+        'c4': course('C4', { 'reassess': ['a'], 'concepts': { 'own': None } }),
+    }, requisites={ 'C2': ['C1'], 'C3': ['C2', 'C1'], 'C4': ['C3', 'C2', 'C1'] }).items() }
     assert { code: [course.name for course in courses]
         for code, courses in maps['C4'].assessed_in.items() } == { 'a': ['C1', 'C3', 'C2'],
             'b': ['C1'], 'shared': ['C2'] }
@@ -234,6 +235,7 @@ def test_copy_of_the_repo_of_another_professor(client, first_section, student, m
     other = make_user('eve', ('professor',))
     make_repo(other, { **support.SAMPLE_FILES,
         'vygoj.json': catalog_with(copy={ **SECOND, 'name': 'CI0114' }) })
+    support.require_courses(app, { 'CI0114': ('CI0112', '') })
     section_id = support.add_section(app, 'CI0114')
     support.enroll(app, student, section_id)
     client.login(other)

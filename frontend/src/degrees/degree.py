@@ -57,6 +57,8 @@ PLAN_STATES = {
 class Degree(db.Model):
     """ A career that an academic unit offers """
     __tablename__ = 'degrees'
+    # Its changes may change the requisites of the courses (find_for_change())
+    RULES_COURSES = True
     __table_args__ = (
         db.CheckConstraint("code <> ''", name='degrees_code_check'),
         db.CheckConstraint("title <> ''", name='degrees_title_check'),
@@ -149,6 +151,8 @@ class Degree(db.Model):
 class StudyPlan(db.Model):
     """ A selection of courses for a degree """
     __tablename__ = 'study_plans'
+    # As the ones of a degree
+    RULES_COURSES = True
     __table_args__ = (
         db.CheckConstraint("code <> ''", name='study_plans_code_check'),
         db.CheckConstraint("start_year IS NOT NULL OR start_term = ''",

@@ -282,7 +282,6 @@ def test_concept_maps():
     long_form = definitions['concept']['oneOf'][2]['properties']
     assert definitions['weight']['maximum'] == MAX_WEIGHT
     assert COURSE_SCHEMA['properties']['reassess_weight']['maximum'] == MAX_WEIGHT
-    assert COURSE_SCHEMA['$defs']['requisites']['maxItems'] == MAX_INFO_ITEMS
     assert set(long_form) == set(concept_map.CONCEPT_FIELDS)
     assert set(definitions['topic']['properties']) == set(concept_map.TOPIC_FIELDS)
     assert set(definitions['reassessed']['properties']) == set(concept_map.REASSESS_FIELDS)
@@ -390,9 +389,8 @@ def test_valid_courses(course):
     course_with(concept_map={ 'loops': { 'concept': { 'loop': 'Loop' } } }),
     course_with(concept_map={ 'include': 'courses/concepts.txt' }),
     course_with(concept_map={ 'include': 'courses/concepts.yaml', 'loops': None }),
-    course_with(prerequisites='progra1'),
-    course_with(prerequisites=['progra1', 'progra1']),
-    course_with(corequisites={ 'progra1': 'courses/progra1-concepts.yaml' }),
+    course_with(prerequisites=['progra1']),
+    course_with(credits=4),
     course_with(reassess_weight=-1),
 ])
 def test_invalid_courses(course):
@@ -450,11 +448,10 @@ TIMES = (1, 1000, '1 mon', '10 tue', '4 wed', '16 thu', '999 fri', '1000 sat', '
     ('start', TIMES), ('finish', TIMES),
     ('duration', (1, 16, 1000, 0, 7.5, 1001, '16', '4 wed', 'semester', None, True)),
     ('time_unit', ('week', 'day', 'month', 'Week', '', None, 7, ['week'])),
-    ('credits', (0, 4, 4.5, 100, -1, 100.5, '4', None, True, [4])),
     ('overdue_policy', ('hidden', 'disabled', 'half', 'closed', '', None, False))])
 def test_dates(material_type, field, values):
-    """ The schema and the judge accept the same dates and credits in the entries of the catalog,
-    and the schema has them in the same materials as the judge """
+    """ The schema and the judge accept the same dates in the entries of the catalog, and the
+    schema has them in the same materials as the judge """
     properties = (COURSE_SCHEMA if material_type == 'course'
         else COURSE_SCHEMA['$defs'][material_type])['properties']
     assert (field in properties) == (field in ENTRY_FIELDS[material_type])
@@ -470,7 +467,7 @@ def test_dates(material_type, field, values):
     {},
     support.SAMPLE_CATALOG,
     { 'progra1': { 'include': 'courses/progra1.yaml' }, 'progra2': { 'include': 'progra2.json' },
-        'concurrency': course_with(prerequisites=['progra2'], corequisites=[], reassess_weight=0.5,
+        'concurrency': course_with(reassess_weight=0.5,
             concept_map={ 'include': 'courses/concurrency-concepts.yaml' }) },
 ])
 def test_valid_catalogs(catalog):

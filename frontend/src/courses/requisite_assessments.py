@@ -4,8 +4,8 @@ the side panel of the page of the student from the concepts that the course reas
 the prerequisites that it does not assess. The assessments of each course are apart: these ones are
 read only, and change neither the grade nor the suggestions of this one.
 
-A course only requires courses of its repo, but the assessments keep the name of their course, and
-the repo of a professor may be a copy of the one of another, whose courses have the same names. So
+The study plan tells the courses that it requires, and the assessments keep only the name of their
+course, whose sections other professors teach too, also in other institutions. So
 only the sections that the logged professor, who teaches this one, teaches count (sections()),
 not the ones of the other professors of this section. The notes of the
 assessments never leave the server from here: they are in the page of the student in that section.

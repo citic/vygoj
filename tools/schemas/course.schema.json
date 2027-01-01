@@ -55,23 +55,9 @@
       "description": "How many time units the course is planned for, e.g. 16 weeks. The dates of a section with a start and an end fit them to its weeks, e.g. to a summer course of 8. Without it, each unit takes its real time.",
       "$ref": "#/$defs/unit"
     },
-    "credits": {
-      "description": "Credits of the course in its institution, e.g. 4, for the academic record of the résumé of its students.",
-      "type": "number",
-      "minimum": 0,
-      "maximum": 100
-    },
     "tests": { "$ref": "#/$defs/default_tests" },
     "contents": { "$ref": "#/$defs/contents" },
     "concept_map": { "$ref": "#/$defs/concept_map" },
-    "prerequisites": {
-      "description": "The courses that students pass before this one, by their keys in the catalog, e.g. [progra1]. The concepts of their maps, and of the courses that they require, are known in this one: its problems and pages cite them, its concepts relate to them, and its topics reassess the ones that this course assesses again.",
-      "$ref": "#/$defs/requisites"
-    },
-    "corequisites": {
-      "description": "The courses that students pass before this one or take with it, by their keys in the catalog, whose concepts are known in it as the ones of prerequisites. Two courses may require each other.",
-      "$ref": "#/$defs/requisites"
-    },
     "reassess_weight": {
       "description": "Weight, in the grade of the concepts of a student, of the concepts of other courses that this one reassesses, unless they set theirs: 1 by default, 0 to leave them out. The weight that they have in their course does not count.",
       "type": "number",
@@ -375,12 +361,6 @@
         }
       },
       "else": { "$ref": "concepts.schema.json" }
-    },
-    "requisites": {
-      "type": "array",
-      "items": { "type": "string", "maxLength": 120, "pattern": "\\S" },
-      "maxItems": 32,
-      "uniqueItems": true
     },
     "included_file": {
       "type": "string",

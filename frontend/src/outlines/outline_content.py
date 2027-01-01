@@ -13,6 +13,7 @@ the plan, e.g. in YAML:
         name: {es: Entrada y salida}
         objectives: [reuse]                          # the ones that it contributes to
         concepts: {...}
+    reassess_weight: 0.5                             # of the concepts of the courses it requires
 
 The content that the database keeps is an object with these fields, the ones that the file has, and
 the locales of their texts, the main one first, or none if they may be in any. The code, name,
@@ -26,6 +27,7 @@ from flask_babel import gettext, lazy_gettext
 
 from content.material_warnings import warning_text
 from courses.concept_map import ConceptMap, check_text, load_concept_map, localized
+from problems.problem_config import MAX_WEIGHT, check_weight
 from repos.student_repo import NAME_PATTERN
 
 # Kinds of lessons of a course, as {value: name}, in the order of the outline
@@ -42,7 +44,10 @@ OUTLINE_FIELDS = {
     'objectives': lazy_gettext('Specific objectives'),
     'concept_map': lazy_gettext('Contents'),
     'references': lazy_gettext('References'),
+    'reassess_weight': lazy_gettext('Weight of the reassessed concepts'),
 }
+# The ones that an outline does not need
+OPTIONAL_FIELDS = ('reassess_weight',)
 # Most hours per week of each kind, and the most objectives and references
 MAX_HOURS = 60
 MAX_OBJECTIVES = 50
@@ -122,6 +127,15 @@ def _check_concept_map(value, _locales: list) -> dict:
             ' topics by their codes'))
     return value
 
+def _check_weight(value, _locales: list) -> int | float:
+    """ Return the weight of the concepts of other courses that the course reassesses, unless they
+    set theirs, or raise ContentError """
+    try:
+        return check_weight(value)
+    except ValueError as error:
+        raise ContentError(gettext('it must be a number from 0 to %(count)d',
+            count=MAX_WEIGHT)) from error
+
 # The functions that check each field, as check(value, locales)
 CHECKS = {
     'hours': _check_hours,
@@ -130,17 +144,20 @@ CHECKS = {
     'objectives': _check_objectives,
     'references': _check_references,
     'concept_map': _check_concept_map,
+    'reassess_weight': _check_weight,
 }
 
 # Warnings -----------------------------------------------------------------------------------------
 
-def outline_warnings(content: dict, language: str) -> list:
+def outline_warnings(content: dict, language: str, concept_map: ConceptMap = None) -> list:
     """ Return the texts of what the outline of the content lacks: the fields that it does not
     have, the mistakes of its concept map, the topics that contribute to no objective, and the
     objectives without a topic that contributes to them (#262), with the names of the topics in the
-    language """
-    concept_map = load_concept_map(content.get('concept_map'), content['locales'])
-    missing = [str(name) for field, name in OUTLINE_FIELDS.items() if not content.get(field)]
+    language. concept_map is its map linked with the ones of the courses that it requires, whose
+    concepts it may name wrongly, or else its own one """
+    concept_map = concept_map or load_concept_map(content.get('concept_map'), content['locales'])
+    missing = [str(name) for field, name in OUTLINE_FIELDS.items()
+        if field not in OPTIONAL_FIELDS and not content.get(field)]
     warnings = [gettext('The outline lacks: %(fields)s.', fields=', '.join(missing))] \
         if missing else []
     warnings += [warning_text(code, params) for code, params in concept_map.warnings]

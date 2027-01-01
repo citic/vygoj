@@ -1,11 +1,10 @@
 """ The concepts of the courses that a course requires (its prerequisites and corequisites), which
 its materials cite, its concepts relate to, and its topics reassess with their own weight (#227):
-the requisites found in the catalog, also through other courses, the concepts of reassess and their
-weights, the relations between concepts of several maps, and the pages of a course that reassesses
-concepts of another one. The maps are in files of their own, as in the example of
-tools/schemas/readme.adoc. The includes that cannot be used are in test_course_includes.py. See
-"Concept maps" in design/readme.adoc """
-import copy
+the concepts of reassess and their weights, the relations between concepts of several maps, and the
+pages of a course that reassesses concepts of another one. The maps are in files of their own, as in
+the example of tools/schemas/readme.adoc. The courses that the study plan requires are in
+test_linked_maps.py, and the includes that cannot be used in test_course_includes.py. See "Concept
+maps" in design/readme.adoc """
 import html
 import json
 import re
@@ -17,7 +16,7 @@ import support
 from support import linked_courses, read_concept_map
 from test_courses import section_progress
 from test_page_changes import warnings
-from courses import concept_map, repo_course
+from courses import concept_map
 from courses.course_config import CourseConfig
 from courses.repo_course import parse_courses
 from repos.git_tree import GitTree
@@ -71,7 +70,6 @@ type: course
 name: CI0113
 title: Programación II
 locales: [es, en]
-prerequisites: [progra1]
 reassess_weight: 0.5
 concept_map:
   include: courses/progra2-concepts.yaml
@@ -103,9 +101,11 @@ def course_of(name: str, value: dict = None, **fields) -> dict:
     return { 'type': 'course', 'name': name, 'concept_map': value or map_of(name.lower()),
         **fields }
 
-def course_maps(catalog: dict) -> dict:
-    """ Return the concept maps of the courses of the catalog, by the name of their course """
-    return { name: course.concept_map for name, course in linked_courses(catalog).items() }
+def course_maps(catalog: dict, **requisites) -> dict:
+    """ Return the concept maps of the courses of the catalog, by the name of their course, linked
+    with the ones of the courses that each one requires, the nearest ones first """
+    return { name: course.concept_map for name, course
+        in linked_courses(catalog, requisites=requisites).items() }
 
 # Reassessed concepts ------------------------------------------------------------------------------
 
@@ -116,7 +116,7 @@ def test_concepts_of_a_required_course(tmp_path):
     that it requires may be later in the catalog, and does not change """
     repo = str(tmp_path / 'repo')
     config = CourseConfig(GitTree(repo, support.commit_files(repo, FILES)))
-    courses = linked_courses(config.load(''), repo)
+    courses = linked_courses(config.load(''), repo, { 'CI0113': ['CI0112'] })
     assert not config.include_errors
     assert not courses['CI0112'].get_warnings() and not courses['CI0113'].get_warnings()
     concepts = courses['CI0113'].concept_map
@@ -154,7 +154,7 @@ def test_weight_of_reassessed_concepts(item, course_weight, weight):
     or else 1, never the one that it has in the course that defines it; 0 only assesses it """
     fields = {} if course_weight is None else { 'reassess_weight': course_weight }
     maps = course_maps({ 'a': course_of('A', map_of(loop={ 'weight': 5 })),
-        'b': course_of('B', { 'again': { 'reassess': [item] } }, prerequisites=['a'], **fields) })
+        'b': course_of('B', { 'again': { 'reassess': [item] } }, **fields) }, B=['A'])
     assert maps['B'].concepts['loop'].weight == weight and not maps['B'].warnings
     assert maps['A'].concepts['loop'].weight == 5
 
@@ -221,15 +221,13 @@ def test_cycles_between_maps():
 
 # Requisites ---------------------------------------------------------------------------------------
 
-def test_requisites_through_other_courses():
-    """ A course knows the concepts of the courses that it requires, and the ones of the courses
-    that these require, the nearest ones first, but not the ones of the courses that require it """
-    catalog = { 'd': course_of('D', prerequisites=['c'], corequisites=['b']),
-        'a': course_of('A'), 'b': course_of('B', prerequisites=['a']),
-        'c': course_of('C', prerequisites=['a']) }
-    maps = course_maps(catalog)
+def test_known_concepts():
+    """ A course knows the concepts of the courses that it requires, the nearest ones first, but
+    assesses only its own ones """
+    maps = course_maps({ name.lower(): course_of(name) for name in 'DABC' }, B=['A'],
+        D=['C', 'B', 'A'])
     assert { name: list(value.known) for name, value in maps.items() } == {
-        'A': ['a'], 'B': ['b', 'a'], 'C': ['c', 'a'], 'D': ['d', 'c', 'b', 'a'] }
+        'A': ['a'], 'B': ['b', 'a'], 'C': ['c'], 'D': ['d', 'c', 'b', 'a'] }
     assert { name: list(value.concepts) for name, value in maps.items() } == {
         'A': ['a'], 'B': ['b'], 'C': ['c'], 'D': ['d'] }
     assert not any(value.warnings for value in maps.values())
@@ -237,71 +235,41 @@ def test_requisites_through_other_courses():
 def test_mutual_corequisites():
     """ Two courses may be corequisites of each other, and each one reassess and relate to the
     concepts of the other one """
-    catalog = {
+    maps = course_maps({
         'theory': course_of('T', { 'all': { 'reassess': ['write'], 'concepts': {
-            'think': None } } }, corequisites=['lab']),
+            'think': None } } }),
         'lab': course_of('L', { 'all': { 'reassess': ['think'], 'concepts': {
-            'write': { 'depends_on': ['think'] } } } }, corequisites=['theory']) }
-    maps = course_maps(catalog)
+            'write': { 'depends_on': ['think'] } } } }) }, T=['L'], L=['T'])
     assert list(maps['T'].concepts) == ['write', 'think']
     assert list(maps['L'].concepts) == ['think', 'write']
     assert maps['T'].relations == maps['L'].relations == [('write', 'depends_on', 'think')]
     assert not maps['T'].warnings and not maps['L'].warnings
 
-def test_unknown_requisites():
-    """ The requisites are the keys of other courses of the catalog: the names of courses, other
-    keys, the course itself, and the courses that are not valid are ignored with a warning, and so
-    is a value that is not a list of texts. The course keeps its map """
-    catalog = { 'a': course_of('CI0112'),
-        'b': course_of('CI0113', prerequisites=['CI0112', 'b', 'a'], corequisites=['invalid']),
-        'c': course_of('CI0114', prerequisites='a', corequisites=None, reassess_weight=-1),
-        'invalid': { 'type': 'course' } }
-    courses = linked_courses(catalog)
-    assert list(courses) == ['CI0112', 'CI0113', 'CI0114']
-    assert courses['CI0113'].get_warnings() == [
-        ('unknown_requisite', { 'field': 'prerequisites', 'course': 'CI0112' }),
-        ('unknown_requisite', { 'field': 'prerequisites', 'course': 'b' }),
-        ('unknown_requisite', { 'field': 'corequisites', 'course': 'invalid' })]
-    assert list(courses['CI0113'].concept_map.known) == ['ci0113', 'ci0112']
+def test_invalid_weight():
+    """ A reassess_weight that is not valid is ignored with a warning, and the course keeps its
+    map """
+    course = linked_courses({ 'a': course_of('A', reassess_weight=-1) })['A']
     assert [(code, params['field'], params['kind']) for code, params
-        in courses['CI0114'].get_warnings()] == [
-            ('invalid_entry_field', 'prerequisites', 'requisites'),
-            ('invalid_entry_field', 'corequisites', 'requisites'),
-            ('invalid_entry_field', 'reassess_weight', 'weight')]
-    assert list(courses['CI0114'].concept_map.concepts) == ['ci0114']
-
-def test_limit_of_requisites(monkeypatch):
-    """ A course requires up to MAX_REQUISITES courses, directly or through others: the concepts of
-    the rest are not known, with a warning """
-    monkeypatch.setattr(repo_course, 'MAX_REQUISITES', 2)
-    catalog = { f'c{number}': course_of(f'C{number}', prerequisites=[f'c{number + 1}'])
-        for number in range(3) }
-    catalog['c3'] = course_of('C3')
-    assert list(course_maps(catalog)['C0'].known) == ['c0', 'c1', 'c2']
-    courses = linked_courses(catalog)
-    assert courses['C0'].get_warnings() == [('too_many_requisites', { 'count': 2 })]
-    assert not courses['C1'].get_warnings()
+        in course.get_warnings()] == [('invalid_entry_field', 'reassess_weight', 'weight')]
+    assert list(course.concept_map.concepts) == ['a'] and course.concept_map.reassess_weight == 1
 
 def test_concepts_defined_in_several_courses():
     """ A concept that a course and one that it requires define is the one of the course, with a
     warning that tells to define it once """
     catalog = { 'a': course_of('A', map_of(loop='Loop')),
-        'b': course_of('B', map_of(loop='Cycle'), prerequisites=['a']) }
-    maps = course_maps(catalog)
+        'b': course_of('B', map_of(loop='Cycle')) }
+    maps = course_maps(catalog, B=['A'])
     assert maps['B'].name('loop', 'en') == 'Cycle'
     assert maps['B'].warnings == [('shared_concept', { 'concept': 'loop' })]
     assert not maps['A'].warnings
 
-def test_map_of_one_course():
+def test_pull_links_no_maps():
     """ A page needs the map of its course, so only that one is linked with the ones of the courses
     that it requires, and a pull links none, whatever the number of courses """
-    catalog = { 'a': course_of('A'), 'b': course_of('B', prerequisites=['a']),
-        'c': course_of('C', prerequisites=['b']) }
-    for linked, known in ((None, []), ('B', ['b', 'a'])):
-        courses, invalid = parse_courses(copy.deepcopy(catalog), 'repo', linked)
-        assert invalid == 0
-        assert { name: list(course.concept_map.known) for name, course in courses.items() } == {
-            'A': [], 'B': known, 'C': [] }
+    courses, invalid = parse_courses({ name: course_of(name) for name in 'AB' }, 'repo')
+    assert invalid == 0
+    assert all(len(course.concept_map.defined) == 1 and not course.concept_map.known
+        for course in courses.values())
 
 # Pages --------------------------------------------------------------------------------------------
 
@@ -311,6 +279,7 @@ def test_pages_of_a_course_with_requisites(client, professor, student, make_repo
     concepts that it reassesses and defines, in its topics, and not the other ones """
     make_repo(professor, FILES)
     section_id = support.add_section(app, 'CI0113')
+    support.require_courses(app, { 'CI0112': ('', ''), 'CI0113': ('CI0112', '') })
     support.enroll(app, student, section_id)
     client.login(professor)
     assert warnings(client.get('/problem/CI0113/average').text) == [
@@ -330,13 +299,17 @@ def test_pages_of_a_course_with_requisites(client, professor, student, make_repo
     assert positions == sorted(positions)
     assert 'Standard input' not in table
 
-def test_warnings_of_the_requisites(client, professor, make_repo):
-    """ The problem pages of a course tell its professor, in their language, the mistakes of its
-    requisites and of the concepts that it reassesses """
+def test_warnings_of_reassessed_concepts(client, professor, make_repo):
+    """ The problem pages of a course tell its professor the mistakes of the concepts that it
+    reassesses, also all of them if the study plan does not tell the courses that it requires """
     make_repo(professor, { **FILES,
-        'courses/progra2.yaml': PROGRA2.replace('[progra1]', '[progra1, CI0112]'),
         'courses/progra2-concepts.yaml': PROGRA2_CONCEPTS.replace('- file\n', '- files\n') })
+    support.add_section(app, 'CI0113')
     client.login(professor)
-    shown = warnings(client.get('/problem/CI0113/average').text)
-    assert any('ignored CI0112 in prerequisites, which must be the key' in text for text in shown)
-    assert any('ignored files in reassess of input_output' in text for text in shown)
+    def ignored():
+        found = re.findall(r'ignored (\w+) in reassess', '\n'.join(
+            warnings(client.get('/problem/CI0113/average').text)))
+        return list(found)
+    assert ignored() == ['files', 'cursor', 'counter_loop', 'collection_loop']
+    support.require_courses(app, { 'CI0112': ('', ''), 'CI0113': ('CI0112', '') })
+    assert ignored() == ['files']

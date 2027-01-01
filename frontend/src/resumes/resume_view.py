@@ -42,14 +42,13 @@ def record_view(record: CourseRecord) -> dict:
     """ Return a course that the user took or taught as the tables of the résumé show it. One
     without dates shows its term as its start, e.g. 2026-I """
     section, course = record.section, record.course
-    credit_count = course.credits if course else None
     return {
         'start': month_text(section.start_date) if section.start_date else section.period(),
         'end': month_text(section.end_date) if section.end_date else '',
         'course': course,
         'title': (course.title if course else '') or section.course_name,
         'place': section.place(),
-        'credits': '' if credit_count is None else f'{credit_count:g}',
+        'credits': '' if record.credits is None else str(record.credits),
         'number': section.padded_number(),
         'ended': record.ended(),
         'grade': record.grade,
@@ -69,7 +68,7 @@ def course_urls(records: list) -> dict:
     choices = { name: CourseViewer(name).sections() for name in names
         if codes[name] == NO_SECTION_CODE }
     urls = {}
-    for section, course, _ in records:
+    for section, course, *_ in records:
         name = section.course_name
         if course and codes[name] and (name not in choices or section in choices[name]):
             urls[section.id] = with_version(course.build_url(),

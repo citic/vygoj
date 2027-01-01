@@ -86,7 +86,7 @@ def update_changes(section: CourseSection, now: datetime.datetime) -> tuple:
     (section_changes()), and the ones of the dates of its contents (date_changes()) at the moment
     now, each of them None if the versions cannot be compared """
     old_course = CourseController.section_course(section)
-    new_course = CourseController.load_course(section.course)
+    new_course = CourseController.load_course(section.course, shown_in=section)
     dates = (date_changes(CourseDates(old_course, section, now),
         CourseDates(new_course, section, now)) if old_course and new_course else None)
     return section_changes(section, new_course), dates

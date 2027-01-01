@@ -184,15 +184,14 @@ def day(days: int) -> datetime.date:
     """ Return the date some days after today """
     return datetime.date.today() + datetime.timedelta(days=days)
 
-def with_credits(repo: support.CourseRepoBuilder, value) -> None:
-    """ Set the credits of the sample course """
-    catalog = { 'progra1': { **support.SAMPLE_CATALOG['progra1'], 'credits': value } }
-    repo.commit({ 'vygoj.json': json.dumps(catalog) })
+def add_to_plan():
+    """ Add the sample course to the study plan of its sections, with 4 credits """
+    support.require_courses(app, { 'CI0112': ('', '') })
 
-def test_academic_record(client, student, course_repo):
-    """ The résumé has the courses of the user, with their credits, and their grade only once they
-    ended """
-    with_credits(course_repo, 4.5)
+def test_academic_record(client, student, course_repo): # pylint: disable=unused-argument
+    """ The résumé has the courses of the user, with their credits in the study plan, and their
+    grade only once they ended """
+    add_to_plan()
     section_id = support.add_section(app, start_date=datetime.date(2026, 3, 9), end_date=day(1),
         campus='Sede Central')
     support.enroll(app, student, section_id)
@@ -203,7 +202,7 @@ def test_academic_record(client, student, course_repo):
     client.login(student)
     page = client.get('/user/resume')
     assert support.cells(page, 'start') == ['Mar 2026']
-    assert support.cells(page, 'credits') == ['4.5']
+    assert support.cells(page, 'credits') == ['4']
     assert support.cells(page, 'grade') == ['In progress']
     assert support.cells(page, 'course', 'th')[1:] == [
         'Programming I Test Institute, Sede Central']
@@ -217,8 +216,7 @@ def test_academic_record(client, student, course_repo):
 
 def test_courses_taught(client, student, professor, course_repo): # pylint: disable=unused-argument
     """ The résumé of a professor has only their sections with students, and the ones of a course
-    without credits show none """
-    with_credits(course_repo, 'four')
+    that is in no study plan show no credits """
     sections = [support.add_section(app, number=number) for number in (1, 2)]
     support.enroll(app, student, sections[1])
     client.login(professor)
@@ -368,9 +366,9 @@ def test_invalid_links(client, student):
         assert response.status_code == 200 and 'was not saved' in response.text
     assert support.count(app, Resume) == 0
 
-def test_public_academic_record(client, student, course_repo):
+def test_public_academic_record(client, student, course_repo): # pylint: disable=unused-argument
     """ The public page has the academic record only if its user wants """
-    with_credits(course_repo, 4)
+    add_to_plan()
     support.enroll(app, student, support.add_section(app, end_date=day(-1)))
     client.login(student)
     for boxes, shown in (((), False), (('record',), True)):
