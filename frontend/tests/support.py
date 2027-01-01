@@ -37,6 +37,7 @@ from repos.git_repo import GitError, user_folder
 from repos.git_tree import GitTree
 from repos.professor_repo import ProfessorRepo
 from reports import BACKEND_LIMITS
+from sso_provider import SsoProvider
 from students.institution_student import InstitutionStudent
 from students.plan_student import PlanStudent
 from units.academic_unit import AcademicUnit, update_staff
@@ -516,6 +517,21 @@ def add_unit(app: flask.Flask, name: str, parent_id: int = None, head: TestUser 
             update_staff([db.session.get(User, head.id)])
         db.session.commit()
         return unit.id
+
+def set_domains(app: flask.Flask, institution_id: int, *domains):
+    """ Give the institution of the given id the given email domains """
+    with app.app_context():
+        AcademicUnit.find(institution_id).set_email_domains(domains)
+        db.session.commit()
+
+def add_provider(app: flask.Flask, institution_id: int, alias: str = 'ucr', **fields):
+    """ Add an active single sign-on provider of the institution of the given id """
+    with app.app_context():
+        db.session.add(SsoProvider(**{ 'alias': alias, 'name': alias.upper(), 'status': 'active',
+            'discovery_url': f'https://sso.example.com/realms/{alias}/.well-known/'
+                'openid-configuration', 'client_id': 'vygoj', 'institution_id': institution_id,
+            **fields }))
+        db.session.commit()
 
 def add_professor(app: flask.Flask, unit_id: int, user: TestUser, **fields) -> int:
     """ Add the user to the professors of the academic unit of the given id, which is their base one

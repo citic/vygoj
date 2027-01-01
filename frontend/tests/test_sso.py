@@ -12,7 +12,7 @@ import conftest
 import support
 import sso
 from db import db
-from sso import SsoProvider, UserIdentity
+from sso_provider import SsoProvider, UserIdentity
 from users import User
 
 app = conftest.app
@@ -42,12 +42,13 @@ class FakeOidcClient:
 
 @pytest.fixture(name='provider')
 def fixture_provider(database, monkeypatch): # pylint: disable=unused-argument
-    """ An active provider that creates users, with a fake client """
+    """ An active provider of TEST_INSTITUTION that creates users, with a fake client """
     with app.app_context():
-        db.session.add(SsoProvider(alias='ucr', name='UCR', status='active',
-            discovery_url=f'{ISSUER}/.well-known/openid-configuration', client_id='vygoj',
-            allow_new_users=True, professor_claim='groups', professor_values='teachers, staff'))
+        institution_id = support.default_institution().id
         db.session.commit()
+    support.set_domains(app, institution_id, 'ucr.ac.cr')
+    support.add_provider(app, institution_id, allow_new_users=True, professor_claim='groups',
+        professor_values='teachers, staff')
     client = FakeOidcClient()
     monkeypatch.setattr(sso, 'oidc_client', lambda provider: client)
     return client
@@ -57,14 +58,14 @@ def claims(email: str = 'Ana.Mora@ucr.ac.cr', **fields) -> dict:
     return { 'iss': ISSUER, 'sub': 'subject-1', 'email': email, 'email_verified': True,
         'name': 'ANA MORA', **fields }
 
-def sso_login(client, provider, token_claims: dict, next_url: str = None):
+def sso_login(client, provider, token_claims: dict, next_url: str = None, alias: str = 'ucr'):
     """ Log in with the provider, which answers the given claims, and return the response of the
     callback """
-    url = '/login/sso/ucr' + (f'?next={next_url}' if next_url else '')
+    url = f'/login/sso/{alias}' + (f'?next={next_url}' if next_url else '')
     response = client.get(url)
     assert response.status_code == 302, response.status_code
     provider.claims = token_claims
-    return client.get('/login/sso/ucr/callback?code=x&state=y')
+    return client.get(f'/login/sso/{alias}/callback?code=x&state=y')
 
 def logged_username(client) -> str | None:
     """ Return the username of the session, or None """
@@ -128,6 +129,9 @@ def test_email_links_existing_users(client, provider, make_user, fields):
     (claims(email_verified='true'), 'email not verified'),
     (claims(email=None), 'no email'),
     (claims(email='not an email'), 'no email'),
+    (claims(email='ana.mora@tec.ac.cr'), 'email domain'),
+    (claims(email='ana.mora@ecci.ucr.ac.cr'), 'email domain'),
+    (claims(email='ana.mora@ucr.ac.cr@tec.ac.cr'), 'email domain'),
     (claims(email='a@' + 'b' * 128), 'no email'),
     (claims(sub=None), 'invalid answer'),
     (claims(iss=''), 'invalid answer'),
@@ -146,6 +150,41 @@ def test_trusted_emails(client, provider):
     set_provider(trust_emails=True)
     sso_login(client, provider, claims(email_verified=False))
     assert logged_username(client) == 'ana.mora@ucr.ac.cr'
+
+def test_emails_of_other_institutions(client, provider, make_user, log_events):
+    """ The provider of an institution, though its emails are trusted, never takes the account of
+    a user with an email of another one """
+    user = make_user('ana.mora@ucr.ac.cr')
+    other_id = support.add_unit(app, 'Tecnológico', acronym='TEC')
+    support.set_domains(app, other_id, 'tec.ac.cr')
+    support.add_provider(app, other_id, 'tec', trust_emails=True, allow_new_users=True)
+    sso_login(client, provider, claims(iss='https://sso.tec.ac.cr'), alias='tec')
+    assert logged_username(client) is None and support.count(app, UserIdentity) == 0
+    assert log_events('login_failed')[0]['data'] == { 'provider': 'tec', 'reason': 'email domain' }
+    sso_login(client, provider, claims())
+    assert logged_username(client) == user.username
+
+def identity() -> tuple:
+    """ Return the institution, the email, and whether the only identity has a date """
+    with app.app_context():
+        row = db.session.scalars(db.select(UserIdentity)).one()
+        return row.institution_id, row.email, row.verified_at is not None
+
+def test_last_proven_email(client, provider):
+    """ The identity of a user keeps the last email that the provider proved. Who is linked logs in
+    without a valid one too, which is not kept """
+    sso_login(client, provider, claims())
+    with app.app_context():
+        institution_id = support.default_institution().id
+    assert identity() == (institution_id, 'ana.mora@ucr.ac.cr', True)
+    sso_login(client, provider, claims(email='ana@ucr.ac.cr'))
+    assert identity() == (institution_id, 'ana@ucr.ac.cr', True)
+    for fields in ({ 'email': 'ana@gmail.com' }, { 'email': 'eve@ucr.ac.cr',
+            'email_verified': False }):
+        client.logout()
+        sso_login(client, provider, claims(**fields))
+        assert logged_username(client) == 'ana.mora@ucr.ac.cr'
+        assert identity() == (institution_id, 'ana@ucr.ac.cr', True)
 
 def test_unregistered_users(client, provider, log_events):
     """ A provider that does not create users only logs in existing ones """

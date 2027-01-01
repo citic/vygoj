@@ -5,7 +5,8 @@ inside theirs (units/unit_access.py), with the form of the calendar of the insti
 administrators and its head (units/calendar_controller.py stores it), and the form of a unit, a new
 one or the one of its page (units/unit_page.py), which has the user who heads it. A change of the
 heads changes who has the staff role. A unit is deleted with the ones inside it, unless one of them
-offers sections or degrees, or has professors. See "Academic units" in design/readme.adoc """
+offers sections or degrees, or has professors, nor an institution with single sign-on providers. See
+"Academic units" in design/readme.adoc """
 
 import collections
 
@@ -20,6 +21,7 @@ from db import db
 from forms import choices
 from degrees.degree import units_with_degrees
 from degrees.plan_course import units_with_courses
+from sso_provider import institutions_with_providers
 from units.academic_unit import (MAX_LEVELS, AcademicUnit, branch, institutions, log_staff,
     unit_choices, unit_tree, update_staff)
 from units.calendar_form import CalendarForm
@@ -99,7 +101,8 @@ class UnitController:
     def delete_obstacles(rows: list, sections: dict) -> dict:
         """ Return why the units of the rows (unit_tree()) that cannot be deleted are not, by their
         ids: they offer sections, counted by unit id in the given dictionary, or degrees, teach
-        courses of study plans, or have professors, or they contain a unit that does """
+        courses of study plans, or have professors, or they contain a unit that does, or users log
+        in with a provider of the institution """
         reasons = {}
         for offering, own, inside in (
                 (sections, gettext('It offers sections'),
@@ -109,7 +112,9 @@ class UnitController:
                 (units_with_courses(), gettext('It teaches courses of study plans'),
                     gettext('A unit inside it teaches courses of study plans')),
                 (units_with_professors(), gettext('It has professors'),
-                    gettext('A unit inside it has professors'))):
+                    gettext('A unit inside it has professors')),
+                # Only institutions have them, which are inside no other unit
+                (institutions_with_providers(), gettext('It has single sign-on providers'), '')):
             for unit in [row.unit for row in rows if row.unit.id in offering]:
                 reasons.setdefault(unit.id, own)
                 for container in unit.path()[:-1]:
@@ -159,8 +164,9 @@ class UnitController:
     @staticmethod
     def delete_unit(unit_id: int):
         """ Delete the unit of the given id with the ones inside it, unless one of them offers
-        sections or degrees, teaches courses of study plans, or has professors, and go back to its
-        institution, or to the list of institutions if it was one """
+        sections or degrees, teaches courses of study plans, or has professors, or it is an
+        institution with single sign-on providers, and go back to its institution, or to the list
+        of institutions if it was one """
         access = UnitAccess.for_change()
         unit = UnitController.find_unit(unit_id)
         access.require(access.manages(unit))
@@ -176,11 +182,12 @@ class UnitController:
             changes = update_staff(heads)
             db.session.commit()
         except IntegrityError:
-            # The foreign keys of its sections, degrees, courses, and professors, also of one added
-            # meanwhile
+            # The foreign keys of its sections, degrees, courses, professors, and providers, also of
+            # one added meanwhile
             db.session.rollback()
             flask.flash(gettext('%(unit)s, or a unit inside it, offers sections or degrees,'
-                ' teaches courses of study plans, or has professors, so it was not deleted.',
+                ' teaches courses of study plans, or has professors or single sign-on providers, so'
+                ' it was not deleted.',
                 unit=name), 'error')
             return flask.redirect(page)
         delete_unit_folders(values)
@@ -235,6 +242,8 @@ class UnitController:
         form.check_name(unit)
         form.check_code(unit)
         form.check_prefixes(unit)
+        if 'email_domains' in form:
+            form.email_domains.check_owner(unit)
         return form.read_head(unit, access), form.read_logo(unit)
 
     @staticmethod
@@ -252,6 +261,7 @@ class UnitController:
         if 'institution_type' in form:
             unit.institution_type = form.institution_type.data
             unit.coordinators_see_grades = form.coordinators_see_grades.data
+            unit.set_email_domains(form.email_domains.data or [])
         unit.head, unit.website = head, form.website.data
         old_guid = unit.logo_guid
         try:

@@ -41,7 +41,8 @@ from repos.student_repo import check_tests, commit_message, yaml_of_tests
 from reports import BACKEND_LIMITS, MAX_REPORT_BYTES, StartCheck, report_severity, report_text
 from runs import Run
 from sanitize import sanitize_html
-from sso import claim, discovery_url, full_name
+from sso import discovery_url, full_name
+from sso_provider import claim
 from users import (client_translations, font_url, password_stamp, safe_next_url,
     sorted_roles)
 import activity_log

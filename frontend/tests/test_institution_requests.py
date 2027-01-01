@@ -139,7 +139,7 @@ def test_accept_a_request(client, ana, request_sent, log_events):
             'acronym': 'PWA', 'institution_type': 'private', 'code': None, 'course_prefixes': [],
             'campus': '', 'campus_code': 0, 'parent_id': None, 'head': 'ana',
             'website': 'https://ana.example.org', 'logo_url': None, 'logo_guid': None,
-            'coordinators_see_grades': False }
+            'coordinators_see_grades': False, 'email_domains': [] }
     assert log_events('institution_request')[-1]['data']['unit_id'] == 1
     assert log_events('academic_unit')[-1]['data']['action'] == 'add'
     assert log_events('user_update')[-1]['data']['username'] == 'ana'
@@ -232,12 +232,14 @@ def test_settings_of_a_rector(client, rector, units, log_events):
     whatever they send """
     assert rector
     url = f'/unit/{units["UCR"]}'
+    support.set_domains(app, units['UCR'], 'ucr.ac.cr')
     with app.app_context():
         old = AcademicUnit.find(units['UCR']).values()
     page = client.get(url).text
     assert 'settings_tab' in page and '/admin/units/heads' not in page
     response = send(client, url, name='Mine', acronym='MINE', institution_type='private', head='',
-        code='01', website='https://www.ucr.ac.cr', campus='Sede', campus_code='11')
+        code='01', website='https://www.ucr.ac.cr', campus='Sede', campus_code='11',
+        email_domains='una.cr')
     assert response.status_code == 302
     with app.app_context():
         assert AcademicUnit.find(units['UCR']).values() == { **old, 'code': '01',

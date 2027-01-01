@@ -56,7 +56,8 @@ from resumes.resume_controller import ResumeController
 from runs import check_config as check_runs_config
 from settings import (SettingsError, config_file as settings_file, load_settings,
     show_settings_errors)
-from sso import SsoAdminController, SsoController, SsoProvider
+from sso import SsoAdminController, SsoController
+from sso_provider import SsoProvider
 from users import (DEFAULT_FONT, FONTS, ROLES, TRANSLATIONS_FOLDER, User, UserForm,
     client_translations, font_url, log_out, refresh_session, require_login, save_color_scheme,
     select_language)

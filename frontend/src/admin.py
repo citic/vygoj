@@ -31,7 +31,7 @@ from repos.disk_space import DiskReport
 from repos.git_repo import user_folder
 from repos.professor_repo import ProfessorRepo
 from resumes.resume import Resume
-from sso import STATUSES, SsoProvider, UserIdentity
+from sso_provider import STATUSES, SsoProvider, UserIdentity
 from table_file import DELIMITERS, read_table_file
 from units.academic_unit import HEAD_ROLE, AcademicUnit, is_head, lock_units
 from users import (EMAIL_PATTERN, FONTS, LANGUAGES, MAX_FULLNAME_LENGTH, MAX_PASSWORD_LENGTH,

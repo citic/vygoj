@@ -494,8 +494,8 @@ Each unit has these actions:
 
 | Add (+) | Adds a unit inside it
 | Degrees (mortarboard) | Opens the careers that the unit offers, with their study plans (<<degrees>>)
-| Edit (pencil) | Changes its name, its acronym, its _Code_ in the institution (e.g. `4207`), which starts the ones of the degrees of its service courses (<<service_courses>>), complementary ones (<<complementary_courses>>), and open ones (<<free_courses>>), its _Course prefixes_, the letters that start the codes of the courses that it teaches (e.g. `MA`, or `EG, SR`), which the curricula use (<<curriculum>>), its _Campus_ and the code of it, which the sections that it offers will take (a unit without them is in the campus of the nearest unit that contains it), the unit that contains it (_Inside_), its head, its website, and its logo. A unit moves with the ones inside it, always in its institution
-| Delete (trash can) | Deletes the unit with the ones inside it, after a confirmation that tells how many they are. If any of them offers sections or degrees, teaches courses of a study plan, or has professors, it cannot be deleted: its button is disabled, and tells why
+| Edit (pencil) | Changes its name, its acronym, its _Code_ in the institution (e.g. `4207`), which starts the ones of the degrees of its service courses (<<service_courses>>), complementary ones (<<complementary_courses>>), and open ones (<<free_courses>>), its _Course prefixes_, the letters that start the codes of the courses that it teaches (e.g. `MA`, or `EG, SR`), which the curricula use (<<curriculum>>), its _Campus_ and the code of it, which the sections that it offers will take (a unit without them is in the campus of the nearest unit that contains it), the unit that contains it (_Inside_), its head, its website, and its logo. An institution also has _Email domains_, the ones of the emails that it gives to its people, e.g. `ucr.ac.cr`, which its single sign-on needs (<<sso>>). Write every one, also the ones inside another, e.g. `ecci.ucr.ac.cr`. Only administrators change them, and a domain is of a single institution A unit moves with the ones inside it, always in its institution
+| Delete (trash can) | Deletes the unit with the ones inside it, after a confirmation that tells how many they are. If any of them offers sections or degrees, teaches courses of a study plan, or has professors, or users log in with a provider of the institution, it cannot be deleted: its button is disabled, and tells why
 |===
 
 The _Head_ of a unit is the person in charge of it, whatever the institution calls the position: director, dean, chair, or coordinator. It is optional. Write a part of their name or email, and choose them in the list of registered users that the form shows, the professors and the administrative staff first. Any active user may head a unit, and the same person may head several ones. If the list does not have the person, they have no account in VygOJ: ask them to log in first, and then choose them. Heads get the administrative staff role at once, and lose it when they no longer head any unit.
@@ -874,19 +874,21 @@ Users may log in with the account of their institution instead of a password of 
 
 | Alias | Short name chosen in VygOJ (not the client ID) for URLs and for `SSO_CLIENT_SECRETS`, e.g. `ucr`. It cannot change, because it is part of the callback URL registered in the provider
 | Name | Text of the login button, e.g. _Universidad de Costa Rica_
+| Institution | The one that gives the accounts of the provider, which you add before (<<academic_units>>). It may have several providers. Each provider only proves the emails of the domains of its institution, its _Email domains_
 | Status | _Disabled_: nobody can log in with it. _Testing_: it is not shown in the login page, but its login URL (`/login/sso/<alias>`) works, for a controlled test in production. _Active_: the login page shows its button above the password form
 | Discovery URL or issuer | e.g. `https://sso.ucr.ac.cr/realms/UCR`; `/.well-known/openid-configuration` is added if missing. Only `https://`, or `http://` for a provider in the same computer
 | Client ID | Given by the team of the provider
 | Scopes | `openid profile email` by default
 | Email claim | Claim with the email of the user, `email` by default (some providers send `mail`)
-| Trust emails | Accept the emails of the provider even if the ID token does not have `email_verified: true`, e.g. an institution that assigns the emails itself
+| Trust emails | Accept the emails of the domains of the institution even if the ID token does not have `email_verified: true`, e.g. an institution that assigns the emails itself
 | Create accounts | Users without an account in VygOJ get one at their first login. Otherwise only existing users may log in with the provider, and the students whom a professor invited to a section by their email (<<section_students>>), who get an account at their first login
 | Professor claim and values | Optional rule for the role of new users: if the claim (e.g. `groups`, or `realm_access.roles` for nested claims) has one of the values (separated by commas), the user is a professor, otherwise a student
 |===
 
 To connect a provider:
 
-. Add it with status _Disabled_ and save it. The form shows the redirect URI (callback) to register in the provider: `<SITE_URL>/login/sso/<alias>/callback`. Set `SITE_URL` in `config.py` to the public address of the site (e.g. `https://vygoj.ucr.ac.cr`), because behind a reverse proxy the frontend sees `http://` addresses, and the redirect URI must match exactly.
+. Add its institution, if VygOJ does not have it, and write its _Email domains_ in its _Settings_, e.g. `ucr.ac.cr, ecci.ucr.ac.cr` (<<academic_units>>).
+. Add the provider with status _Disabled_ and save it. The form shows the redirect URI (callback) to register in the provider: `<SITE_URL>/login/sso/<alias>/callback`. Set `SITE_URL` in `config.py` to the public address of the site (e.g. `https://vygoj.ucr.ac.cr`), because behind a reverse proxy the frontend sees `http://` addresses, and the redirect URI must match exactly.
 . Ask the team of the provider for a client, with that redirect URI, the scopes and claims needed (the email, the name, and the claim of the professor rule if any), and no Web Origins: tokens are exchanged in the server. Logout only ends the session of VygOJ, so no post logout redirect URI is needed. Ask for separate clients for tests and production.
 . Write the client secret in `config.py`, by the alias of the provider, and restart the frontend. Secrets are credentials, so they are never stored in the database nor shown in the web forms. The form only tells whether the secret is configured. A provider without secret is used as a public client, protected by PKCE only:
 +
@@ -895,6 +897,8 @@ To connect a provider:
 SSO_CLIENT_SECRETS = {'ucr': 'the secret given by the SSO team'}
 ----
 . Fill the Client ID, set the status to _Testing_, and log in from the login URL that the form shows. When it works, set it to _Active_.
+
+Users log in for the first time only with an email of the domains of the institution, so its provider never gives them the account of somebody of another one. A provider of accounts for everybody, such as Google or Microsoft, also works for the institutions that have their emails there, with their domains, but domains where anybody gets an email, e.g. `gmail.com`, are refused.
 
 At their first login with a provider, users with that email in VygOJ are linked to their account, and may log in with their password or with the provider from then on. Other users get a new account if the provider creates accounts, or are asked to contact their professor. Administrators never get linked by email: an administrator logs in with their password until they link their account.
 

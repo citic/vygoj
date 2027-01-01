@@ -14,6 +14,7 @@
             <thead>
               <tr>
                 <th scope="col">{{ _('Name') }}</th>
+                <th scope="col">{{ _('Institution') }}</th>
                 <th scope="col">{{ _('Alias') }}</th>
                 <th scope="col">{{ _('Status') }}</th>
                 <th scope="col">{{ _('Actions') }}</th>
@@ -23,6 +24,7 @@
 {%-   for provider in it.providers %}
               <tr class="provider" data-status="{{ provider.status }}">
                 <th scope="row" class="name">{{ provider.name }}</th>
+                <td class="institution">{{ provider.institution.short_name() }}</td>
                 <td class="alias"><code>{{ provider.alias }}</code></td>
                 <td class="status">{{ it.statuses[provider.status] }}</td>
                 <td class="actions">

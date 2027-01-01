@@ -18,7 +18,7 @@ from db import db
 from reports import StartCheck
 from repos.professor_repo import ProfessorRepo
 from runs import Run
-from sso import SsoProvider, UserIdentity
+from sso_provider import SsoProvider, UserIdentity
 from users import Progress, User
 
 app = conftest.app
@@ -524,8 +524,17 @@ def test_imported_users_log_in(client, admin):
 PROVIDER = { 'alias': 'ucr', 'name': 'Universidad de Costa Rica', 'status': 'active',
     'discovery_url': 'https://sso.example.com/realms/ucr', 'client_id': 'vygoj',
     'scopes': 'openid  profile email', 'email_claim': 'email', 'professor_claim': 'groups',
-    'professor_values': ' teachers, ,staff ', 'save': 'Save' }
+    'professor_values': ' teachers, ,staff ', 'institution_id': '1', 'save': 'Save' }
 
+@pytest.fixture(name='institution_id')
+def fixture_institution_id(database) -> int:
+    """ The institution of PROVIDER, with an email domain """
+    assert database
+    institution_id = support.add_unit(app, 'Universidad de Costa Rica', acronym='UCR')
+    support.set_domains(app, institution_id, 'ucr.ac.cr')
+    return institution_id
+
+@pytest.mark.usefixtures('institution_id')
 def test_add_provider(users, log_events):
     """ A new provider is stored with its discovery URL, and its page shows its callback URL """
     response = users.post('/admin/sso/new', data=PROVIDER)
@@ -538,8 +547,9 @@ def test_add_provider(users, log_events):
             'teachers, staff')
     page = users.get('/admin/sso/ucr')
     assert 'https://localhost/login/sso/ucr/callback' in page.text
+    assert '<code>ucr.ac.cr</code>' in page.text
     assert log_events('sso_provider')[0]['data'] == { 'action': 'add', 'provider': 'ucr',
-        'status': 'active' }
+        'status': 'active', 'institution_id': 1 }
     assert users.post('/admin/sso/new', data=PROVIDER).status_code == 200
     assert support.count(app, SsoProvider) == 1
 
@@ -548,19 +558,41 @@ def test_add_provider(users, log_events):
     { 'discovery_url': 'ftp://sso.example.com' }, { 'discovery_url': 'https://' },
     { 'scopes': 'profile email' }, { 'scopes': 'openid <script>' },
     { 'email_claim': 'a b' }, { 'professor_claim': '1abc' }, { 'name': '' },
-    { 'status': 'enabled' }, { 'client_id': '' }])
+    { 'status': 'enabled' }, { 'client_id': '' }, { 'institution_id': '0' },
+    { 'institution_id': '' }, { 'institution_id': '2' }, { 'institution_id': '99' }])
+@pytest.mark.usefixtures('institution_id')
 def test_invalid_providers(users, fields):
     """ Aliases, URLs that are not HTTPS, scopes without openid, claims, and statuses are
-    checked """
+    checked. Its institution exists, and it is not a unit inside another one """
+    support.add_unit(app, 'Facultad de Ingeniería', 1)
     assert users.post('/admin/sso/new', data={ **PROVIDER, **fields }).status_code == 200
     assert support.count(app, SsoProvider) == 0
 
+def test_provider_needs_an_institution(users):
+    """ Without institutions the page asks for one instead of showing the form """
+    page = users.get('/admin/sso/new').text
+    assert '/admin/institutions/new' in page and 'name="alias"' not in page
+    assert users.post('/admin/sso/new', data=PROVIDER).status_code == 200
+    assert support.count(app, SsoProvider) == 0
+
+def test_provider_needs_domains(users, institution_id):
+    """ A provider works only if its institution has email domains. The form tells where to write
+    them """
+    support.set_domains(app, institution_id)
+    page = users.post('/admin/sso/new', data=PROVIDER)
+    assert page.status_code == 200 and 'Write the email domains of Universidad' in page.text
+    response = users.post('/admin/sso/new', data={ **PROVIDER, 'status': 'disabled' })
+    assert response.status_code == 302
+    assert f'/unit/{institution_id}#settings' in users.get('/admin/sso/ucr').text
+
+@pytest.mark.usefixtures('institution_id')
 def test_local_providers_may_use_http(users):
     """ A provider in this computer (e.g. a Keycloak for tests) may use plain HTTP """
     response = users.post('/admin/sso/new', data={ **PROVIDER,
         'discovery_url': 'http://localhost:8180/realms/test' })
     assert response.status_code == 302
 
+@pytest.mark.usefixtures('institution_id')
 def test_edit_and_delete_provider(users, log_events):
     """ The alias of a provider never changes, and deleting it keeps the identities of its
     users """

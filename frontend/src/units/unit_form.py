@@ -1,7 +1,8 @@
 """ The form of an academic unit (units/unit_controller.py): its name, the type of an institution,
 its code, the prefixes of its courses, its campus, the unit that contains it, the user who heads it,
 its website, its logo, a picture sent with the form or the address of an image in a server of
-MEDIA_HOSTS (units/unit_logo.py), and whether an institution lets coordinators see grades """
+MEDIA_HOSTS (units/unit_logo.py), the domains of the emails of an institution
+(units/institution_domain.py), and whether it lets coordinators see grades """
 import re
 
 import flask
@@ -19,14 +20,15 @@ from units.academic_unit import (INSTITUTION_TYPES, MAX_ACRONYM_LENGTH, MAX_CAMP
     MAX_UNIT_CODE_LENGTH, MAX_UNITS, MAX_WEBSITE_LENGTH, MIN_PREFIX_LENGTH, AcademicUnit,
     code_units, has_same_name, prefix_units, unit_tree)
 from units.head_search import find_head
+from units.institution_domain import DomainsField
 from units.unit_access import UnitAccess
 from units.unit_logo import is_logo_url, make_logo
 from users import MAX_USERNAME_LENGTH, User
 
 # The fields of an institution that its head does not change (UnitAccess.manages())
-IDENTITY_FIELDS = frozenset(('name', 'acronym', 'institution_type', 'head'))
+IDENTITY_FIELDS = frozenset(('name', 'acronym', 'institution_type', 'head', 'email_domains'))
 # The fields that the units inside an institution do not have
-INSTITUTION_FIELDS = ('institution_type', 'coordinators_see_grades')
+INSTITUTION_FIELDS = ('institution_type', 'email_domains', 'coordinators_see_grades')
 
 def logo_url_error() -> str:
     """ Return why an address is not the one of a logo, with the servers that the administrator
@@ -107,6 +109,7 @@ class UnitForm(InstitutionForm):
         filters=[clean_line, none_if_empty], validators=[validators.Optional(),
             validators.Length(max=MAX_LOGO_URL_LENGTH)])
     remove_logo = wtforms.BooleanField(lazy_gettext('Remove the logo'))
+    email_domains = DomainsField()
     coordinators_see_grades = wtforms.BooleanField(lazy_gettext('Who coordinates a course may see'
         ' the grades of the sections that others teach'))
     save = wtforms.SubmitField(lazy_gettext('Save'))

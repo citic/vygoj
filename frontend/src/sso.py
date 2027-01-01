@@ -1,6 +1,7 @@
 """ Single sign-on (SSO): users log in with an OpenID Connect (OIDC) provider, such as the one of
 a university, instead of a password of VygOJ. Administrators add the providers in /admin/users,
-and their client secrets are written in config.py (SSO_CLIENT_SECRETS). Authlib does the protocol:
+each one for the people of an institution, and their client secrets are written in config.py
+(SSO_CLIENT_SECRETS). Authlib does the protocol:
 discovery, Authorization Code Flow with PKCE, state, nonce, and the validation of the ID token
 (signature with the keys of the provider, issuer, audience, and expiration) """
 import re
@@ -19,16 +20,17 @@ from authlib.common.errors import AuthlibBaseError
 from authlib.integrations.flask_client import FlaskIntegration, FlaskOAuth2App
 from joserfc.errors import JoseError
 
-from db import db
+from db import commit_unique, db
 from activity_log import log_event
 from courses.section_invitation import SectionInvitation
 from forms import choices
 from login_tasks import after_login
+from sso_provider import ALIAS_PATTERN, STATUSES, SsoProvider, UserIdentity, claim
+from units.academic_unit import AcademicUnit, institutions
+from units.institution_domain import email_domain
 from users import (MAX_FULLNAME_LENGTH, MAX_USERNAME_LENGTH, User, require_admin, safe_next_url,
     start_session, suspended_message, title_name)
 
-# Aliases of providers name them in URLs (/login/sso/ucr) and in SSO_CLIENT_SECRETS
-ALIAS_PATTERN = re.compile(r'[a-z0-9][a-z0-9-]{0,31}')
 # Names of claims, or paths to claims nested in objects, e.g. realm_access.roles of Keycloak
 CLAIM_PATTERN = re.compile(r'[A-Za-z_][\w-]{0,63}(\.[A-Za-z_][\w-]{0,63}){0,3}')
 # Scopes requested to providers, separated by spaces. openid is required by OIDC
@@ -41,14 +43,6 @@ PROVIDER_TIMEOUT = (5, 10)
 # them again. Authlib also downloads the keys again when a token is signed with a new key
 METADATA_TTL = 6 * 60 * 60
 
-# States of a provider: disabled ones do not work, testing ones work only for who knows their
-# login URL (a controlled test in production), and active ones are offered in the login page
-STATUSES = {
-    'disabled': lazy_gettext('Disabled'),
-    'testing': lazy_gettext('Testing'),
-    'active': lazy_gettext('Active'),
-}
-
 # Prefix of the names of the clients, and of the data that Authlib keeps in the session for them
 CLIENT_PREFIX = 'sso_'
 STATE_PREFIX = f'_state_{CLIENT_PREFIX}'
@@ -56,100 +50,6 @@ STATE_PREFIX = f'_state_{CLIENT_PREFIX}'
 # Errors of a login with a provider: protocol, invalid tokens, network, and invalid answers
 LOGIN_ERRORS = (AuthlibBaseError, JoseError, requests.exceptions.RequestException, ValueError,
     RuntimeError)
-
-# Models ------------------------------------------------------------------------------------------
-
-class SsoProvider(db.Model):
-    """ An OpenID Connect provider that users may log in with, configured by administrators """
-    __tablename__ = 'sso_providers'
-    # Providers are identified using incremental integer numbers
-    id = db.Column(db.Integer, primary_key=True)
-    # Short name for URLs and SSO_CLIENT_SECRETS, e.g. 'ucr'. It cannot change, because it is in
-    # the callback URL registered in the provider
-    alias = db.Column(db.String(32), unique=True, nullable=False)
-    # Name shown in the login button, e.g. 'Universidad de Costa Rica'
-    name = db.Column(db.String(64), nullable=False)
-    # One of STATUSES
-    status = db.Column(db.String(8), nullable=False, default='disabled')
-    # URL of the discovery document of the provider (.well-known/openid-configuration)
-    discovery_url = db.Column(db.String(512), nullable=False)
-    # Client ID given by the team of the provider. The secret is in SSO_CLIENT_SECRETS
-    client_id = db.Column(db.String(256), nullable=False)
-    # Scopes requested, separated by spaces
-    scopes = db.Column(db.String(256), nullable=False, default='openid profile email')
-    # Claim with the email of the user, which is their username (some providers send 'mail')
-    email_claim = db.Column(db.String(256), nullable=False, default='email')
-    # True if the emails of the provider are trusted even without email_verified, e.g. an
-    # institution that assigns them. Only verified emails link existing accounts or create new ones
-    trust_emails = db.Column(db.Boolean, nullable=False, default=False)
-    # True if users without an account in VygOJ get one (as students or professors) at their first
-    # login, otherwise only existing users may log in with the provider
-    allow_new_users = db.Column(db.Boolean, nullable=False, default=False)
-    # Claim that tells professors from students, e.g. 'groups', and its values that mean professor,
-    # separated by commas. New users are students if it is empty or has none of those values
-    professor_claim = db.Column(db.String(256), nullable=False, default='')
-    professor_values = db.Column(db.String(512), nullable=False, default='')
-
-    def __repr__(self):
-        """ Readable string representation for debugging/testing """
-        return f'<SsoProvider {self.alias}>'
-
-    @staticmethod
-    def find(alias: str, usable: bool = False) -> 'SsoProvider | None':
-        """ Return the provider of the given alias, or None. If usable, disabled ones are None """
-        if not isinstance(alias, str) or not ALIAS_PATTERN.fullmatch(alias):
-            return None
-        provider = db.session.scalar(db.select(SsoProvider).filter_by(alias=alias))
-        return None if usable and provider and provider.status == 'disabled' else provider
-
-    @staticmethod
-    def listed() -> list:
-        """ Return the providers offered in the login page, by name """
-        return db.session.scalars(db.select(SsoProvider).filter_by(status='active')
-            .order_by(SsoProvider.name)).all()
-
-    def secret(self) -> str | None:
-        """ Return the client secret of this provider in config.py, or None """
-        secret = app.config['SSO_CLIENT_SECRETS'].get(self.alias)
-        return secret if isinstance(secret, str) and secret else None
-
-    def infer_role(self, claims: dict) -> str:
-        """ Return the role of a new user with the given claims: professor if the professor claim
-        has one of the professor values, otherwise student. Never admin """
-        professor_values = {value.strip() for value in self.professor_values.split(',')} - {''}
-        if not self.professor_claim or not professor_values:
-            return 'student'
-        value = claim(claims, self.professor_claim)
-        values = value if isinstance(value, list) else [value]
-        is_professor = any(isinstance(item, str) and item in professor_values for item in values)
-        return 'professor' if is_professor else 'student'
-
-class UserIdentity(db.Model):
-    """ An account of a user in a provider: the issuer and subject (sub) of its ID tokens, which
-    OpenID Connect guarantees unique and stable, unlike emails and usernames """
-    __tablename__ = 'user_identities'
-    __table_args__ = (db.UniqueConstraint('issuer', 'subject'),)
-    # Identities are identified using incremental integer numbers
-    id = db.Column(db.Integer, primary_key=True)
-    # The user of VygOJ of this identity. Deleting the user deletes their identities
-    user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'),
-        nullable=False, index=True)
-    # Alias of the provider that linked the identity, shown to administrators
-    provider = db.Column(db.String(32), nullable=False)
-    # Issuer (iss) and subject (sub) of the ID tokens of the user
-    issuer = db.Column(db.String(512), nullable=False)
-    subject = db.Column(db.String(256), nullable=False)
-    # Access the identities of a user from the User model
-    user = db.relationship('User', backref=db.backref('identities', passive_deletes=True))
-
-def claim(claims: dict, path: str):
-    """ Return the claim of the given name, or path of names nested in objects, or None """
-    value = claims
-    for name in path.split('.'):
-        if not isinstance(value, dict):
-            return None
-        value = value.get(name)
-    return value
 
 # OpenID Connect client ---------------------------------------------------------------------------
 
@@ -271,6 +171,10 @@ class SsoController:
         identity = db.session.scalar(db.select(UserIdentity)
             .filter_by(issuer=issuer, subject=subject))
         if identity:
+            email = SsoController.current_email(provider, claims)
+            if email:
+                identity.prove(provider, email)
+                db.session.commit()
             return identity.user
         email = SsoController.verified_email(provider, claims)
         # Usernames of existing users are often their emails too
@@ -290,8 +194,10 @@ class SsoController:
             db_user = User(username=email, email=email, fullname=full_name(claims, email),
                 roles=[provider.infer_role(claims)])
             db.session.add(db_user)
-        db.session.add(UserIdentity(user=db_user, provider=provider.alias, issuer=issuer,
-            subject=subject))
+        identity = UserIdentity(user=db_user, provider=provider.alias, issuer=issuer,
+            subject=subject)
+        identity.prove(provider, email)
+        db.session.add(identity)
         try:
             db.session.commit()
         except IntegrityError as error:
@@ -307,14 +213,19 @@ class SsoController:
 
     @staticmethod
     def verified_email(provider: SsoProvider, claims: dict) -> str:
-        """ Return the email of the given claims in lowercase, if it is valid and the provider
-        verified it. Raise SsoLoginError otherwise, because an unverified email could take the
-        account of its owner """
+        """ Return the email of the given claims in lowercase, if it is valid, of a domain of the
+        institution of the provider, and the provider verified it. Raise SsoLoginError otherwise,
+        because an unverified email, or one of another institution, could take the account of its
+        owner """
         email = claim(claims, provider.email_claim)
         email = email.strip().lower() if isinstance(email, str) else ''
         if not 3 <= len(email) <= MAX_USERNAME_LENGTH or '@' not in email:
             raise SsoLoginError(gettext('%(provider)s did not send your email. Ask the '
                 'administrator.', provider=provider.name), 'no email')
+        if email_domain(email) not in provider.institution.email_domains():
+            raise SsoLoginError(gettext('Your email is not of %(institution)s. Log in with the'
+                ' account that it gave you.', institution=provider.institution.full_name()),
+                'email domain')
         if claims.get('email_verified') is not True and not provider.trust_emails:
             raise SsoLoginError(gettext('Your email is not verified by %(provider)s.',
                 provider=provider.name), 'email not verified')
@@ -323,7 +234,8 @@ class SsoController:
     @staticmethod
     def current_email(provider: SsoProvider, claims: dict) -> str | None:
         """ Return the verified email of the given claims, which may be newer than the one of the
-        account linked to their identity, or None if they have none """
+        account linked to their identity, or None if they have none. Who is linked already logs in
+        without it """
         try:
             return SsoController.verified_email(provider, claims)
         except SsoLoginError:
@@ -353,6 +265,17 @@ def check_discovery_url(_form, field):
     if not parts.hostname or not (parts.scheme == 'https' or parts.scheme == 'http' and local):
         raise validators.ValidationError(lazy_gettext('Write an https:// URL'))
 
+def check_institution(form, field):
+    """ The institution exists, and it has the domains of its emails if the provider works, since
+    nobody could log in for the first time without them """
+    institution = AcademicUnit.find(field.data)
+    if institution is None:
+        raise validators.ValidationError(gettext('Choose an institution.'))
+    if form.status.data != 'disabled' and not institution.domains:
+        raise validators.ValidationError(gettext('Write the email domains of %(institution)s in its'
+            ' settings first, or leave the provider disabled.',
+            institution=institution.full_name()))
+
 def check_scopes(_form, field):
     """ Scopes are names separated by spaces, and openid is required """
     scopes = (field.data or '').split()
@@ -373,6 +296,9 @@ class SsoProviderForm(flask_wtf.FlaskForm):
             'Use up to 32 lowercase letters, digits, and hyphens'))])
     name = wtforms.StringField(lazy_gettext('Name'), validators=[validators.DataRequired(),
         validators.Length(max=64)])
+    # The options are the institutions of the database (edit_provider())
+    institution_id = wtforms.SelectField(lazy_gettext('Institution'), coerce=int, choices=[],
+        validators=[check_institution])
     status = wtforms.RadioField(lazy_gettext('Status'), choices=choices(STATUSES.items()),
         default='disabled')
     discovery_url = wtforms.URLField(lazy_gettext('Discovery URL or issuer'),
@@ -384,7 +310,8 @@ class SsoProviderForm(flask_wtf.FlaskForm):
     email_claim = wtforms.StringField(lazy_gettext('Email claim'), default='email',
         validators=[validators.DataRequired(), validators.Length(max=256), check_claim])
     trust_emails = wtforms.BooleanField(lazy_gettext(
-        'Trust the emails of this provider even if they are not marked as verified'))
+        'Trust the emails of the domains of the institution even if the provider does not mark them'
+        ' as verified'))
     allow_new_users = wtforms.BooleanField(lazy_gettext(
         'Create an account for users who are not registered in VygOJ'))
     professor_claim = wtforms.StringField(lazy_gettext('Professor claim'),
@@ -404,6 +331,9 @@ class SsoAdminController:
         if not provider:
             flask.abort(404)
         form = SsoProviderForm(obj=provider)
+        # Nobody chose the institution of a new provider yet
+        form.institution_id.choices = choices([*([] if alias else [(0, gettext('Choose one'))]),
+            *((unit.id, unit.full_name()) for unit in institutions())])
         if alias:
             # The alias is in the callback URL registered in the provider, so it cannot change
             form.alias.data = alias
@@ -417,6 +347,8 @@ class SsoAdminController:
             'user': flask.session.get('user'),
             'form': form,
             'alias': alias,
+            # The one whose email domains the page shows, or None in a new provider
+            'institution': provider.institution,
             'callback_url': site_url_for('sso_callback', alias=alias) if alias else None,
             'login_url': site_url_for('sso_login', alias=alias) if alias else None,
             'has_secret': bool(alias and provider.secret()),
@@ -428,6 +360,7 @@ class SsoAdminController:
         """ Store the provider with the data of the valid form """
         provider.alias = alias or form.alias.data
         provider.name = form.name.data.strip()
+        provider.institution_id = form.institution_id.data
         provider.status = form.status.data
         provider.discovery_url = discovery_url(form.discovery_url.data)
         provider.client_id = form.client_id.data.strip()
@@ -440,9 +373,13 @@ class SsoAdminController:
             in (form.professor_values.data or '').split(',') if value.strip())
         if not alias:
             db.session.add(provider)
-        db.session.commit()
+        if not commit_unique():
+            flask.flash(gettext('The provider was not saved: its institution was deleted, or'
+                ' another provider has its alias. Try again.'), 'error')
+            return flask.redirect(flask.url_for('get_users_admin'))
         log_event('sso_provider', { 'action': 'update' if alias else 'add',
-            'provider': provider.alias, 'status': provider.status })
+            'provider': provider.alias, 'status': provider.status,
+            'institution_id': provider.institution_id })
         flask.flash(gettext('Provider %(provider)s saved.', provider=provider.name), 'success')
         # A new provider shows its callback URL, to send it to the team of the provider
         return flask.redirect(flask.url_for('edit_sso_provider', alias=provider.alias))

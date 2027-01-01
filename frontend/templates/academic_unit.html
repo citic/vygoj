@@ -22,6 +22,9 @@
 {%- if 'institution_type' in it.form %}
             {{ macros.form_field(it.form.institution_type, unit_macros.type_hint()) }}
 {%- endif %}
+{%- if 'email_domains' in it.form %}
+            {{ macros.form_field(it.form.email_domains, _('Optional. The domains of the emails that the institution gives to its people, e.g. ucr.ac.cr, ecci.ucr.ac.cr. Its single sign-on only accepts them. Write also the ones inside another.') ~ ('' if it.access.is_admin else ' ' ~ _('Only administrators change them.')), autocomplete='off') }}
+{%- endif %}
             {{ macros.form_field(it.form.code, _('Optional. The code of the unit in its institution, e.g. 4207. The ones of the degrees of its service and open courses start with it.'), autocomplete='off') }}
             {{ macros.form_field(it.form.course_prefixes, _('Optional. The letters that start the codes of the courses that it teaches, e.g. MA, or EG, SR. A study plan knows the unit of a course by them.'), autocomplete='off') }}
             {{ macros.form_field(it.form.campus, _('Optional. The place where the unit is, which the sections that it offers take. Without it, the one of the nearest unit that contains it.')) }}

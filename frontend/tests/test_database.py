@@ -801,6 +801,45 @@ def test_every_section_in_an_offer(empty_database):
         connection.execute(sqlalchemy.text('DELETE FROM repo_courses'))
         assert connection.scalar(sqlalchemy.text('SELECT count(*) FROM course_sections')) == 2
 
+# Revision before the single sign-on providers are of an institution
+BEFORE_SSO_INSTITUTIONS = '9d2a6e4b7c58'
+
+def test_providers_get_their_institution(empty_database):
+    """ The migration stops if it cannot tell the institution of the providers, and else gives them
+    the only one. The identities take the email of their user, if only one may have linked them """
+    flask_db, engine = empty_database
+    assert flask_db('upgrade', BEFORE_SSO_INSTITUTIONS).returncode == 0
+    with engine.begin() as connection:
+        connection.execute(sqlalchemy.text("INSERT INTO sso_providers (alias, name, status,"
+            " discovery_url, client_id, scopes, email_claim, trust_emails, allow_new_users,"
+            " professor_claim, professor_values) VALUES ('ucr', 'UCR', 'active', 'https://x', 'x',"
+            " 'openid', 'email', false, true, '', '')"))
+        for number, (username, email) in enumerate((('Ana@ucr.ac.cr', 'ana@ucr.ac.cr'),
+                ('bob', 'Bob@ucr.ac.cr'), ('eve@ucr.ac.cr', None), ('joe@ucr.ac.cr', 'joe@x.cr'),
+                ('kim', None))):
+            connection.execute(sqlalchemy.text("INSERT INTO users (id, username, email, fullname,"
+                " roles, status, color_scheme, font, language) VALUES (:id, :username, :email, 'x',"
+                " '{student}', 'active', 'default', 'anaheim', 'default')"),
+                { 'id': number + 1, 'username': username, 'email': email })
+            connection.execute(sqlalchemy.text("INSERT INTO user_identities (user_id, provider,"
+                " issuer, subject) VALUES (:id, :provider, 'https://x', :id)"),
+                { 'id': number + 1, 'provider': 'ucr' if number else 'deleted' })
+    process = flask_db('upgrade')
+    assert process.returncode != 0 and 'There are 0 institutions' in process.stderr
+    with engine.begin() as connection:
+        connection.execute(sqlalchemy.text("INSERT INTO academic_units (id, name, course_prefixes,"
+            " skips_holy_week) VALUES (7, 'UCR', '{}', false)"))
+    process = flask_db('upgrade')
+    assert process.returncode == 0, process.stderr
+    with engine.connect() as connection:
+        assert connection.scalar(sqlalchemy.text('SELECT institution_id FROM sso_providers')) == 7
+        assert connection.execute(sqlalchemy.text('SELECT institution_id, email, verified_at FROM'
+            ' user_identities ORDER BY user_id')).all() == [(None, 'ana@ucr.ac.cr', None),
+            (7, 'bob@ucr.ac.cr', None), (7, 'eve@ucr.ac.cr', None), (7, None, None),
+            (7, None, None)]
+    process = flask_db('downgrade', BEFORE_SSO_INSTITUTIONS)
+    assert process.returncode == 0, process.stderr
+
 def test_upgrade_of_an_updated_database(empty_database):
     """ A database that is up to date does not change """
     flask_db, _ = empty_database

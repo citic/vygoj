@@ -768,10 +768,12 @@ msgstr "%(unit)s se guardó."
 #, python-format
 msgid ""
 "%(unit)s, or a unit inside it, offers sections or degrees, teaches "
-"courses of study plans, or has professors, so it was not deleted."
+"courses of study plans, or has professors or single sign-on providers, so"
+" it was not deleted."
 msgstr ""
 "%(unit)s, o una unidad dentro de ella, ofrece grupos o carreras, imparte "
-"cursos de planes de estudio, o tiene docentes, por lo que no se eliminó."
+"cursos de planes de estudio, o tiene docentes o proveedores de SSO, por "
+"lo que no se eliminó."
 
 #, python-format
 msgid "%(used)s of %(total)s"
@@ -974,6 +976,13 @@ msgstr ""
 
 msgid "A professor is repeated, or no longer is one. Choose them again."
 msgstr "Un docente está repetido, o ya no lo es. Escójalos de nuevo."
+
+msgid ""
+"A provider authenticates the people of an institution, and there is none "
+"yet."
+msgstr ""
+"Un proveedor autentica a las personas de una institución, y aún no hay "
+"ninguna."
 
 #, python-format
 msgid "A reference has up to %(count)d characters: %(start)s…"
@@ -1297,6 +1306,9 @@ msgstr "Agregar el grupo %(number)s de %(name)s"
 msgid "Add students"
 msgstr "Agregar estudiantes"
 
+msgid "Add the institution first."
+msgstr "Agregue primero la institución."
+
 msgid ""
 "Add this public key to the origin of your student repository in your Git "
 "host with write access (e.g. a deploy key in GitHub)."
@@ -1419,6 +1431,10 @@ msgid "An institution has at most %(count)d breaks."
 msgstr "Una institución tiene a lo sumo %(count)d períodos sin lecciones."
 
 #, python-format
+msgid "An institution has at most %(count)d email domains."
+msgstr "Una institución tiene a lo sumo %(count)d dominios de correo."
+
+#, python-format
 msgid "An institution has at most %(count)d units."
 msgstr "Una institución tiene a lo sumo %(count)d unidades."
 
@@ -1520,6 +1536,12 @@ msgstr "Respuestas de %(name)s en el %(section)s, solo para lectura."
 
 msgid "Answers of each student"
 msgstr "Respuestas de cada estudiante"
+
+#, python-format
+msgid "Anybody gets an email of %(domain)s, so it is of no institution."
+msgstr ""
+"Cualquier persona puede obtener un correo de %(domain)s, así que no es de"
+" ninguna institución."
 
 msgid ""
 "Anyone with the link sees your résumé without a VygOJ account, e.g. an "
@@ -1861,6 +1883,9 @@ msgstr "Escoja una unidad académica de la lista."
 
 msgid "Choose an answer for each item."
 msgstr "Elija una respuesta para cada ítem."
+
+msgid "Choose an institution."
+msgstr "Escoja una institución."
 
 msgid "Choose an option of each question."
 msgstr "Elija una opción de cada pregunta."
@@ -2693,6 +2718,12 @@ msgstr "Correo"
 msgid "Email claim"
 msgstr "Claim del correo"
 
+msgid "Email domains"
+msgstr "Dominios de correo"
+
+msgid "Email domains:"
+msgstr "Dominios de correo:"
+
 msgid "Emails"
 msgstr "Correos electrónicos"
 
@@ -3449,6 +3480,9 @@ msgstr "Tiene ofertas de cursos"
 
 msgid "It has professors"
 msgstr "Tiene docentes"
+
+msgid "It has single sign-on providers"
+msgstr "Tiene proveedores de SSO"
 
 msgid "It has students"
 msgstr "Tiene estudiantes"
@@ -4275,6 +4309,9 @@ msgstr ""
 "Solo los administradores cambian el nombre, las siglas, el tipo y la "
 "persona encargada de una institución."
 
+msgid "Only administrators change them."
+msgstr "Solo los administradores los cambian."
+
 msgid "Only drafts cover this concept, and students do not see them"
 msgstr "Solo borradores cubren este concepto, y los estudiantes no los ven"
 
@@ -4446,6 +4483,15 @@ msgstr ""
 "Opcional. El código de la unidad en su institución, p. ej. 4207. Con él "
 "empiezan los de las carreras de sus cursos de servicio y de sus cursos "
 "libres."
+
+msgid ""
+"Optional. The domains of the emails that the institution gives to its "
+"people, e.g. ucr.ac.cr, ecci.ucr.ac.cr. Its single sign-on only accepts "
+"them. Write also the ones inside another."
+msgstr ""
+"Opcional. Los dominios de los correos que la institución da a su gente, "
+"p. ej. ucr.ac.cr, ecci.ucr.ac.cr. Su SSO solo acepta estos. Escriba "
+"también los que están dentro de otro."
 
 msgid "Optional. The first day of the lessons"
 msgstr "Opcional. El primer día de lecciones"
@@ -5685,6 +5731,10 @@ msgstr ""
 msgid "Settings"
 msgstr "Configuración"
 
+#, python-format
+msgid "Settings of %(institution)s"
+msgstr "Configuración de %(institution)s"
+
 msgid "Settings of the section"
 msgstr "Configuración del grupo"
 
@@ -6805,6 +6855,10 @@ msgstr ""
 msgid "The disk of the data folder has %(free)s free."
 msgstr "El disco de la carpeta de datos tiene %(free)s libres."
 
+#, python-format
+msgid "The domain %(domain)s is the one of %(unit)s."
+msgstr "El dominio %(domain)s es el de %(unit)s."
+
 msgid ""
 "The electives are the courses that the student may choose for such a "
 "code. Their credits do not count in the total."
@@ -7277,6 +7331,13 @@ msgstr ""
 "el nuevo"
 
 msgid ""
+"The one that gives the accounts of the provider. Users log in for the "
+"first time only with an email of its domains."
+msgstr ""
+"La que da las cuentas del proveedor. Las personas ingresan por primera "
+"vez solo con un correo de sus dominios."
+
+msgid ""
 "The one with the contents and exercises that the students see, of your "
 "professor repositories with this course. Without one, the section only "
 "has the assessments that you grade by other means."
@@ -7465,6 +7526,13 @@ msgid ""
 msgstr ""
 "Los docentes de cada grupo escogen su contraseña de inscripción. Sin "
 "ella, cualquier usuario se puede inscribir."
+
+msgid ""
+"The provider was not saved: its institution was deleted, or another "
+"provider has its alias. Try again."
+msgstr ""
+"El proveedor no se guardó: su institución fue eliminada, u otro proveedor"
+" tiene su alias. Intente de nuevo."
 
 msgid "The public link does not work anymore."
 msgstr "El enlace público ya no funciona."
@@ -8534,10 +8602,12 @@ msgstr "Transfiere"
 msgid "Transfers the concept to a new situation"
 msgstr "Transfiere el concepto a una situación nueva"
 
-msgid "Trust the emails of this provider even if they are not marked as verified"
+msgid ""
+"Trust the emails of the domains of the institution even if the provider "
+"does not mark them as verified"
 msgstr ""
-"Confiar en los correos de este proveedor aunque no estén marcados como "
-"verificados"
+"Confiar en los correos de los dominios de la institución aunque el "
+"proveedor no los marque como verificados"
 
 msgid "Tutoring"
 msgstr "Tutoría"
@@ -9022,9 +9092,9 @@ msgid ""
 "students read them here and in the schedule of the letter. They only "
 "inform: a late task keeps its grade."
 msgstr ""
-"Cuándo inicia y termina cada actividad en este grupo, ambas opcionales. Los "
-"estudiantes las leen aquí y en el cronograma de la carta. Solo informan: "
-"una actividad tardía conserva su calificación."
+"Cuándo inicia y termina cada actividad en este grupo, ambas opcionales. "
+"Los estudiantes las leen aquí y en el cronograma de la carta. Solo "
+"informan: una actividad tardía conserva su calificación."
 
 msgid ""
 "Who controls the institution. Public: the state, to teach. Governmental: "
@@ -9239,6 +9309,9 @@ msgid_plural "Write at most %(num)d rows."
 msgstr[0] "Escriba a lo sumo %(num)d fila."
 msgstr[1] "Escriba a lo sumo %(num)d filas."
 
+msgid "Write domains as ucr.ac.cr, with a comma between them."
+msgstr "Escriba dominios como ucr.ac.cr, con una coma entre ellos."
+
 msgid "Write it in your preferences"
 msgstr "Escríbalo en sus preferencias"
 
@@ -9290,6 +9363,14 @@ msgid ""
 msgstr ""
 "Escriba los días y las horas de consulta, p. ej. L 9:00-11:00, J "
 "14:00-15:00, sin que se traslapen."
+
+#, python-format
+msgid ""
+"Write the email domains of %(institution)s in its settings first, or "
+"leave the provider disabled."
+msgstr ""
+"Escriba primero los dominios de correo de %(institution)s en su "
+"configuración, o deje el proveedor desactivado."
 
 msgid "Write the name of the component."
 msgstr "Escriba el nombre del rubro."
@@ -9554,6 +9635,12 @@ msgstr "Su respuesta"
 
 msgid "Your data in the unit"
 msgstr "Sus datos en la unidad"
+
+#, python-format
+msgid ""
+"Your email is not of %(institution)s. Log in with the account that it "
+"gave you."
+msgstr "Su correo no es de %(institution)s. Ingrese con la cuenta que esta le dio."
 
 #, python-format
 msgid "Your email is not verified by %(provider)s."
@@ -10140,6 +10227,9 @@ msgstr "ninguna unidad tiene el nombre o las siglas %(parent)s"
 #, python-format
 msgid "no unit has the name or acronym %(unit)s"
 msgstr "ninguna unidad tiene el nombre o las siglas %(unit)s"
+
+msgid "none, so nobody can log in for the first time."
+msgstr "ninguno, así que nadie puede ingresar por primera vez."
 
 msgid "not assessed in this course"
 msgstr "no se evalúa en este curso"
@@ -12834,4 +12924,25 @@ msgstr ""
 
 #~ msgid "your student repo is too big"
 #~ msgstr "su repositorio de estudiante es demasiado grande"
+
+#~ msgid ""
+#~ "%(unit)s, or a unit inside it, "
+#~ "offers sections or degrees, teaches "
+#~ "courses of study plans, or has "
+#~ "professors, so it was not deleted."
+#~ msgstr ""
+#~ "%(unit)s, o una unidad dentro de "
+#~ "ella, ofrece grupos o carreras, imparte"
+#~ " cursos de planes de estudio, o "
+#~ "tiene docentes, por lo que no se"
+#~ " eliminó."
+
+#~ msgid ""
+#~ "Trust the emails of this provider "
+#~ "even if they are not marked as "
+#~ "verified"
+#~ msgstr ""
+#~ "Confiar en los correos de este "
+#~ "proveedor aunque no estén marcados como"
+#~ " verificados"
 

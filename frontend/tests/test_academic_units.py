@@ -11,7 +11,9 @@ import conftest
 import support
 from db import db
 from units import unit_form
-from units.academic_unit import MAX_LEVELS, AcademicUnit, lock_units, unit_trees
+from units.academic_unit import (MAX_LEVELS, AcademicUnit, InstitutionDomain, lock_units,
+    unit_trees)
+from units.institution_domain import MAX_DOMAINS
 from users import User
 
 app = conftest.app
@@ -83,7 +85,7 @@ def test_add_units(manager, log_events):
     assert tree() == ['UNA', ' Informática']
     empty = { 'institution_type': None, 'code': None, 'course_prefixes': [], 'campus': '',
         'campus_code': 0, 'head': None, 'website': None, 'logo_url': None, 'logo_guid': None,
-        'coordinators_see_grades': False }
+        'coordinators_see_grades': False, 'email_domains': [] }
     assert [event['data'] for event in log_events('academic_unit')] == [
         { 'action': 'add', 'unit_id': 1, 'name': 'Universidad Nacional', 'acronym': 'UNA',
             'parent_id': None, **empty, 'institution_type': 'public' },
@@ -176,6 +178,53 @@ def test_campus(manager, units, log_events):
         { 'campus': ['', 'Sede Rodrigo Facio'], 'campus_code': [0, 11] },
         { 'campus_code': [0, 5] },
         { 'campus': ['Sede Rodrigo Facio', ''], 'campus_code': [11, 0] }]
+
+def domains(unit_id: int) -> list:
+    """ Return the email domains of the institution """
+    with app.app_context():
+        return AcademicUnit.find(unit_id).email_domains()
+
+def test_email_domains(manager, units, log_events):
+    """ An institution has email domains, in lowercase and once, which no other one has. The units
+    inside it have none """
+    ucr, una = (f'/unit/{units[name]}' for name in ('UCR', 'UNA'))
+    fields = { 'name': 'Universidad de Costa Rica', 'acronym': 'UCR' }
+    response = send(manager, ucr, **fields, email_domains='UCR.ac.cr, @ecci.ucr.ac.cr ucr.ac.cr')
+    assert response.status_code == 302 and domains(units['UCR']) == ['ecci.ucr.ac.cr', 'ucr.ac.cr']
+    assert log_events('academic_unit')[-1]['data']['changes'] == { 'email_domains':
+        [[], ['ecci.ucr.ac.cr', 'ucr.ac.cr']] }
+    page = send(manager, una, name='Universidad Nacional', email_domains='una.cr, ucr.ac.cr')
+    assert page.status_code == 200
+    assert 'The domain ucr.ac.cr is the one of Universidad de Costa Rica (UCR).' in page.text
+    assert domains(units['UNA']) == []
+    assert send(manager, ucr, **fields, email_domains='ucr.ac.cr, cr.ucr').status_code == 302
+    assert domains(units['UCR']) == ['cr.ucr', 'ucr.ac.cr']
+    assert 'name="email_domains"' not in manager.get(f'/unit/{units["FI"]}').text
+    # They are deleted with their institution
+    assert manager.post(f'/admin/units/{units["UCR"]}/delete').status_code == 302
+    assert support.count(app, InstitutionDomain) == 0
+
+@pytest.mark.parametrize('text, error', [('localhost', 'Write domains as ucr.ac.cr'),
+    ('ana@ucr.ac.cr', 'Write domains as'), ('https://ucr.ac.cr', 'Write domains as'),
+    ('10.0.0.1', 'Write domains as'), ('a' * 120 + '.cr', 'Write domains as'),
+    ('una.cr, Gmail.com', 'Anybody gets an email of gmail.com'),
+    (' '.join(f'd{number}.cr' for number in range(MAX_DOMAINS + 1)), 'at most 20 email domains')])
+def test_invalid_email_domains(manager, units, text, error):
+    """ The domains are names of hosts, not many, and never the ones where anybody has an email """
+    page = send(manager, f'/unit/{units["UNA"]}', name='Universidad Nacional', email_domains=text)
+    assert page.status_code == 200 and error in page.text
+    assert domains(units['UNA']) == []
+
+def test_institutions_with_providers(manager, units):
+    """ An institution is not deleted while users log in with its provider """
+    support.add_provider(app, units['UNA'])
+    page = manager.get(f'/institutions/{units["UNA"]}').text
+    assert 'It has single sign-on providers' in page
+    page = manager.post(f'/admin/units/{units["UNA"]}/delete', follow_redirects=True).text
+    assert 'so it was not deleted' in page and 'UNA' in tree()
+    manager.post('/admin/sso/ucr/delete')
+    manager.post(f'/admin/units/{units["UNA"]}/delete')
+    assert 'UNA' not in tree()
 
 def test_names_in_other_places(manager, units):
     """ Units of several parents may have the same name, but not two institutions """

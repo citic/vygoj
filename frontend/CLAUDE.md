@@ -834,10 +834,14 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   more a warning), and keeps the check in `DATA_FOLDER/reports/start.json` until the next start;
   the page adds the disk (`DiskReport`). See "Limits of the backends" and "Stops of the frontend"
   in `design/readme.adoc`.
-- `src/sso.py`: single sign-on with OpenID Connect providers (Authlib). `SsoProvider` model
-  (`sso_providers` table, configured by administrators in `/admin/users`; client secrets are in
-  `SSO_CLIENT_SECRETS` of `config.py`, never in the database), `UserIdentity` (`user_identities`:
-  issuer and subject of the ID tokens of each user), `SsoController` (login and callback, which
+- `src/sso_provider.py`: `SsoProvider` (`sso_providers` table, each one of an institution,
+  configured by administrators in `/admin/users`; client secrets are in `SSO_CLIENT_SECRETS` of
+  `config.py`, never in the database), and `UserIdentity` (`user_identities`: issuer and subject of
+  the ID tokens of each user, and the last email that a provider proved, `prove()`, with its
+  institution, which never tells that they study or work there).
+- `src/sso.py`: single sign-on with those OpenID Connect providers (Authlib). A provider only proves
+  the emails of the domains of its institution (`verified_email()`): keep it so. `SsoController`
+  (login and callback, which
   finds, links, or creates the user, also the ones invited to a section if the provider does not
   create users, and accepts their invitations), and `SsoAdminController` (provider forms).
 - `src/table_file.py`: `read_table_file()`, the text of a CSV or TSV file that a user sends,
@@ -877,6 +881,10 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `MAX_UNITS` units each, `lock_units()`, which every request that changes the units or the
     staff role calls first, and `update_staff()`, which gives the staff role to the
     users who head a unit and takes it from the others: never set that role anywhere else.
+    `InstitutionDomain` (`institution_domains` table) is an email domain of an institution
+    (`email_domains()`), of a single one.
+  - `institution_domain.py`: `DomainsField`, the field of those domains in the form of an
+    institution, which only administrators change, and `email_domain()`.
   - `unit_access.py`: `UnitAccess`, what the logged user may do with each unit (#236): an
     administrator manages all of them, and who heads a unit the ones inside it, at any level, but
     not their own. Who heads an institution only `configures()` it: its form has the fields that

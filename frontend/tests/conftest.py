@@ -356,10 +356,9 @@ def fixture_site(client, professor, student, admin, course_repo):
     support.add_plan_student(app, 1, 'B00001', 'Ann Mora', user=student)
     support.add_professor(app, unit_id, professor)
     support.add_professor(app, unit_id, admin, status='retired')
+    support.set_domains(app, institution_id, 'ucr.ac.cr')
+    support.add_provider(app, institution_id)
     with app.app_context():
-        db.session.add(sso.SsoProvider(alias='ucr', name='UCR', status='active',
-            discovery_url='https://sso.example.com/.well-known/openid-configuration',
-            client_id='vygoj'))
         Resume.store(student.id, { 'phones': ['2511-0000'],
             'education': [{ 'start_year': 2020, 'title': 'Bachelor', 'institution': 'UCR' }] })
         Resume.store_sharing(student.id, public_guid=support.RESUME_GUID,

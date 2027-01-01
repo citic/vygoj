@@ -19,7 +19,7 @@ from courses.course_section import CourseSection, Enrollment, section_code
 from courses.section_invitation import SectionInvitation
 from courses.section_roster import has_student_work
 from db import db
-from sso import UserIdentity
+from sso_provider import UserIdentity
 from users import Progress, User, title_name
 
 app = conftest.app

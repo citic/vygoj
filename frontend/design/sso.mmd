@@ -20,9 +20,9 @@ sequenceDiagram
     Frontend->>Database: find the identity by issuer and subject
     alt identity found
         Database-->>Frontend: user
-    else verified or trusted email of an existing user (never an administrator)
+    else verified or trusted email, of a domain of the institution, of an existing user (never an administrator)
         Frontend->>Database: link the identity to that user
-    else the provider creates accounts
+    else the same email without a user, and the provider creates accounts
         Frontend->>Database: create the user and its identity
     else
         Frontend-->>Browser: login rejected

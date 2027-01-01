@@ -6,6 +6,9 @@
 {%- block main %}
       <main class="sso_provider">
         <h2>{{ it.title }}</h2>
+{%- if it.form.institution_id.choices|rejectattr('value', 'equalto', 0)|list|length == 0 %}
+        <p class="empty">{{ _('A provider authenticates the people of an institution, and there is none yet.') }} <a href="{{ url_for('add_institution') }}">{{ _('Add the institution first.') }}</a></p>
+{%- else %}
         <form method="post">
           {{ it.form.hidden_tag() }}
           <fieldset class="identification">
@@ -13,6 +16,10 @@
             {#- The alias is in the callback URL registered in the provider, so it is fixed once saved #}
             {{ macros.form_field(it.form.alias, _('Short name chosen in VygOJ for URLs and for SSO_CLIENT_SECRETS in config.py, e.g. ucr. It is not the client ID. It cannot be changed later.'), readonly=it.alias is not none) }}
             {{ macros.form_field(it.form.name, _('Shown in the login button, e.g. Universidad de Costa Rica')) }}
+            {{ macros.form_field(it.form.institution_id, _('The one that gives the accounts of the provider. Users log in for the first time only with an email of its domains.')) }}
+{%- if it.institution %}
+            <p class="domains">{{ _('Email domains:') }} {% if it.institution.domains %}<code>{{ it.institution.email_domains()|join(', ') }}</code>{% else %}<strong>{{ _('none, so nobody can log in for the first time.') }}</strong>{% endif %} <a href="{{ url_for('get_unit', unit_id=it.institution.id, _anchor='settings') }}">{{ _('Settings of %(institution)s', institution=it.institution.short_name()) }}</a></p>
+{%- endif %}
             {{ it.form.status.label }}
             {{ it.form.status(**{'aria-describedby': 'status_hint'}) }}
             <small class="hint" id="status_hint">{{ _('Testing providers are not shown in the login page, but anyone who knows their login URL can use them.') }}</small>
@@ -48,5 +55,6 @@
             <a class="button outline reject" href="{{ url_for('get_users_admin') }}">{{ _('Cancel') }}</a>
           </p>
         </form>
+{%- endif %}
       </main>
 {%- endblock %}

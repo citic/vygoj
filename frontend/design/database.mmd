@@ -59,6 +59,9 @@ erDiagram
     users ||--o{ course_grades : "earns"
     academic_units |o--o{ course_grades : "is the institution of"
     sso_providers ||..o{ user_identities : "alias"
+    academic_units ||--o{ institution_domains : "gives emails of"
+    academic_units ||--o{ sso_providers : "authenticates with"
+    academic_units |o--o{ user_identities : "authenticated"
 
     users {
         int id PK
@@ -174,6 +177,12 @@ erDiagram
         bool allow_new_users
         string professor_claim
         string professor_values
+        int institution_id FK
+    }
+    institution_domains {
+        int id PK
+        int institution_id FK
+        string domain UK "in lowercase, e.g. ucr.ac.cr"
     }
     user_identities {
         int id PK
@@ -181,6 +190,9 @@ erDiagram
         string provider
         string issuer
         string subject
+        int institution_id FK "the last one that proved the email"
+        string email "the last one proved, null if none"
+        datetime verified_at
     }
     professor_repos {
         int id PK

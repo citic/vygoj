@@ -42,6 +42,8 @@ MAX_PREFIXES = 10
 # Longest name of a campus, and range of its codes, e.g. 11 for Sede Rodrigo Facio, 0 without code
 MAX_CAMPUS_LENGTH = 64
 MIN_CAMPUS_CODE, MAX_CAMPUS_CODE = 0, 99
+# Longest domain of the emails of an institution, the size of its column
+MAX_DOMAIN_LENGTH = 120
 # Most levels of the units of an institution, counting the institution, which bound the walks from
 # a unit to its institution, and most units of an institution
 MAX_LEVELS = 8
@@ -113,6 +115,10 @@ class AcademicUnit(db.Model):
     curriculum_guid = db.Column(db.String(32))
     parent = db.relationship('AcademicUnit', remote_side=[id])
     head = db.relationship(User)
+    # The domains of the emails that an institution gives to its people (InstitutionDomain), in
+    # alphabetical order. Always empty in a unit inside another one
+    domains = db.relationship('InstitutionDomain', order_by='InstitutionDomain.domain',
+        cascade='all, delete-orphan', passive_deletes=True, back_populates='institution')
 
     def renew_curriculum(self):
         """ Give the institution of the unit another curriculum_guid, in the transaction of the
@@ -143,6 +149,17 @@ class AcademicUnit(db.Model):
     def full_name(self) -> str:
         """ Return the name of the unit with its acronym, if any, e.g. 'School of Physics (EF)' """
         return f'{self.name} ({self.acronym})' if self.acronym else self.name
+
+    def email_domains(self) -> list:
+        """ Return the names of the domains of the institution, e.g. ['ucr.ac.cr'], or an empty list
+        for a unit inside another one """
+        return [domain.domain for domain in self.domains] if self.parent_id is None else []
+
+    def set_email_domains(self, names: list):
+        """ Give the institution the domains of the given names and no others, in the transaction of
+        the request """
+        current = { domain.domain: domain for domain in self.domains }
+        self.domains = [current.get(name) or InstitutionDomain(domain=name) for name in names]
 
     def type_name(self) -> str:
         """ Return the name of the type of the institution, or an empty text without one """
@@ -177,7 +194,23 @@ class AcademicUnit(db.Model):
             'campus_code': self.campus_code, 'parent_id': self.parent_id,
             'head': self.head and self.head.username, 'website': self.website,
             'logo_url': self.logo_url, 'logo_guid': self.logo_guid,
-            'coordinators_see_grades': self.coordinators_see_grades }
+            'coordinators_see_grades': self.coordinators_see_grades,
+            'email_domains': self.email_domains() }
+
+class InstitutionDomain(db.Model):
+    """ A domain of the emails that an institution gives to its people, e.g. ucr.ac.cr, which its
+    single sign-on providers prove (units/institution_domain.py). The ones inside it, e.g.
+    ecci.ucr.ac.cr, are other domains """
+    __tablename__ = 'institution_domains'
+    __table_args__ = (db.CheckConstraint("domain <> '' AND domain = lower(domain)",
+        name='institution_domains_domain_check'),)
+    id = db.Column(db.Integer, primary_key=True)
+    # Deleting the institution deletes its domains
+    institution_id = db.Column(db.Integer, db.ForeignKey('academic_units.id', ondelete='CASCADE'),
+        nullable=False, index=True)
+    # In lowercase, without the at sign. Of a single institution
+    domain = db.Column(db.String(MAX_DOMAIN_LENGTH), unique=True, nullable=False)
+    institution = db.relationship(AcademicUnit, back_populates='domains')
 
 db.Index('academic_units_name_key', db.func.coalesce(AcademicUnit.parent_id, 0),
     db.func.lower(AcademicUnit.name), unique=True)
