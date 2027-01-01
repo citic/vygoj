@@ -79,10 +79,25 @@
     position: relative;
   }
 
+  /* A line of the box, where the name takes the room of the label before it */
   & .box > .coordinator {
+    display: flex;
     grid-column: 1 / -1;
+    gap: 0.25em;
     align-self: end;
-    overflow-wrap: anywhere;
+    min-width: 0;
+    white-space: nowrap;
+
+    & > * {
+      flex: 0 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    & > .label {
+      flex-shrink: 1000;
+    }
   }
 
   & .coordinator .open_form {
@@ -160,6 +175,8 @@
   }
 
   & .curriculum_view {
+    --tabs-height: 1.5rem;
+
     margin-top: 1rem;
   }
 

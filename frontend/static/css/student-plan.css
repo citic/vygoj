@@ -6,6 +6,8 @@
    student, not the one of the unit that teaches it. Each state has an icon too, since the colors
    alone do not tell the passed courses from the failed ones to everybody */
 .student_plan {
+  --tabs-height: 1.5rem;
+
   margin-top: 0;
 
   & [data-state="passed"] { --unit-color: light-dark(#2e7d32, #66bb6a); }

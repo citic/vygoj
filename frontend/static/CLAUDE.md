@@ -279,6 +279,8 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   (`data-page-url`). `CurriculumGrid` (`js/admin/curriculum-grid.js`), which the offers of courses
   and the study plans of the home page share, gives the widths of the boxes to the styles from their credits (`--width`, `--total`), and
   their colors from the units that teach them (`data-color`, the palette of `curriculum.css`).
+  The boxes have the same height, and `CourseNames` (`js/admin/course-names.js`) takes words out of the
+  middle of the names that do not fit: a new line in a box takes its room from the name.
   `CourseSearch` (`js/admin/course-search.js`) is the `SearchField` of the code, which finds the
   courses of the institution and fills the form, and `TeachingUnit` (`js/admin/teaching-unit.js`)
   the one of the unit, which the first letters of the code choose (see "Curriculum of a study plan"

@@ -2,6 +2,8 @@
 that choose this view or the table, the tabs of the courses, the one that adds a section, the form
 over the box of a section, which also deletes it, the arrows between the courses, and the width of a
 phone """
+import re
+
 import pytest
 from playwright.sync_api import Locator, Page, expect
 
@@ -61,6 +63,19 @@ def test_choose_the_view(page: Page, admin, offer_url):
     page.locator('.views button', has_text='Table').click()
     expect(page.locator('.section_list tbody tr')).to_have_count(4)
     expect(page.locator('.curriculum_view')).to_be_hidden()
+
+def test_height_of_the_rows(page: Page, admin, offer_url):
+    """ The rows have the same height with and without tabs, and the names that do not fit are
+    shortened once the curriculum shows """
+    name = 'Seminario de Realidad Nacional de las comunidades rurales y costeras del país II'
+    support.add_plan_courses(app, 1, [('SR-0002', name, 2, 1), ('OPT-', 'Optativa', 4, 3)])
+    page.set_viewport_size({ 'width': 1000, 'height': 800 })
+    open_curriculum(page, admin, offer_url)
+    label = page.locator('.curriculum_view .course_name', has_text='Seminario')
+    expect(label).to_have_text(re.compile(r'^Seminario[^…]*….*\bII$'))
+    heights = page.locator('.curriculum_view .courses').evaluate_all(
+        '(rows) => rows.map((row) => row.getBoundingClientRect().height)')
+    assert len(heights) == 3 and max(heights) - min(heights) < 1
 
 def test_boxes_of_an_emphasis(page: Page, admin, offer_url):
     """ The courses that are only in an emphasis have dots, as in the curriculum of the plan, also

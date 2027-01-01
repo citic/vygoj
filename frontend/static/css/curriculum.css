@@ -1,10 +1,15 @@
 /* The curriculum of a study plan (curriculum_macros.html), in the page of its academic unit: a row
    per term with a box per course, as wide as its credits, in the color of the unit that teaches
    it. curriculum-grid.js sets --width, the credits of each box, and --total, the ones of the term
-   with the most of them, so the widest term takes the whole row. Narrow pages list the courses
-   instead */
+   with the most of them, so the widest term takes the whole row, and --count, the boxes of each
+   term. The boxes have the same height, and
+   course-names.js shortens the names that do not fit. Narrow pages list the courses instead */
 .curriculum {
   --gap: 0.5rem;
+
+  /* Four lines of a box (.box), with its padding, its borders, and the gaps between its rows, below
+     the tabs of the course, if the curriculum has them */
+  --box-height: calc(var(--tabs-height, 0rem) + 4 * 1.25 * 0.85em + 1.25rem);
   --review-color: light-dark(var(--reject-bg), var(--warning));
 
   /* The palette of the units that teach the courses (CurriculumGrid.colorUnits()): the turquoise of
@@ -150,7 +155,7 @@
     display: flex;
     gap: var(--gap);
     min-width: 0;
-    min-height: 4.5rem;
+    min-height: var(--box-height);
     border-radius: 0.5rem;
 
     /* The place of the courses of a term without them */
@@ -160,12 +165,15 @@
     }
   }
 
+  /* The code of a course and its credits fit in a line, which the wide boxes of a full term make
+     room for in a small window, unless the term has too many boxes */
   & .course {
     position: relative;
-    flex: none;
+    flex: 0 1 auto;
     box-sizing: border-box;
     width: calc((100% + var(--gap)) * var(--width, 1) / var(--total, 6) - var(--gap));
-    min-width: 0;
+    min-width: min(5rem, (100% + var(--gap)) / var(--count, 1) - var(--gap));
+    min-height: var(--box-height);
   }
 
   /* The electives take the lines that they need, below the terms */
@@ -514,6 +522,24 @@
   }
 }
 
+/* The name of a course takes the height that the other lines of its box leave, without changing it,
+   and the requisites of an elective a line. The title of the box has both whole */
+@container page (width >= 800px) {
+  .curriculum .box {
+    & > .course_name {
+      contain: size;
+      min-height: 1lh;
+      overflow: hidden;
+    }
+
+    & > .needs {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+}
+
 /* Narrow pages list the courses of each term, one below the other, under its name and credits */
 @container page (width < 800px) {
   .curriculum {
@@ -550,6 +576,7 @@
 
     & .course {
       width: 100%;
+      min-height: 0;
     }
 
     & .box {

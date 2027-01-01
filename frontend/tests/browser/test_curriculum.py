@@ -428,6 +428,47 @@ def test_electives(page: Page):
     page.mouse.up()
     expect_terms(page, [['MA-0291', 'EG-I'], ['CI-0112', 'SR-I', 'EF-']])
 
+# Height and names ---------------------------------------------------------------------------------
+
+def names_that_overflow(page: Page) -> list:
+    """ Return the names of the visible boxes that are taller than their room """
+    return page.locator('.box > .course_name:visible').evaluate_all("""(names) => names
+        .filter((name) => name.scrollHeight > name.clientHeight + 1)
+        .map((name) => name.textContent)""")
+
+def test_height_of_the_boxes(page: Page, rows):
+    """ Every box has the same height, also the electives. A name that does not fit loses words of
+    its middle, which come back with more room, and its box has the whole one in its title """
+    names = ['Seminario de Realidad Nacional de las comunidades rurales y costeras del país '
+        f'{number}' for number in ('I', 'II')]
+    support.add_plan_courses(app, 1, [('SR-0001', names[0], 2, 1), ('SR-0002', names[1], 2, None),
+        ('XX-0001', 'Electroencefalografía', 1, 2), ('XX-0002', 'Redes', 1, None)])
+    support.set_requisites(app, 1, { 'SR-0002': ('CI-0112, EG-I, SR-0001, MA-0291', '') })
+    page.set_viewport_size({ 'width': 1000, 'height': 800 })
+    page.reload()
+    for code, name, end in (('SR-0001', names[0], 'I'), ('SR-0002', names[1], 'II')):
+        label = box(page, code).locator('.course_name')
+        expect(label).to_have_text(re.compile(rf'^Seminario[^…]*…[^…]*\b{end}$'))
+        expect(box(page, code)).to_have_attribute('title', re.compile(f'^{name} · '))
+    expect(box(page, 'XX-0002').locator('.course_name')).to_have_text('Redes')
+    assert not names_that_overflow(page)
+    heights = page.locator('.course .box').evaluate_all(
+        '(boxes) => boxes.map((box) => box.getBoundingClientRect().height)')
+    assert len(heights) == 9 and max(heights) - min(heights) < 1
+    # The empty term at the end has the same height
+    assert rows.last.locator('.courses').bounding_box()['height'] == pytest.approx(heights[0],
+        abs=1)
+    label = box(page, 'SR-0001').locator('.course_name')
+    short_name = label.text_content()
+    page.set_viewport_size({ 'width': 2400, 'height': 800 })
+    expect(label).not_to_have_text(short_name)
+    assert len(label.text_content()) > len(short_name)
+    # The list of a phone has the whole names, and the grid shortens them again
+    page.set_viewport_size({ 'width': 360, 'height': 740 })
+    expect(label).to_have_text(names[0])
+    page.set_viewport_size({ 'width': 1000, 'height': 800 })
+    expect(label).to_have_text(short_name)
+
 # Moves --------------------------------------------------------------------------------------------
 
 def test_drag(page: Page, rows):

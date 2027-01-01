@@ -3,6 +3,7 @@ of the times that they took a course, the arrows, the button that enters the cou
 the schedule of the week of each term, and the width of the page. The states of the courses, and the
 terms of the schedule, are in tests/test_student_plan.py """
 import datetime
+import re
 
 import pytest
 from playwright.sync_api import Locator, Page, expect
@@ -68,6 +69,26 @@ def test_plan_of_a_student(page: Page, student, sections):
     expect(plan.locator('.arrows .line')).to_have_count(1)
     course.locator('.enter:visible').click()
     page.wait_for_url('**/course/CI0112')
+
+def test_height_of_the_boxes(page: Page, student, sections):
+    """ The rows have the same height with and without tabs, and the names of the plan of a hidden
+    tab are shortened when it shows, above the state of the course """
+    assert sections
+    name = 'Seminario de Realidad Nacional de las comunidades rurales y costeras del país II'
+    support.add_plan_courses(app, 2, [('SR-0002', name, 2, 1), ('MA-1002', 'Cálculo II', 12, 2)])
+    log_in(page, student)
+    page.set_viewport_size({ 'width': 1000, 'height': 800 })
+    page.goto('/')
+    rows = '(rows) => rows.map((row) => row.getBoundingClientRect().height)'
+    heights = page.locator('#plan_1 .courses').evaluate_all(rows)
+    page.click('#plan_2_tab')
+    label = page.locator('#plan_2 .course_name', has_text='Seminario')
+    expect(label).to_have_text(re.compile(r'^Seminario[^…]*….*\bII$'))
+    heights += page.locator('#plan_2 .courses').evaluate_all(rows)
+    assert len(heights) >= 4 and max(heights) - min(heights) < 1
+    box, state = (page.locator('#plan_2 .course', has_text='SR-0002').locator(part).bounding_box()
+        for part in ('.box', '.result'))
+    assert state['y'] + state['height'] <= box['y'] + box['height']
 
 def test_emphasis(page: Page, student, sections):
     """ The links of the emphases show their courses, in the same plan """

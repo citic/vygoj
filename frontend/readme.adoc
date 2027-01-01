@@ -620,7 +620,7 @@ The home page has the open courses in a tab of their own, _Open courses_, with t
 [[curriculum]]
 ===== Curriculum of a study plan
 
-The name of a plan opens its curriculum below the degrees: a row for each term, with a box for each course, as wide as its credits. The color of a box tells the academic unit that teaches the course. Above the rows are the credits of the plan and the ones of each unit, with its color, and beside each row the ones of its term.
+The name of a plan opens its curriculum below the degrees: a row for each term, with a box for each course, as wide as its credits. All the boxes have the same height, so a long name loses some words of its middle, e.g. _Seminario...Nacional I_: put the pointer over the box to see the whole name. The color of a box tells the academic unit that teaches the course. Above the rows are the credits of the plan and the ones of each unit, with its color, and beside each row the ones of its term.
 
 * The (+) button of a term adds a course to it, with its code (e.g. `CI-0112`), credits, name, and the academic unit that teaches it. After the last term there is always an empty one, to continue the plan.
 * While you write the code or a word of the name in _Course code_, a list shows the courses of the unit that other plans have, and the ones that other units teach as service courses. Choose one, and VygOJ fills the form. A plan does not take the other courses of other units: the unit that teaches the course has to add it to its service courses first (<<service_courses>>).

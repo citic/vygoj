@@ -331,7 +331,8 @@ def test_sections_shared_with_a_career(client, manager, school, plan_id, make_us
     client.logout()
     for offer_id, numbers in ((career_id, ['001', '002']), (service_id, ['001', '001', '002'])):
         page = client.get(f'/unit/{school}?offer={offer_id}')
-        assert shown_numbers(page) == numbers and page.text.count('Coordinator: Ann Mora') == 2
+        # In the table and in the curriculum
+        assert shown_numbers(page) == numbers and page.text.count('>Ann Mora</span>') == 2
     # The sections of a service course are as the ones of a career, not as the free ones
     assert support.section_values(app, 'kind', 'modality') == [('regular', 'regular')] * 3
 

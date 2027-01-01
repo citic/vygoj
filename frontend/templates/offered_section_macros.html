@@ -49,7 +49,7 @@
 {%- macro course_coordinator(offered, it) %}
 {%- set course, user = offered.course, it.coordinators.get(offered.course.id) %}
 {%- set can_name = it.can_edit and course.id in it.coordinated %}
-{%- if user or can_name %}{{ _('Coordinator:') }} {% if can_name %}<button type="button" class="open_form" data-form="coordinator_form" data-url="{{ url_for('name_coordinator', offer_id=it.offer.id, course_id=course.id, emphasis=it.emphasis_id) }}" data-values='{{ it.coordinated[course.id]|tojson }}' title="{{ _('Choose who coordinates %(name)s', name=course.code) }}">{{ professor_name(user, links=false) if user else _('not assigned') }}</button>{% else %}{{ professor_name(user) }}{% endif %}{% endif %}
+{%- if user or can_name %}<span class="label">{{ _('Coordinator:') }}</span> {% if can_name %}<button type="button" class="open_form" data-form="coordinator_form" data-url="{{ url_for('name_coordinator', offer_id=it.offer.id, course_id=course.id, emphasis=it.emphasis_id) }}" data-values='{{ it.coordinated[course.id]|tojson }}' title="{{ _('Choose who coordinates %(name)s', name=course.code) }}">{{ professor_name(user, links=false) if user else _('not assigned') }}</button>{% else %}<span class="person">{{ professor_name(user) }}</span>{% endif %}{% endif %}
 {%- endmacro %}
 
 {#- The unit that teaches a course of the plan (OfferedCourse), which is not the one of the offer, as
@@ -154,7 +154,7 @@
 {%- macro course_box(item, coordinator) %}
 {%- call curriculum_macros.static_box(item) %}
 {%-   if coordinator %}
-                    <span class="coordinator">{{ coordinator }}</span>
+                    <span class="coordinator" title="{{ coordinator|striptags }}">{{ coordinator }}</span>
 {%-   endif %}
 {%- endcall %}
 {%- endmacro %}
