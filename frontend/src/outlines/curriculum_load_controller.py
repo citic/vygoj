@@ -7,7 +7,8 @@ import dataclasses
 import flask
 from flask_babel import gettext, ngettext
 
-from config_file import CURRICULUM_FILES, find
+from config_file import CURRICULUM_FILES, MAX_SIZE, find
+from db import db
 from degrees.degree import StudyPlan
 from outlines.curriculum_file import CurriculumError, CurriculumFile
 from outlines.map_change import refresh_plan
@@ -15,10 +16,16 @@ from outlines.curriculum_load import CurriculumLoad
 from repos.git_repo import COMMIT_PATTERN, GitError
 from repos.git_tree import GitTree
 from repos.professor_repo import ProfessorRepo
-from table_file import MAX_REVIEWED_SIZE, is_confirmed, read_table_file
-from units.unit_change import find_for_change
+from table_file import is_confirmed, read_table_file
+from units.unit_access import UnitAccess
+from units.unit_change import find_allowed, find_for_change
 from units.unit_controller import UnitController
 from users import has_role
+
+# Most bytes of the fields of the form that loads a curriculum, instead of the 500 kB of Flask
+# (MAX_FORM_MEMORY_SIZE), only in its route (set_form_size() of main.py): the confirmation sends the
+# text of the file again in a field, where browsers write each new line with two characters
+MAX_LOAD_FORM_SIZE = 2 * MAX_SIZE
 
 @dataclasses.dataclass
 class CurriculumSource:
@@ -35,18 +42,26 @@ class CurriculumSource:
         else the last one, or the file that it sent. Raise CurriculumError if there is none """
         if 'repo_id' in flask.request.form:
             return CurriculumSource.of_repo(flask.request.form.get('repo_id', type=int))
-        if is_confirmed():
-            text = flask.request.form.get('text', '')
-        else:
-            try:
-                text = read_table_file(flask.request.files.get('curriculum'),
-                    max_size=MAX_REVIEWED_SIZE)
-            except ValueError as error:
-                raise CurriculumError(gettext('The file must be a YAML or JSON file in UTF-8 of up'
-                    ' to %(size)d kB. A longer curriculum may be in several files, or in a'
-                    ' repository.', size=MAX_REVIEWED_SIZE // 1000)) from error
+        try:
+            text = CurriculumSource.sent_text()
+        except ValueError as error:
+            raise CurriculumError(gettext('The file must be a YAML or JSON file in UTF-8 of up to'
+                ' 1 MiB. A longer curriculum may be in several files.')) from error
         return CurriculumSource(CurriculumFile.of_text(text), { 'text': text },
             { 'source': 'file' })
+
+    @staticmethod
+    def sent_text() -> str:
+        """ Return the text of the file that the form sent, or the one that the confirmation sent
+        again. Raise ValueError if it is not a text of up to MAX_SIZE bytes, the limit of the files
+        of the repos """
+        if not is_confirmed():
+            return read_table_file(flask.request.files.get('curriculum'), max_size=MAX_SIZE)
+        # The new lines that the browser wrote with two characters do not count twice
+        text = flask.request.form.get('text', '').replace('\r\n', '\n')
+        if len(text.encode()) > MAX_SIZE:
+            raise ValueError('too large')
+        return text
 
     @staticmethod
     def of_repo(repo_id: int | None) -> 'CurriculumSource':
@@ -72,11 +87,16 @@ class CurriculumLoadController:
     def load(plan_id: int):
         """ Show what the file of the form changes in the plan of the given id, or store it if the
         user confirmed it (confirm=1) """
-        plan, access = find_for_change(StudyPlan, plan_id)
+        plan = find_allowed(StudyPlan, plan_id, UnitAccess())
         page_url = flask.url_for('get_unit', unit_id=plan.unit.id, plan=plan.id,
             _anchor='curriculum')
+        # Forget the units and the plan, which may change before they are locked
+        db.session.rollback()
         try:
+            # A large file takes seconds to parse, so it is read before the lock, which the changes
+            # of other users wait for, and only for who may change the plan
             source = CurriculumSource.sent()
+            plan, access = find_for_change(StudyPlan, plan_id)
             load = CurriculumLoad(plan, access, source.curriculum)
             # The plan may have changed since the page showed the changes
             if not is_confirmed() or load.errors:

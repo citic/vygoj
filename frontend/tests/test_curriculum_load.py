@@ -12,12 +12,13 @@ import yaml
 
 import conftest
 import support
+from config_file import MAX_SIZE
 from db import db
 from degrees.curriculum import Curriculum
 from degrees.degree import StudyPlan
 from degrees.plan_course import MAX_PLAN_COURSES, InstitutionCourse, delete_unused_courses
 from outlines.course_outline import CourseOutline
-from table_file import MAX_REVIEWED_SIZE
+from outlines.curriculum_file import CurriculumFile
 
 app = conftest.app
 
@@ -220,13 +221,55 @@ def test_errors(manager, course, error):
     (curriculum(*({ 'code': 'OPT-', 'name': 'O', 'credits': 1 } for _ in range(MAX_PLAN_COURSES))),
         'at most 200'),
     ('a: &a [1]\nb: *a', 'aliases are not allowed'), ('', 'must be a YAML or JSON file'),
-    ('#' * (MAX_REVIEWED_SIZE + 1), 'must be a YAML or JSON file'),
+    ('#' * (MAX_SIZE + 1), 'must be a YAML or JSON file'),
     (b'plan: \xff', 'must be a YAML or JSON file')])
 def test_invalid_files(manager, text, error):
     """ A file that is not the curriculum of the plan goes back to its page with the reason """
     page = send(manager, text, follow_redirects=True)
     assert error in html.unescape(page.text)
     assert len(courses()) == 3
+
+@pytest.mark.usefixtures('plan_id')
+def test_largest_file(manager):
+    """ A file of 1 MiB is loaded, although its confirmation takes more than the fields of other
+    forms, whose new lines the browser writes with two characters. A larger confirmation is not """
+    text = curriculum({ 'code': 'CI-0112', 'credits': 7 })
+    lines, rest = divmod(MAX_SIZE - len(text.encode()), 64)
+    text += ('#' * 63 + '\n') * lines + '#' * rest
+    assert len(text.encode()) == MAX_SIZE
+    assert can_confirm(send(manager, text))
+    fields = { 'confirm': '1', 'text': (text + '#').replace('\n', '\r\n') }
+    page = manager.post('/admin/plans/1/load', data=fields, follow_redirects=True,
+        content_type='multipart/form-data')
+    assert 'of up to 1 MiB' in page.text and courses()['CI-0112'][1] == 4
+    fields['text'] = text.replace('\n', '\r\n')
+    manager.post('/admin/plans/1/load', data=fields, content_type='multipart/form-data')
+    assert courses()['CI-0112'][1] == 7
+    fields['text'] = '#' * (2 * MAX_SIZE + 1)
+    for path in ('/admin/plans/1/load', '/admin/plans/1/import'):
+        assert manager.post(path, data=fields,
+            content_type='multipart/form-data').status_code == 413
+    # The other forms keep the limit of Flask
+    fields['text'] = '#' * (MAX_SIZE // 2)
+    assert manager.post('/admin/plans/1/import', data=fields,
+        content_type='multipart/form-data').status_code == 413
+
+@pytest.mark.usefixtures('plan_id')
+def test_read_before_the_lock(client, manager, make_user, monkeypatch):
+    """ The file is read without the lock of the units, which the changes of others wait for, and
+    only if the user may change the plan """
+    locks = []
+    read = CurriculumFile.of_text
+    def of_text(text: str) -> CurriculumFile:
+        locks.append(db.session.scalar(db.text("""SELECT count(*) FROM pg_locks
+            WHERE relation = 'academic_units'::regclass AND mode = 'ShareRowExclusiveLock'""")))
+        return read(text)
+    monkeypatch.setattr(CurriculumFile, 'of_text', of_text)
+    confirm(manager, send(manager, curriculum({ 'code': 'CI-0112', 'credits': 7 })))
+    assert locks == [0, 0] and courses()['CI-0112'][1] == 7
+    client.login(make_user('other', 'professor'))
+    assert send(client, curriculum({ 'code': 'CI-0112' })).status_code == 403
+    assert len(locks) == 2
 
 @pytest.mark.usefixtures('plan_id')
 def test_course_in_several_emphases(manager):

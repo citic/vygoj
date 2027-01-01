@@ -665,7 +665,7 @@ _Review_ shows the courses as the plan would have them, or the errors of the fil
 
 The outline of a course is its official program: its class hours, description, objectives, contents, and references. You write the outlines of your unit in a file, with the courses of the study plan, and load it in _Load the curriculum and its course outlines_, below the curriculum. The form has an example to download, and link:../tools/schemas/readme.adoc[the schemas] describe its fields and help your editor to complete them. The file comes from one of two places:
 
-* _From a file_: a YAML or JSON file of your computer. If it is too long, load its courses in several files.
+* _From a file_: a YAML or JSON file of your computer, of up to 1 MiB. If it is longer, load its courses in several files.
 * _From your repository_: if you are a professor too, one of your repositories (<<courses>>) with a file `curriculum.yaml` in its root, which may include a file for each course. Update the repository before, in _Repositories_. Updating it never changes the plan by itself.
 
 _Review_ shows what the file changes in each course of the plan and in its outline, and nothing is stored until you press _Load_:

@@ -42,6 +42,7 @@ from limits import Limits
 from login_tasks import after_login
 from menus.deadline_menu import header_user
 from menus.menu_controller import MenuController
+from outlines.curriculum_load_controller import MAX_LOAD_FORM_SIZE
 from pages.page_controller import PageController
 from pages.page_info import PageInfoController
 from reports import ReportController, Reports
@@ -302,6 +303,14 @@ app.json = BoundedJSONProvider(app)
 # calls in the X-CSRFToken header. Students keep problem pages open for hours, so the token lasts
 # as long as the session instead of expiring after one hour
 app.config.setdefault('WTF_CSRF_TIME_LIMIT', None)
+
+@app.before_request
+def set_form_size():
+    """ Accept larger fields in the form that loads a curriculum, and only in it. It goes before the
+    check of the CSRF token, which reads the form """
+    if flask.request.endpoint == 'load_curriculum':
+        flask.request.max_form_memory_size = MAX_LOAD_FORM_SIZE
+
 csrf = CSRFProtect(app)
 # The database object maps Python objects to DB's tuples (ORM, object-relational mapping). The
 # tables are created and updated by the migrations of the migrations/ folder, which make database

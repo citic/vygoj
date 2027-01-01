@@ -6932,14 +6932,12 @@ msgstr ""
 "El archivo debe ser CSV o TSV en UTF-8 de hasta 1 MiB y %(rows)d "
 "usuarios, con las columnas username y email, y opcionalmente %(columns)s."
 
-#, python-format
 msgid ""
-"The file must be a YAML or JSON file in UTF-8 of up to %(size)d kB. A "
-"longer curriculum may be in several files, or in a repository."
+"The file must be a YAML or JSON file in UTF-8 of up to 1 MiB. A longer "
+"curriculum may be in several files."
 msgstr ""
-"El archivo debe ser YAML o JSON en UTF-8, de hasta %(size)d kB. Una malla"
-" más larga puede repartirse en varios archivos, o estar en un "
-"repositorio."
+"El archivo debe ser YAML o JSON en UTF-8, de hasta 1 MiB. Una malla más "
+"larga puede repartirse en varios archivos."
 
 #, python-format
 msgid ""

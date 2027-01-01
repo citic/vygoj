@@ -15,13 +15,20 @@ def find_for_change(model: type, item_id: int) -> tuple:
     base units, nor exceed the limits. A change of a degree, of a plan, or of its courses renews the
     curriculum of the institution, so the courses take their concepts and requisites again """
     access = UnitAccess.for_change()
+    item = find_allowed(model, item_id, access)
+    if getattr(model, 'RULES_COURSES', False):
+        item.unit.renew_curriculum()
+    return item, access
+
+def find_allowed(model: type, item_id: int, access: UnitAccess):
+    """ Return the item of find_for_change() of the given id, without locking the units, or stop the
+    request with 404 if it does not exist, or with 403 if the access does not let the user change
+    it """
     item = model.find(item_id)
     if item is None:
         flask.abort(404)
     access.require(access.may_add(item if isinstance(item, AcademicUnit) else item.unit))
-    if getattr(model, 'RULES_COURSES', False):
-        item.unit.renew_curriculum()
-    return item, access
+    return item
 
 def refuse(errors: dict):
     """ Answer the errors of a form, as {name of the field: error} """
