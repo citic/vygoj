@@ -18,6 +18,7 @@ from courses.task_grade import TaskGrade
 from daily_activity import DailyActivity, LastActivity
 from data_table import fold
 from db import commit_unique, db
+from email_proof import find_owners, sso_emails
 from pages.answer import Answer
 from runs import Run
 from users import EMAIL_PATTERN, MAX_USERNAME_LENGTH, Progress, User
@@ -46,12 +47,6 @@ class RosterRow:
         if self.withdrawn:
             return 'withdrawn'
         return 'pending' if self.pending else 'enrolled'
-
-@dataclasses.dataclass(frozen=True)
-class Account:
-    """ What adding a student needs to know about the user of their email """
-    id: int
-    status: str
 
 class SectionRoster:
     """ What the Students tab shows: the students of a section, by their names, and after the
@@ -115,19 +110,23 @@ def pending_rows(section: CourseSection) -> list:
     """ Return the invitations to the section, as RosterRow, without the ones of users who enrolled
     themselves meanwhile, which their next login deletes """
     invitations = SectionInvitation.of_section(section.id)
-    accounts = find_accounts([invitation.email for invitation in invitations])
+    emails = [invitation.email for invitation in invitations]
+    accounts, needs_sso = find_owners(emails), sso_emails(emails)
     return [RosterRow(invitation.fullname, invitation.email, invitation.enrollment_type,
         invitation.student_code, local_date(invitation.invited_at), invitation_id=invitation.id,
-        pending=pending_reason(section, accounts.get(invitation.email)))
+        pending=pending_reason(section, accounts.get(invitation.email),
+            invitation.email in needs_sso))
         for invitation in invitations if invitation.email not in accounts
             or not Enrollment.exists(section, accounts[invitation.email].id)]
 
-def pending_reason(section: CourseSection, account: Account | None) -> str:
-    """ Return why an invitation to the section is pending, given the account of its email """
+def pending_reason(section: CourseSection, account, needs_sso: bool) -> str:
+    """ Return why an invitation to the section is pending, given the account of its email
+    (find_owners()), or None, and whether only single sign-on proves that email """
     if section.has_ended():
         return gettext('the section ended')
     if account is None:
-        return gettext('has not logged in yet')
+        return (gettext('has not logged in with the account of their institution yet') if needs_sso
+            else gettext('has not logged in yet'))
     if account.status != 'active':
         return gettext('their account is suspended')
     overlap = Enrollment.find_overlap(section, account.id)
@@ -138,18 +137,6 @@ def pending_reason(section: CourseSection, account: Account | None) -> str:
 def overlap_reason(section: CourseSection) -> str:
     """ Return why a student of the given section cannot enroll in another one of its course """
     return gettext('is in section %(code)s, whose dates overlap', code=section_code(section))
-
-def find_accounts(emails: list) -> dict:
-    """ Return the accounts of the emails, in lowercase, as {email: Account}, without the ones that
-    have none. The usernames are often emails too, as in the logins with single sign-on, but the
-    email of an account goes first """
-    emails = set(emails)
-    username, email = db.func.lower(User.username), db.func.lower(User.email)
-    rows = db.session.execute(db.select(User.id, User.status, username, email)
-        .where(db.or_(username.in_(emails), email.in_(emails)))).all()
-    accounts = { row[2]: Account(row[0], row[1]) for row in rows }
-    accounts.update({ row[3]: Account(row[0], row[1]) for row in rows if row[3] })
-    return { key: account for key, account in accounts.items() if key in emails }
 
 def has_student_work(section: CourseSection) -> bool:
     """ Return whether the section has students, or keeps grades, answers, runs, or saved solutions
@@ -176,7 +163,7 @@ class RosterChange:
         self.number, self.professor_ids = section.number, set(section.professor_ids)
         self.students = students
         emails = [student.email for student in students if student.email]
-        self.accounts = find_accounts(emails)
+        self.accounts = find_owners(emails)
         # The student codes of each email in all its rows of the list, which must be the same one
         self.codes = {}
         for student in students:

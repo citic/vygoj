@@ -1,6 +1,6 @@
 """ The OpenID Connect providers of single sign-on and the accounts of the users in them (sso.py
-logs users in). Each provider authenticates the people of an institution (units/academic_unit.py), and
-only with the emails of its domains (units/institution_domain.py). See "Single sign-on (SSO)" in
+logs users in). Each provider authenticates the people of an institution (units/academic_unit.py),
+and only with the emails of its domains (units/institution_domain.py). See "Single sign-on (SSO)" in
 design/readme.adoc """
 import datetime
 import re
@@ -119,7 +119,11 @@ class UserIdentity(db.Model):
     user = db.relationship('User', backref=db.backref('identities', passive_deletes=True))
 
     def prove(self, provider: SsoProvider, email: str):
-        """ Keep that the provider proved the email now, in the transaction of the request """
+        """ Keep that the provider proved the email now, in the transaction of the request. Another
+        user who proved it before, whose institution gave it to this one, does not have it anymore.
+        The identity has an id """
+        db.session.execute(db.update(UserIdentity).where(UserIdentity.email == email,
+            UserIdentity.user_id != self.user_id).values(email=None))
         self.institution_id, self.email = provider.institution_id, email
         self.verified_at = datetime.datetime.now(datetime.timezone.utc)
 

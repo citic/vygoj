@@ -148,7 +148,7 @@ class SsoController:
         if db_user.status != 'active':
             return SsoController.fail(provider, 'suspended', suspended_message())
         response = start_session(db_user, next_url, provider.alias)
-        after_login(db_user, SsoController.current_email(provider, claims))
+        after_login(db_user)
         return response
 
     @staticmethod
@@ -196,9 +196,11 @@ class SsoController:
             db.session.add(db_user)
         identity = UserIdentity(user=db_user, provider=provider.alias, issuer=issuer,
             subject=subject)
-        identity.prove(provider, email)
         db.session.add(identity)
         try:
+            # A new user gets their id, which tells them from the others who proved the email
+            db.session.flush()
+            identity.prove(provider, email)
             db.session.commit()
         except IntegrityError as error:
             # Another login of the same user created it at the same time

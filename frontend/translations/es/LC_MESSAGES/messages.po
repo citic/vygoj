@@ -10083,6 +10083,9 @@ msgstr "p. ej. rol:docente"
 msgid "e.g. the name of a university, faculty, school, or department"
 msgstr "p. ej. el nombre de una universidad, facultad, escuela o departamento"
 
+msgid "has not logged in with the account of their institution yet"
+msgstr "no ha ingresado todavía con la cuenta de su institución"
+
 msgid "has not logged in yet"
 msgstr "no ha ingresado todavía"
 

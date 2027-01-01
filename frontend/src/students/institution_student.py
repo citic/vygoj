@@ -5,8 +5,8 @@ creates it for them, and the first login of the owner of the email gives it to t
 of the degrees" in design/readme.adoc """
 from activity_log import log_event
 from courses.class_list import MAX_CODE_LENGTH
-from courses.section_roster import find_accounts
 from db import commit_unique, db
+from email_proof import find_owners
 from users import MAX_FULLNAME_LENGTH, MAX_USERNAME_LENGTH, User
 
 class InstitutionStudent(db.Model):
@@ -46,7 +46,7 @@ def link_accounts(institution_id: int, students: list) -> None:
         student.user_id = None
     # Before the others take the accounts that they leave
     db.session.flush()
-    accounts = find_accounts([student.email for student in students])
+    accounts = find_owners([student.email for student in students])
     taken = set(db.session.scalars(db.select(InstitutionStudent.user_id).where(
         InstitutionStudent.institution_id == institution_id,
         InstitutionStudent.user_id.in_([account.id for account in accounts.values()]))))
@@ -56,11 +56,9 @@ def link_accounts(institution_id: int, students: list) -> None:
             student.user_id = account.id
             taken.add(account.id)
 
-def link_students(user: User, sso_email: str = None) -> None:
-    """ Give the user who has just logged in to the students without an account that have the email
-    of their account, their username, which is often their email, or the email that their single
-    sign-on provider verified """
-    emails = { value.lower() for value in (user.email, user.username, sso_email) if value }
+def link_students(user: User, emails: set) -> None:
+    """ Give the user who has just logged in to the students without an account that have one of
+    their emails (own_emails()) """
     students = db.session.scalars(db.select(InstitutionStudent)
         .where(InstitutionStudent.email.in_(emails), InstitutionStudent.user_id.is_(None))
         .order_by(InstitutionStudent.id)).all()

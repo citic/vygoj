@@ -479,6 +479,60 @@ def test_login_accepts_the_email_of_the_provider(client, provider, make_user, se
     sso_login(client, provider, claims('new.email@ucr.ac.cr'))
     assert rows(Enrollment) == [(section_id, user.id, '')]
 
+def password_login(client, user: support.TestUser):
+    """ Log in with the password, after the session of another user """
+    client.logout()
+    client.post('/user', data={ 'email': user.username, 'password': user.password })
+    assert logged_username(client) == user.username
+
+def test_emails_that_only_sso_proves(client, provider, professor, make_user, section_id):
+    """ An account with an email of an institution with single sign-on, e.g. one that was imported,
+    neither is enrolled nor accepts the invitations to it until it logs in with the provider. Then
+    it does with the password too """
+    ann = make_user('ann', email='ana.mora@ucr.ac.cr')
+    client.login(professor)
+    assert report(add(client, section_id, 'ana.mora@ucr.ac.cr')) == [
+        ('1', 'ana.mora@ucr.ac.cr', 'Invited')]
+    password_login(client, ann)
+    assert not rows(Enrollment) and len(rows(SectionInvitation)) == 1
+    client.login(professor)
+    assert students(client, section_id) == [('', 'ana.mora@ucr.ac.cr',
+        'Pending: has not logged in with the account of their institution yet')]
+    client.logout()
+    sso_login(client, provider, claims())
+    assert rows(Enrollment) == [(section_id, ann.id, '')] and not rows(SectionInvitation)
+    next_id = support.add_section(app, number=6, manual_enroll=True, **NEXT)
+    invite(next_id)
+    password_login(client, ann)
+    assert rows(Enrollment) == [(section_id, ann.id, ''), (next_id, ann.id, '')]
+
+@pytest.mark.parametrize('status', ['testing', 'disabled'])
+def test_providers_that_are_not_active(client, provider, make_user, section_id, status):
+    """ While the provider of an institution is not active, nobody else proves its emails, so they
+    are of the account that has them """
+    assert provider
+    set_provider(status=status)
+    invite(section_id)
+    password_login(client, make_user('ann', email='ana.mora@ucr.ac.cr'))
+    assert len(rows(Enrollment)) == 1
+
+def test_emails_given_to_another_person(client, provider, professor, make_user, section_id):
+    """ An email is of the last user who proved it, also if another account has it written """
+    ann, bob = make_user('ann', email='ana@ucr.ac.cr'), make_user('bob', email='bob@ucr.ac.cr')
+    sso_login(client, provider, claims('ana@ucr.ac.cr'))
+    client.logout()
+    sso_login(client, provider, claims('bob@ucr.ac.cr', sub='subject-2'))
+    client.logout()
+    sso_login(client, provider, claims('ana@ucr.ac.cr', sub='subject-2'))
+    assert logged_username(client) == 'bob'
+    client.login(professor)
+    assert report(add(client, section_id, 'ana@ucr.ac.cr')) == [('1', 'ana@ucr.ac.cr', 'Enrolled')]
+    assert rows(Enrollment) == [(section_id, bob.id, '')]
+    next_id = support.add_section(app, number=6, **NEXT)
+    invite(next_id, 'ana@ucr.ac.cr')
+    password_login(client, ann)
+    assert len(rows(Enrollment)) == 1
+
 def test_overlapping_invitations_stay_pending(client, provider, professor, section_id):
     """ Of two invitations to sections of a course whose dates overlap, the login accepts one, and
     the other professor sees why the other one is pending. One to the next term is accepted too """

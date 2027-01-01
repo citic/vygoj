@@ -349,6 +349,20 @@ def test_password_login(client, dean, make_user, units):
     assert [row[3] for row in students()] == ['bob', 'other@ucr.ac.cr']
     assert [row[3] for row in students(6)] == ['bob']
 
+def test_emails_that_only_sso_proves(client, dean, provider, make_user):
+    """ The account of an email of an institution with single sign-on is the student only after
+    logging in with it, neither for having the email nor with its password """
+    ann = make_user('ann')
+    set_email(ann, 'ana.mora@ucr.ac.cr')
+    confirm(client, send(client, COLUMNS + 'B1,Ana,ana.mora@ucr.ac.cr\n'))
+    assert dean and students()[0][3] is None
+    client.logout()
+    client.post('/user', data={ 'email': 'ann', 'password': ann.password })
+    assert logged_username(client) == 'ann' and students()[0][3] is None
+    client.logout()
+    sso_login(client, provider, claims())
+    assert students()[0][3] == 'ann'
+
 def test_deleted_accounts(client, dean, admin, make_user):
     """ The unit keeps its students when their accounts are deleted """
     assert dean

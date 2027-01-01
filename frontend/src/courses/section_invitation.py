@@ -64,12 +64,10 @@ def log_student(section: CourseSection, action: str, **data):
     log_event('section_student', { 'section_id': section.id, 'action': action, **data },
         course=section.course_name, section_code=section_code(section))
 
-def accept_invitations(user: User, sso_email: str = None) -> None:
-    """ Enroll the user who has just logged in in the sections where they are invited, by the email
-    of their account, their username, which is often their email, or the email that their single
-    sign-on provider verified, and tell them. The invitations to sections that overlap with another
+def accept_invitations(user: User, emails: set) -> None:
+    """ Enroll the user who has just logged in in the sections where one of their emails
+    (own_emails()) is invited, and tell them. The invitations to sections that overlap with another
     one of the user stay pending: the page of the section tells its professor why """
-    emails = { value.lower() for value in (user.email, user.username, sso_email) if value }
     invitations = [(invitation.id, invitation.section, { 'student_code': invitation.student_code,
         'enrollment_type': invitation.enrollment_type })
         for invitation in SectionInvitation.pending_to(emails)]

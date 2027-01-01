@@ -1137,6 +1137,10 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     them, read as the class lists (`courses/class_list.py`) and checked with `StudentForm`;
     `student_import_controller.py`: `StudentImportController`, which shows them first
     (`templates/student_import.html`) and stores them when the user confirms it.
+- `src/email_proof.py`: whose the emails are: `find_owners()`, the accounts of some emails, and
+  `own_emails()`, the ones of a user. An email of an institution with an active single sign-on
+  provider is only of the account that proved it. Never find the account that gets what others
+  prepared for an email by `User.email` (see "Owners of the emails" in `design/readme.adoc`).
 - `src/login_tasks.py`: `after_login()`, what a user who has just logged in gets, with a password or
   with single sign-on: the invitations to sections and the students of the degrees with their email.
   `UserForm.log_in()` (given by `main.py`, since `users.py` cannot import it) and
