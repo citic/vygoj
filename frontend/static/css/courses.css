@@ -1474,14 +1474,14 @@
   }
 
   /* The instructors, each one after the icon of the professors, whose tooltip tells the label, and
-     the schedule of the section after its icon */
+     the schedule of the section and the letter to its students after their icons */
   & .instructors {
     display: flex;
     flex-wrap: wrap;
     gap: 0.125rem 1rem;
   }
 
-  & :is(.instructors, .schedule) .symbol {
+  & :is(.instructors, .schedule, .letter) .symbol {
     font-size: 1.125rem;
     line-height: 1;
     vertical-align: -0.2em;
@@ -2938,5 +2938,34 @@
     & :is(td.weight, td.value) {
       text-align: end;
     }
+  }
+}
+
+/* The texts of the letter to the students, in the Letter tab (section_syllabus.html), each one below
+   its label, as wide as the lines of the letter */
+#letter {
+  & .letter_link .symbol {
+    font-size: 1.125rem;
+    line-height: 1;
+    vertical-align: -0.2em;
+  }
+
+  & form {
+    display: grid;
+    max-width: 54rem;
+  }
+
+  & textarea {
+    width: 100%;
+    line-height: 1.45;
+    resize: vertical;
+  }
+
+  & label {
+    margin-top: 1rem;
+  }
+
+  & .letter_lacks :is(p, ul) {
+    margin-block: 0 0.5rem;
   }
 }

@@ -786,7 +786,7 @@ def test_settings_of_the_section_page(teaching):
     response = teaching.get(f'/section/{section_id}')
     assert selected_tab(response) == 'exercises'
     assert re.findall(r'role="?tab"? aria-controls="?(\w+)', response.text) == ['exercises',
-        'concepts', 'students', 'settings', 'assessment']
+        'concepts', 'students', 'settings', 'assessment', 'letter']
     assert re.search(rf'action="?/section/{section_id}#settings', response.text)
     assert re.search(rf'action="?/section/{section_id}/assessment#assessment', response.text)
     response = teaching.post(f'/section/{section_id}', data={ **SECTION, 'weeks': '61' })

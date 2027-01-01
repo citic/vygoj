@@ -14,8 +14,10 @@
     section_choice()) in the place of their table.
 
     The academic units that offer the section, if any, and its institution (offering_units()) are
-    below the title, with the instructors and the schedule of the section, if a unit told it, as links to their websites, with their names when a single unit offers it, and
-    their acronyms when there are more, which would not fit. The logo of the first one, or else the
+    below the title, as links to their websites, with their names when a single unit offers it, and
+    their acronyms when there are more, which would not fit, with the instructors, the schedule of
+    the section, if a unit told it, and the link to the letter to its students, if the user reads
+    it (it.reads_letter). The logo of the first one, or else the
     one of the nearest unit that contains it (logo_unit()), is the emblem of the header, in a panel
     at its start, after the one of the institution if it is another one. The width of the page
     decides how many of them it shows (courses.css). A course without a picture of its own shows
@@ -46,7 +48,8 @@
               </div>
               <h2{{ macros.content_lang(course) }}><span class="code" title="{{ _('Code') }}">{{ course.name }}</span> {{ course.title }}</h2>
 {%- set scheduled = section and section.has_schedule %}
-{%- if units or instructors or scheduled %}
+{%- set reads_letter = section and it.reads_letter %}
+{%- if units or instructors or scheduled or reads_letter %}
               <dl>
 {%-   if units %}
                 <dt class="hidden_label">{% if units|length > 2 %}{{ _('Academic units') }}{% elif units|length == 2 %}{{ _('Academic unit') }}{% else %}{{ _('Institution') }}{% endif %}</dt>
@@ -65,6 +68,10 @@
 {%-   if scheduled %}
                 <dt class="hidden_label">{{ _('Schedule') }}</dt>
                 <dd class="schedule"><span class="symbol material-symbols-outlined" aria-hidden="true" title="{{ _('Schedule') }}">schedule</span> {{ macros.section_schedule(section) }}</dd>
+{%-   endif %}
+{%-   if reads_letter %}
+                <dt class="hidden_label">{{ _('Letter to the students') }}</dt>
+                <dd class="letter"><span class="symbol material-symbols-outlined" aria-hidden="true">description</span> <a href="{{ url_for('get_syllabus', section_id=section.id) }}">{{ _('Letter to the students') }}</a></dd>
 {%-   endif %}
               </dl>
 {%- endif %}

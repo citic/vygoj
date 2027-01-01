@@ -3,13 +3,13 @@ import ProgressTable from './progress-table.js';
 
 // Page of a section for its professor (section.html): the progress of its students in the
 // exercises and in the concepts of the course, and in the tasks of the other components of its
-// assessment scheme, each one in a table, the form of the section (Settings), and the form of its
-// assessment schemes (Assessment), each one in a tab. The tab of the URL is selected
-// (#exercises, #concepts, #others, #settings, e.g. from the Edit icon of the home page, or
-// #assessment), or else the one that the server selected (the tab of a form after it was sent),
-// and the URL keeps the tab that the professor chooses, so a reload shows it. The forms
-// themselves are set up by section.js and assessment.js. The buttons of the other sections, below
-// the header of the course, open their pages in the same tab
+// assessment scheme, each one in a table, the form of the section (Settings), the form of its
+// assessment schemes (Assessment), and the one of the letter to its students (Letter), each one in
+// a tab. The tab of the URL is selected (#exercises, #concepts, #others, #settings, e.g. from the
+// Edit icon of the home page, #assessment, or #letter), or else the one that the server selected
+// (the tab of a form after it was sent), and the URL keeps the tab that the professor chooses, so a
+// reload shows it. The forms themselves are set up by section.js and assessment.js. The buttons of
+// the other sections, below the header of the course, open their pages in the same tab
 
 // The fragment may also be of something inside a tab (#assistants)
 document.querySelector('.section_page .section_tabs')?.followFragment();

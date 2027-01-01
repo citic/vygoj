@@ -164,6 +164,9 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | `test_resumes.py`
 | The résumés of the users: their form, with the checks of its texts, websites, dates, and numbers of rows, what is stored and logged, the page of the résumé, escaped, and in the language of the user, the courses that VygOJ adds, with their credits and the grades of the ones that ended, the links to the courses taught, by who reads the résumé, and the public link: what its page and its photo show to visitors, its changes, suspended users, and the administrators who hide it; and the résumé shared with the users of each role, never with the phones and address, when it stops being shared, and what the page of the user shows then.
 
+| `test_syllabus.py`
+| The letters to the students of the sections (#262): what each part has, its schedule by weeks, who opens it and who sees the emails of the assistants, the form of its texts, which the coordinator writes for all the sections of a course, and what a new or returning section takes.
+
 | `test_office_hours.py`
 | The office hours of the professors of a section (#262): each one changes only theirs, also in a coordinated course, with the errors of the form, what the others see, and what happens when a professor leaves the section.
 

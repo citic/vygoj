@@ -63,7 +63,7 @@ def test_label_of_the_header(teaching, units, fields, label):
         else [units[item] for item in value] for name, value in fields.items() })
     page = teaching.get(f'/section/{section_id}').text.partition('class=summary')[2]
     labels = re.findall('<dt class=hidden_label>([^<]*)</dt>', page.partition('</header>')[0])
-    assert labels == [label]
+    assert labels == [label, 'Letter to the students']
 
 def test_counts_of_the_units(client, admin, units, course_repo):
     """ A section counts in each unit that offers it, but once in the total of its institution. The

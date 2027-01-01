@@ -25,6 +25,7 @@ from profiles.progress_charts import mastery_chart
 from repos.git_repo import COMMIT_PATTERN, GitError
 from repos.professor_repo import CloneError, CourseRepo
 from repos.student_repo import StudentRepo
+from syllabi.syllabus_reader import SyllabusReader
 from users import Progress, User
 
 # Versions of a course kept in the cache of each worker: the last pull of the main branch of its
@@ -297,6 +298,9 @@ class CourseController:
             # Whether the user is a professor of the section that the page shows, who opens the page
             # of the section, and sets its deadlines by hand
             'teaches': teaches,
+            # Whether the header links the letter to the students of the section, which who only
+            # owns the repo of the course does not see
+            'reads_letter': bool(section and SyllabusReader().readable([section])),
             # Who coordinates the course and sees the grades of the student, who must know it
             'grades_viewer': (SectionTeam(section).grades_viewer
                 if section and code != NO_SECTION_CODE else None),

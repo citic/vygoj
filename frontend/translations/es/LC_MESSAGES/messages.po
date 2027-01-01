@@ -119,6 +119,15 @@ msgstr ""
 " cambia la evaluación de sus grupos: solicítele cualquier cambio."
 
 #, python-format
+msgid ""
+"%(coordinator)s coordinates %(name)s in %(period)s, and writes these "
+"texts for all its sections. You write your office hours in Settings."
+msgstr ""
+"%(coordinator)s coordina %(name)s en %(period)s, y escribe estos textos "
+"para todos sus grupos. Usted escribe sus horas de consulta en "
+"Configuración."
+
+#, python-format
 msgid "%(count)s versions"
 msgstr "%(count)s versiones"
 
@@ -962,6 +971,10 @@ msgstr ""
 msgid "A professor is repeated, or no longer is one. Choose them again."
 msgstr "Un docente está repetido, o ya no lo es. Escójalos de nuevo."
 
+#, python-format
+msgid "A reference has up to %(count)d characters: %(start)s…"
+msgstr "Una referencia tiene %(count)d caracteres como máximo: %(start)s…"
+
 msgid "A rubric has at least one criterion."
 msgstr "Una rúbrica tiene al menos un criterio."
 
@@ -1564,6 +1577,9 @@ msgstr "Esquemas de evaluación"
 msgid "Assessments"
 msgstr "Evaluaciones"
 
+msgid "Assessments and deadlines"
+msgstr "Evaluaciones y fechas límite"
+
 msgid "Assessments in other courses"
 msgstr "Evaluaciones en otros cursos"
 
@@ -2002,6 +2018,16 @@ msgstr "Escala continua"
 
 msgid "Coordinator"
 msgstr "Coordina"
+
+msgid "Coordinator of the common courses"
+msgstr "Coordina los cursos comunes"
+
+msgid "Coordinator of the course"
+msgstr "Coordina el curso"
+
+#, python-format
+msgid "Coordinator of the emphasis %(name)s"
+msgstr "Coordina el énfasis %(name)s"
 
 msgid "Coordinator:"
 msgstr "Coordina:"
@@ -3070,6 +3096,13 @@ msgstr ""
 " un nivel de una escala o una rúbrica en cada actividad, o los rubros de "
 "otro esquema"
 
+msgid ""
+"How the course is taught, in paragraphs separated by an empty line. You "
+"may use Markdown, e.g. *emphasis*, lists, and links."
+msgstr ""
+"Cómo se imparte el curso, en párrafos separados por una línea vacía. "
+"Puede usar Markdown, por ejemplo *énfasis*, listas y enlaces."
+
 msgid "How to assess"
 msgstr "Cómo evaluar"
 
@@ -3521,6 +3554,20 @@ msgstr "Salir sin guardar"
 msgid "Lessons"
 msgstr "Lecciones"
 
+msgid "Letter"
+msgstr "Carta"
+
+msgid "Letter to the students"
+msgstr "Carta al estudiante"
+
+#, python-format
+msgid "Letter to the students of %(course)s, section %(number)s"
+msgstr "Carta al estudiante de %(course)s, grupo %(number)s"
+
+#, python-format
+msgid "Letter to the students of section %(number)s"
+msgstr "Carta al estudiante del grupo %(number)s"
+
 #, python-format
 msgid ""
 "Letters, digits, _ or - (not first), and one of the extensions "
@@ -3670,6 +3717,9 @@ msgstr "Menús"
 msgid "Message"
 msgstr "Mensaje"
 
+msgid "Methodology"
+msgstr "Metodología"
+
 msgid "Minimum"
 msgstr "Mínimo"
 
@@ -3782,6 +3832,13 @@ msgstr "Nombres en mayúscula"
 
 msgid "Neighbor courses"
 msgstr "Cursos vecinos"
+
+msgid ""
+"Neither the contents nor the assessments have dates, so there is no "
+"schedule."
+msgstr ""
+"Ni los contenidos ni las evaluaciones tienen fechas, por lo que no hay "
+"cronograma."
 
 msgid "New"
 msgstr "Nueva"
@@ -3896,6 +3953,10 @@ msgstr "Ningún ejercicio por aprobar cierra en los próximos 14 días."
 
 msgid "No lessons in Holy Week"
 msgstr "Sin lecciones en Semana Santa"
+
+#, python-format
+msgid "No lessons: %(names)s"
+msgstr "Sin lecciones: %(names)s"
 
 msgid "No longer in the plan"
 msgstr "Ya no está en el plan"
@@ -4152,6 +4213,9 @@ msgstr ""
 msgid "Offered by"
 msgstr "Ofrecido por"
 
+msgid "Office hours"
+msgstr "Horas de consulta"
+
 msgid "On leave"
 msgstr "Con permiso"
 
@@ -4172,6 +4236,13 @@ msgstr "A la derecha"
 
 msgid "On the top"
 msgstr "Arriba"
+
+msgid ""
+"One in each line, also with Markdown. They start as the ones of the "
+"outline of the course, and follow its changes until you write others."
+msgstr ""
+"Una en cada línea, también con Markdown. Al inicio son las del programa "
+"del curso, y siguen sus cambios hasta que usted escriba otras."
 
 msgid "One reference in each field"
 msgstr "Una referencia en cada campo"
@@ -4679,6 +4750,9 @@ msgstr "Vista docente"
 
 msgid "Professors"
 msgstr "Docentes"
+
+msgid "Professors and contacts"
+msgstr "Docentes y contactos"
 
 msgid "Professors found"
 msgstr "Docentes encontrados"
@@ -5329,12 +5403,14 @@ msgstr[1] ""
 #, python-format
 msgid ""
 "Section %(number)s of %(course)s returns to the team: its settings, "
-"repository, and assessment will be the ones of the other sections, and "
-"the grades of its students will be calculated with them. Continue?"
+"repository, assessment, and letter to the students will be the ones of "
+"the other sections, and the grades of its students will be calculated "
+"with them. Continue?"
 msgstr ""
 "El grupo %(number)s de %(course)s vuelve a la cátedra: su configuración, "
-"repositorio y evaluación serán los de los demás grupos, y las "
-"calificaciones de sus estudiantes se calcularán con ellos. ¿Continuar?"
+"repositorio, evaluación y carta al estudiante serán los de los otros "
+"grupos, y las calificaciones de sus estudiantes se calcularán con ellos. "
+"¿Continuar?"
 
 #, python-format
 msgid "Section %(number)s of %(name)s"
@@ -5521,6 +5597,9 @@ msgstr "Ver la malla curricular del plan"
 
 msgid "See the grades of the students"
 msgstr "Ver las calificaciones de los estudiantes"
+
+msgid "See the letter to the students"
+msgstr "Ver la carta al estudiante"
 
 #, python-format
 msgid "See the offer of %(unit)s"
@@ -6058,6 +6137,9 @@ msgstr ""
 "Esa solicitud ya no está pendiente: otro administrador la respondió, o "
 "quien la envió la descartó."
 
+msgid "The academic unit has not told the schedule of the lessons."
+msgstr "La unidad académica no ha indicado el horario de las lecciones."
+
 msgid ""
 "The achievement of a concept weighs the last value of each criterion by "
 "these weights: a level of a discrete scale gives the share of its value "
@@ -6088,6 +6170,9 @@ msgstr ""
 #, python-format
 msgid "The assessment of a section has at most %(count)d nested schemes."
 msgstr "La evaluación de un grupo tiene a lo sumo %(count)d esquemas anidados."
+
+msgid "The assessment weighs nothing yet."
+msgstr "La evaluación aún no tiene pesos."
 
 msgid "The backend did not answer its status."
 msgstr "El backend no respondió su estado."
@@ -6576,6 +6661,13 @@ msgstr ""
 "El curso aún no tiene ejercicios calificados: problemas con casos de "
 "prueba o páginas con preguntas."
 
+msgid ""
+"The course has no published outline for the term of the section: ask who "
+"manages its academic unit to publish it."
+msgstr ""
+"El curso no tiene un programa publicado para el ciclo del grupo: pida a "
+"quien administra su unidad académica que lo publique."
+
 #, python-format
 msgid ""
 "The course takes its concepts from its outline, in force since %(start)s,"
@@ -7022,6 +7114,12 @@ msgstr ""
 "Las lecciones terminaron el %(end)s. Puede resolver lo que siga abierto "
 "hasta que el grupo se archive el %(date)s."
 
+#, python-format
+msgid "The letter to the students of section %(numbers)s was saved."
+msgid_plural "The letters to the students of sections %(numbers)s were saved."
+msgstr[0] "Se guardó la carta al estudiante del grupo %(numbers)s."
+msgstr[1] "Se guardaron las cartas al estudiante de los grupos %(numbers)s."
+
 msgid "The letters that start the codes of its courses"
 msgstr "Las letras con que inician las siglas de sus cursos"
 
@@ -7101,6 +7199,9 @@ msgid ""
 msgstr ""
 "Se sugiere el máximo de la duración; cámbielo si su institución usa otro,"
 " p. ej. semestres de 16 semanas."
+
+msgid "The methodology is not written yet."
+msgstr "Falta escribir la metodología."
 
 msgid ""
 "The months are optional. An entry with a start and without an end goes on"
@@ -8050,6 +8151,9 @@ msgstr "Hay más resultados. Escriba más para encontrarlos."
 msgid "There are no SSO providers. Users log in with their password."
 msgstr "No hay proveedores de SSO. Los usuarios ingresan con su contraseña."
 
+msgid "There are no bibliographic references."
+msgstr "No hay referencias bibliográficas."
+
 msgid "There are no institutions yet."
 msgstr "Aún no hay instituciones."
 
@@ -8123,11 +8227,36 @@ msgstr ""
 
 #, python-format
 msgid ""
+"These professors have not written their office hours in Settings: "
+"%(names)s."
+msgstr ""
+"Estos docentes no han escrito sus horas de consulta en Configuración: "
+"%(names)s."
+
+#, python-format
+msgid ""
 "These sections were not copied, because others of courses with the same "
 "name already have their numbers in the term: %(sections)s."
 msgstr ""
 "Estos grupos no se copiaron, porque otros de cursos con el mismo nombre "
 "ya tienen sus números en el ciclo: %(sections)s."
+
+#, python-format
+msgid ""
+"These texts are the ones that you wrote for section %(number)s of "
+"%(period)s. Check them and save them, since the letter does not have them"
+" yet."
+msgstr ""
+"Estos textos son los que usted escribió para el grupo %(number)s de "
+"%(period)s. Revíselos y guárdelos, porque la carta aún no los tiene."
+
+#, python-format
+msgid ""
+"These texts are the ones that you wrote for section %(number)s. Check "
+"them and save them, since the letter does not have them yet."
+msgstr ""
+"Estos textos son los que usted escribió para el grupo %(number)s. "
+"Revíselos y guárdelos, porque la carta aún no los tiene."
 
 #, python-format
 msgid ""
@@ -8726,6 +8855,9 @@ msgstr "Semanas"
 msgid "Weight"
 msgstr "Peso"
 
+msgid "Weight in the grade"
+msgstr "Peso en la calificación"
+
 msgid ""
 "Weight of each component in the grade of the students, as percentages. "
 "The exercises and concepts come from the course; add the components that "
@@ -8769,6 +8901,9 @@ msgid ""
 msgstr ""
 "Lo que pesa cada ejercicio en el progreso: el peso que le da el curso o, "
 "si no le da uno, sus puntos"
+
+msgid "What the letter lacks:"
+msgstr "Lo que le falta a la carta:"
 
 msgid "What this test case of mine checks. The next run saves it"
 msgstr "Qué verifica este caso de prueba mío. La próxima ejecución lo guarda"
@@ -9151,6 +9286,10 @@ msgstr "Escriba el año."
 msgid "Write up to %(count)d characters."
 msgstr "Escriba a lo sumo %(count)d caracteres."
 
+#, python-format
+msgid "Write up to %(count)d references, one in each line."
+msgstr "Escriba hasta %(count)d referencias, una en cada línea."
+
 msgid "Wrong"
 msgstr "Incorrecta"
 
@@ -9259,6 +9398,16 @@ msgid ""
 msgstr ""
 "Usted coordina %(name)s en %(period)s: esta configuración es la de todos "
 "sus grupos, %(numbers)s. Solo sus periodos pueden ser distintos."
+
+#, python-format
+msgid ""
+"You coordinate %(name)s in %(period)s: these texts are the ones of the "
+"letters of all its sections, %(numbers)s. Each letter also has the "
+"professors, schedule, and dates of its section."
+msgstr ""
+"Usted coordina %(name)s en %(period)s: estos textos son los de las cartas"
+" de todos sus grupos, %(numbers)s. Cada carta tiene además los docentes, "
+"el horario y las fechas de su grupo."
 
 #, python-format
 msgid ""
@@ -11463,6 +11612,21 @@ msgstr ""
 
 #~ msgid "Score of each task"
 #~ msgstr "Calificación de cada actividad"
+
+#~ msgid ""
+#~ "Section %(number)s of %(course)s returns "
+#~ "to the team: its settings, repository,"
+#~ " and assessment will be the ones "
+#~ "of the other sections, and the "
+#~ "grades of its students will be "
+#~ "calculated with them. Continue?"
+#~ msgstr ""
+#~ "El grupo %(number)s de %(course)s vuelve"
+#~ " a la cátedra: su configuración, "
+#~ "repositorio y evaluación serán los de"
+#~ " los demás grupos, y las "
+#~ "calificaciones de sus estudiantes se "
+#~ "calcularán con ellos. ¿Continuar?"
 
 #~ msgid "Section %(number)s of %(name)s saved."
 #~ msgstr "Grupo %(number)s de %(name)s guardado."

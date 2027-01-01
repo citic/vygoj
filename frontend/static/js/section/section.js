@@ -158,10 +158,10 @@ class SectionFormManager {
       }
     };
     cancel.addEventListener('click', askToLeave);
-    // The forms of the office hours and the assistants, below this one, and of the Students tab
-    // load the page again, which loses its changes. The ones that remove an assistant or a student
-    // ask that later (confirm.js), only if the professor accepts to lose the changes
-    const forms = ':is(.office_hours, .assistants, .section_students) form[method="post"]';
+    // The forms of the office hours and the assistants, below this one, and of the Students and
+    // Letter tabs load the page again, which loses its changes. The ones that remove an assistant
+    // or a student ask that later (confirm.js), only if the professor accepts to lose the changes
+    const forms = ':is(.office_hours, .assistants, .section_students, #letter) form[method="post"]';
     document.querySelectorAll(forms).forEach((form) => {
       form.addEventListener('submit', askToLeave);
     });

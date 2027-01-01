@@ -61,6 +61,7 @@ from users import (DEFAULT_FONT, FONTS, ROLES, TRANSLATIONS_FOLDER, User, UserFo
 from units.unit_logo import logo_src, logo_unit, send_logo
 from units.institution_request import InstitutionRequest
 from units.unit_routes import add_unit_routes
+from syllabi.syllabus_controller import SyllabusController
 from user_sessions import SessionController, activity_interval
 from user_sessions import check_config as check_session_config
 from db import ENGINE_OPTIONS, db
@@ -410,6 +411,17 @@ def archive_section(section_id):
 def save_office_hours(section_id):
     """ A professor of a section saves when and where they receive its students """
     return OfficeHoursController.save(section_id)
+
+@app.route('/section/<int:section_id>/syllabus')
+def get_syllabus(section_id):
+    """ The letter to the students of a section, for them and for who may enroll in it """
+    return SyllabusController.get_syllabus(section_id)
+
+@app.route('/section/<int:section_id>/syllabus', methods=['POST'])
+def save_syllabus(section_id):
+    """ The professor of a section, or who coordinates its course, writes the letter to its
+    students """
+    return SyllabusController.save(section_id)
 
 @app.route('/section/<int:section_id>/assistant', methods=['POST'])
 def add_section_assistant(section_id):

@@ -129,9 +129,9 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   the headers with `data-sortable` sort by the number in `data-value` of their cells);
   `signature-form.js`, the form of that tab that opens the signature sheets, whose fields it checks
   and keeps in `localStorage`, by section (see "Signature sheets" in `design/readme.adoc`);
-  `section-page.js`, its tabs (Exercises, Concepts, Others, Students, Settings, and Assessment,
-  chosen by the fragment of the URL, which the links to the other sections keep), and `progress-table.js` (`ProgressTable`), the table of the
-  progress of its students in the exercises, in the concepts, or in the tasks of the components of
+  `section-page.js`, its tabs (Exercises, Concepts, Others, Students, Settings, Assessment, and
+  Letter, chosen by the fragment of the URL, which the links to the other sections keep), and
+  `progress-table.js` (`ProgressTable`), the table of the progress of its students in the exercises, in the concepts, or in the tasks of the components of
   tasks of its scheme (`KINDS`, by the `data-kind` of the
   table), which the professor transposes, resizes, and filters, and which scrolls sideways in its
   frame while it is wider than the page; the grades of problems and pages are links to the review of
@@ -318,8 +318,8 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   the résumé, whose page (`resume.html`) has its styles in `css/resume.css`.
 - `js/print-button.js`: the button that prints the pages made for the paper, the résumé, the
   signature sheets of a section (`signature_sheet.html`, `css/signatures.css`), and the official
-  documents of a course (`outline.html`, `css/course-document.css`), whose main element
-  has the `printable` class of `css/printable.css`, with the rules of the paper (`@media print`)
+  documents of a course (`outline.html` and `syllabus.html`, `css/course-document.css`), whose main
+  element has the `printable` class of `css/printable.css`, with the rules of the paper (`@media print`)
   that they share.
 - `js/course/contents-table.js`: `ContentsTable`, the table of the contents of a course, a
   `TreeTable` (`templates/contents_macros.html`), in the course page and in the Exercises tab of the page of a

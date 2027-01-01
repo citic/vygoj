@@ -1,0 +1,43 @@
+{#- The Letter tab of the page of a section (section.html, which includes it): the letter to its
+    students (carta al estudiante), which the button opens to read it or print it, what it lacks,
+    for who may write it, and the form of its methodology and references (syllabus_form.py), which
+    are the ones of every section of the team once somebody coordinates its course. Their
+    professors only read them then #}
+{%- set form, configures = it.syllabus_form, it.team.may_configure %}
+        <p class="letter_link"><a class="button outline action" href="{{ url_for('get_syllabus', section_id=it.section.id) }}"><span class="symbol material-symbols-outlined" aria-hidden="true">description</span> {{ _('See the letter to the students') }}</a></p>
+{%- if it.team.coordinates and it.team.shown_sections|length > 1 %}
+        <p class="team_note">{{ _('You coordinate %(name)s in %(period)s: these texts are the ones of the letters of all its sections, %(numbers)s. Each letter also has the professors, schedule, and dates of its section.', name=it.course_name, period=it.section.team_period(), numbers=it.team_numbers) }}</p>
+{%- elif it.team.coordinator and not configures %}
+        <p class="team_note">{{ _('%(coordinator)s coordinates %(name)s in %(period)s, and writes these texts for all its sections. You write your office hours in Settings.', coordinator=it.team.coordinator.fullname or it.team.coordinator.username, name=it.course_name, period=it.section.team_period()) }}</p>
+{%- endif %}
+{%- if form.source %}
+        <ul class="message_log suggestion_note">
+          <li data-category="info"><span class="icon" aria-hidden="true">info</span><p>{{ _('These texts are the ones that you wrote for section %(number)s of %(period)s. Check them and save them, since the letter does not have them yet.', number=form.source.padded_number(), period=form.source.period()) if form.source.period() else _('These texts are the ones that you wrote for section %(number)s. Check them and save them, since the letter does not have them yet.', number=form.source.padded_number()) }}</p></li>
+        </ul>
+{%- endif %}
+{%- if configures and it.syllabus_lacks %}
+        <div class="letter_lacks">
+          <p>{{ _('What the letter lacks:') }}</p>
+          <ul>
+{%-   for text in it.syllabus_lacks %}
+            <li>{{ text }}</li>
+{%-   endfor %}
+          </ul>
+        </div>
+{%- endif %}
+        <form method="post" id="syllabus_form" action="{{ url_for('save_syllabus', section_id=it.section.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{%- for field, hint, rows in [
+  (form.methodology, _('How the course is taught, in paragraphs separated by an empty line. You may use Markdown, e.g. *emphasis*, lists, and links.'), 14),
+  (form.references, _('One in each line, also with Markdown. They start as the ones of the outline of the course, and follow its changes until you write others.'), 10)] %}
+          {{ field.label }}
+          {{ field(rows=rows, readonly=not configures, **{'aria-describedby': field.id ~ '_hint', 'aria-invalid': 'true' if field.errors else false}) }}
+          <small class="hint" id="{{ field.id }}_hint">{{ hint }}</small>
+{%-   for error in field.errors %}
+          <small class="field_error">{{ error }}</small>
+{%-   endfor %}
+{%- endfor %}
+{%- if configures %}
+          <p class="actions"><button type="submit" class="button confirm">{{ _('Save') }}</button></p>
+{%- endif %}
+        </form>

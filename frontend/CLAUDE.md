@@ -371,16 +371,16 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     (`return_to=section`).
   - `section_controller.py`: `SectionController`, the page of a section for its professor
     (`templates/section.html`), with the progress of its students in the exercises, in the concepts,
-    and in the tasks of the other components of its scheme, in tabs, with three more tabs: Students
-    (`section_roster.py`), Settings, the form of the section, and Assessment, the form of its
-    schemes (`apply_assessment()`, `POST /section/<id>/assessment`, applied to every section of its
-    team (`scheme_owner()`), logged as `assessment_apply` for each one, with a warning of the other
+    and in the tasks of the other components of its scheme, in tabs, with four more tabs: Students
+    (`section_roster.py`), Settings, the form of the section, Letter, the texts of the letter to its
+    students (`src/syllabi/`), and Assessment, the form of its schemes (`apply_assessment()`,
+    `POST /section/<id>/assessment`, applied to every section of its team (`scheme_owner()`), logged as `assessment_apply` for each one, with a warning of the other
     sections that use the changed schemes, rubrics, and scales), the scheme with a name that the URL
     shows read only (`?scheme=<id>`), which the section uses with `use_scheme()`
     (`POST /section/<id>/assessment/use`), and the check of the names of the schemes, rubrics, and
     scales while the professor types them (`GET /section/<id>/assessment/name`, by the kind of their
-    ref) (`static/js/section/section-page.js`, `section.js`, and `assessment.js`), only its settings
-    and assessment for who coordinates its course without teaching it (`coordinator_page()`), the
+    ref) (`static/js/section/section-page.js`, `section.js`, and `assessment.js`), only its settings,
+    assessment, and letter for who coordinates its course without teaching it (`coordinator_page()`), the
     grades of its students, in a page of their own, if they may see them (`show_grades()`,
     `GET /section/<id>/grades`, the `grades_view` event, #255), and
     the enrollment in open sections (from their start date, password limited as logins).
@@ -855,7 +855,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   the clones of their professor repos; the key of the user who changed a row of another user
   declares `ondelete='SET NULL'`, so the row stays (`grader_id` of `task_grades`), and so do the
   head of an academic unit (`head_id` of `academic_units`), the coordinator of a teaching team
-  (`coordinator_id` of `teaching_teams`), and the section of an assistant (`section_id` of
+  (`coordinator_id` of `teaching_teams`), the author of the letter to the students of a section
+  (`author_id` of `section_syllabi`), and the section of an assistant (`section_id` of
   `section_assistants`).
 - `src/units/`: package with the academic units (imported as `units.academic_unit`...), see
   "Academic units" in `design/readme.adoc`.
@@ -1067,6 +1068,21 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     after the commit of a change of the requisites, and `renew_curriculum()` of the institution in
     the transaction of any change of its plans or outlines out of `find_for_change()`, or the workers
     keep the old concepts (see "Concepts of the outlines" in `design/readme.adoc`).
+- `src/syllabi/`: package with the letters to the students of the sections (#262, _carta al
+  estudiante_, imported as `syllabi.syllabus_page`...), see "Letters to the students" in
+  `design/readme.adoc`. Call them syllabi in the code.
+  - `section_syllabus.py`: `SectionSyllabus` (`section_syllabi` table), what the professors write in
+    the letter of a section, its methodology and its references, and `write_syllabus()` and
+    `take_syllabus()`, which give them to the sections of a team. `course_section.py` imports it, so
+    it imports no module of the sections. `syllabus_form.py`: `SyllabusForm`, and the letter that a
+    new section suggests.
+  - `syllabus_page.py`: `Syllabus`, the letter (`templates/syllabus.html`), made each time from the
+    outline, the offer, the people, the assessment, and the dates of the section: never copy them in
+    it. `syllabus_schedule.py`: its weeks, with the contents that open and what closes.
+  - `syllabus_reader.py`: `SyllabusReader`, who opens the letter of each section, and who sees the
+    emails of its assistants. The letter is not public, so ask it before showing a link to one.
+  - `syllabus_controller.py`: `SyllabusController`, the page, and the changes of the texts, logged
+    as `section_syllabus`, never with them.
 - `src/students/`: package with the students of the degrees (#256, imported as
   `students.plan_student`...), see "Students of the degrees" in `design/readme.adoc`. Their student
   codes, names, and emails are personal data: only who manages the unit sees them, and never log

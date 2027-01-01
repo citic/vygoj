@@ -37,6 +37,7 @@ from courses.section_grade import NO_WEIGHTS
 from courses.section_period import SectionPeriod, period_name
 from courses.section_unit import OfferedByUnits, SectionUnit
 from repos.professor_repo import ProfessorRepo
+from syllabi.section_syllabus import SectionSyllabus
 from units.academic_unit import MAX_CAMPUS_LENGTH, AcademicUnit
 from users import User
 
@@ -163,6 +164,9 @@ class CourseSection(SectionPeriod, OfferedByUnits, OfferedInTerm, db.Model):
     # that grades its students with section_scheme() of courses/section_breakdown.py
     breakdowns = db.relationship(SectionBreakdown, cascade='all, delete-orphan',
         passive_deletes=True)
+    # What its professors wrote in the letter to its students (syllabi/section_syllabus.py), or None
+    syllabus = db.relationship(SectionSyllabus, back_populates='section', uselist=False,
+        cascade='all, delete-orphan', passive_deletes=True)
 
     def __init__(self, **kwargs):
         """ A section with the given values, and an assessment scheme of its own with the defaults

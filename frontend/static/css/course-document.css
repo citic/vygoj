@@ -3,9 +3,10 @@
 @import url('printable.css');
 
 /* The official documents of a course, made to be printed (course_document_macros.html): its outline
-   (outline.html). The header has the names of the institution, the units, and the course between
-   their logos. Below it, the data of the course, and a section for each part of the document. What
-   only who manages the unit sees, above the document, is not printed */
+   (outline.html), and the letter to the students of a section (syllabus.html). The header has the
+   names of the institution, the units, and the course between their logos. Below it, the data of
+   the course, and a section for each part of the document. What only who manages the unit sees,
+   above the document, is not printed */
 .course_document {
   max-width: 54rem;
   margin-inline: auto;
@@ -128,6 +129,7 @@
     width: 100%;
     border-collapse: collapse;
     font-size: 0.95em;
+    overflow-wrap: break-word;
   }
 
   & :is(th, td) {
@@ -147,40 +149,81 @@
     print-color-adjust: exact;
   }
 
-  /* The topics inside another one, a step to the right for each level */
-  & .topics {
-    & .objectives {
-      width: 6rem;
+  & .topics .objectives {
+    width: 6rem;
+    text-align: center;
+  }
+
+  /* The topics, and the components of the assessment, inside another one, a step to the right for
+     each level */
+  & tbody :is(.topic, .component) {
+    --level: 1;
+
+    padding-inline-start: calc(0.5rem + (var(--level) - 1) * 1.25rem);
+    font-weight: normal;
+  }
+
+  & [data-level="1"] > :is(.topic, .component) {
+    font-weight: 600;
+  }
+
+  & [data-level="2"] > :is(.topic, .component) {
+    --level: 2;
+  }
+
+  & [data-level="3"] > :is(.topic, .component) {
+    --level: 3;
+  }
+
+  & [data-level="4"] > :is(.topic, .component) {
+    --level: 4;
+  }
+
+  & [data-level]:not([data-level="1"], [data-level="2"], [data-level="3"], [data-level="4"])
+    > :is(.topic, .component) {
+    --level: 5;
+  }
+
+  /* The letter to the students: what a component assesses, and the days without lessons */
+  & .contents :is(.description, .counted, .breaks) {
+    margin: 0;
+    font-size: 0.95em;
+    font-weight: normal;
+  }
+
+  & .people .email {
+    overflow-wrap: anywhere;
+  }
+
+  & .assessment .weight {
+    width: 7rem;
+    text-align: end;
+  }
+
+  & .schedule {
+    & .week {
+      width: 4rem;
       text-align: center;
     }
 
-    & tbody .topic {
-      --level: 1;
-
-      padding-inline-start: calc(0.5rem + (var(--level) - 1) * 1.25rem);
-      font-weight: normal;
+    & .dates {
+      width: 9rem;
     }
 
-    & [data-level="1"] > .topic {
+    & td ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    & .day {
       font-weight: 600;
     }
+  }
 
-    & [data-level="2"] > .topic {
-      --level: 2;
-    }
-
-    & [data-level="3"] > .topic {
-      --level: 3;
-    }
-
-    & [data-level="4"] > .topic {
-      --level: 4;
-    }
-
-    & [data-level]:not([data-level="1"], [data-level="2"], [data-level="3"], [data-level="4"])
-      > .topic {
-      --level: 5;
-    }
+  & .free_week > * {
+    background-color: color-mix(in srgb, CanvasText 5%, Canvas);
+    print-color-adjust: exact;
   }
 }
 
@@ -213,5 +256,13 @@
   .course_document .fact {
     grid-template-columns: 1fr;
     gap: 0;
+  }
+
+  .course_document :is(th, td) {
+    padding-inline: 0.25rem;
+  }
+
+  .course_document .schedule :is(.contents, .assessments) {
+    overflow-wrap: anywhere;
   }
 }

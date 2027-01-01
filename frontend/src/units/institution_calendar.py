@@ -44,6 +44,13 @@ class LessonBreak(db.Model):
         return [self.first_day + datetime.timedelta(days=number)
             for number in range((self.last_day - self.first_day).days + 1)]
 
+    def has(self, day: datetime.date) -> bool:
+        """ Return whether the break has the day, in any year if it repeats """
+        if not self.yearly:
+            return self.first_day <= day <= self.last_day
+        return day >= self.first_day and (day.month, day.day) in {
+            (free.month, free.day) for free in self.days() }
+
 class InstitutionCalendar:
     """ The days without lessons of an institution, by default none """
 

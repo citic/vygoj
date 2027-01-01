@@ -253,7 +253,7 @@ def test_pages_without_repo(graded, client, professor, student):
     student_page, _ = graded
     page = check_page(client, '/section/1')
     assert re.findall(r'<button [^>]*id="?(\w+)_tab', page) == ['others', 'students', 'settings',
-        'assessment']
+        'assessment', 'letter']
     page = check_page(client, student_page)
     assert re.findall(r'<button [^>]*id="?(\w+)_tab', page) == ['others', 'profile']
     assert client.get('/section/1/signatures').status_code == 200

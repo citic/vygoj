@@ -597,9 +597,9 @@ def add_offered_section(app: flask.Flask, offer_id: int, code: str, professors: 
         campus, campus_code = unit.own_campus()
         course = InstitutionCourse.with_code(institution.id, code)
         section = CourseSection(offer_id=offer.id, offered_course_id=course.id,
-            course_name=course.section_name(), configured=False, institution_id=institution.id,
+            course_name=course.section_name(), institution_id=institution.id,
             unit_ids=[unit.id], kind=offer.kind, **{ 'self_enroll': offer.is_extracurricular,
-            'year': offer.year,
+            'configured': False, 'year': offer.year,
             'term': offer.term, 'campus': campus, 'campus_code': campus_code, 'number': 1,
             'modality': 'regular', 'currency': 'USD', 'virtuality': 'in_person',
             **offer.section_dates(), **fields })
@@ -810,12 +810,13 @@ PAGES = {
     'student': ['/', '/user', '/user/resume', '/user/{student_id}', '/user/{professor_id}',
         '/user/{student_id}/resume', '/help', '/course/CI0112', '/problem/CI0112/sum',
         '/problem/CI0112/echo', '/problem/CI0112/picture', '/page/CI0112/cursors',
-        '/unit/2?plan=1', '/unit/2?offer=1'],
+        '/section/{section_id}/syllabus', '/unit/2?plan=1', '/unit/2?offer=1'],
     'professor': ['/', '/user', '/user/resume', '/user/{professor_id}', '/user/{student_id}',
         '/course/CI0112', '/problem/CI0112/sum',
         '/problem/CI0112/echo', '/problem/CI0112/picture', '/page/CI0112/cursors',
         '/section/{section_id}', '/section/{section_id}/signatures',
         '/section/{section_id}/delete', '/section/{assigned_id}', '/section/{assigned_id}/delete',
+        '/section/{section_id}/syllabus', '/section/{assigned_id}/syllabus',
         '/section/{section_id}/student/{student_id}',
         '/section/{section_id}/student/{student_id}/problem/sum',
         '/section/{section_id}/student/{student_id}/page/cursors',
@@ -855,8 +856,13 @@ def cells(response, name: str, tag: str = 'td') -> list:
 def cells_of(text: str, name: str, tag: str = 'td') -> list:
     """ Return the texts of the cells of the given class (cells()) in a part of a page """
     pattern = rf'<{tag} [^>]*class="?{name}"?[^>]*>(.*?)</{tag}>'
-    return [html.unescape(re.sub('<[^>]*>', '', cell)).strip()
-        for cell in re.findall(pattern, text, re.DOTALL)]
+    return [cell_text(cell) for cell in re.findall(pattern, text, re.DOTALL)]
+
+def cell_text(cell: str) -> str:
+    """ Return the text of a cell of its HTML, without the icon that opens the letter to the
+    students of a section, whose name is a text in it """
+    cell = re.sub(r'<a class="letter_link .*?</a>', '', cell, flags=re.DOTALL)
+    return html.unescape(re.sub('<[^>]*>', '', cell)).strip()
 
 def count_queries(app: flask.Flask, request) -> int:
     """ Return the number of statements that the database runs in the call of the function, which

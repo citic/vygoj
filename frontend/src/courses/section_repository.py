@@ -28,6 +28,7 @@ from db import db
 from degrees.plan_course import bare_code
 from pages.page_changes import section_changes
 from repos.git_repo import GitError
+from syllabi.section_syllabus import take_syllabus
 from users import Progress, User
 
 def available_courses(section: CourseSection, user_id: int) -> list:
@@ -128,12 +129,14 @@ def graded_names(section: CourseSection) -> tuple:
 def join_team(section: CourseSection):
     """ Give a new section, not stored yet, the settings that the sections of its course
     share in the term, if somebody coordinates it and configured another one, their repo, if its
-    owner shares it, and their assessment, if the coordinator applied it. They only confirm the
-    period of the new one, which may start later than the others """
+    owner shares it, their assessment, if the coordinator applied it, and their letter to the
+    students, if they wrote it. They only confirm the period of the new one, which may start later
+    than the others """
     team = SectionTeam(section)
     others = [other for other in team.sections if other != section]
     section.assessment_scheme = applied_scheme(others) or section.assessment_scheme
     section.modality = section.first_modality()
+    take_syllabus(section, others)
     if (model := configured_section(others)) is not None:
         take_settings(section, team, model)
 

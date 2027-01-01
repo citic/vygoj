@@ -81,7 +81,7 @@
 {%- macro offered_section_row(section, course, it) %}
 {%- set names = {'number': section.padded_number(), 'name': course.code} %}
                 <tr class="offered_section" id="offered_section_{{ section.id }}" data-level="2" data-course="{{ course.id }}" data-section="{{ section.id }}">
-                  <td class="name"><button type="button" class="choose code" title="{{ _('Show in the schedule') }}" aria-label="{{ _('Show section %(number)s of %(name)s in the schedule', **names) }}">{{ names.number }}</button>
+                  <td class="name"><button type="button" class="choose code" title="{{ _('Show in the schedule') }}" aria-label="{{ _('Show section %(number)s of %(name)s in the schedule', **names) }}">{{ names.number }}</button>{% if section.id in it.letters %} {{ macros.letter_link(section) }}{% endif %}
 {{- section_repo(section, it) }}</td>
                   <td class="section_professors">{{ professor_names(section, it) }}{{ section_reservation(section) }}{{ out_of_team(section, it) }}</td>
                   <td class="schedule">{{ macros.section_lessons(section) }}</td>
@@ -130,7 +130,8 @@
 {%- endmacro %}
 
 {#- The box of a section, in the one of its course: a button that opens its form over it, with the
-    button that deletes it, or else a group, for who does not change it #}
+    button that deletes it, or else a group, for who does not change it. The link to the letter to its
+    students is after it, since a button has no links #}
 {%- macro section_box(section, course, it) %}
 {%- set names = {'number': section.padded_number(), 'name': course.code} %}
 {%- set can_change = it.can_edit and section.id in it.changeable %}
@@ -148,6 +149,9 @@
 {{- out_of_team(section, it) }}
 {{- section_repo(section, it) }}
                       {{ '</button>'|safe if can_change else '</div>'|safe }}
+{%- if section.id in it.letters %}
+                      {{ macros.letter_link(section) }}
+{%- endif %}
 {%- endmacro %}
 
 {#- The box of a course as in the curriculum of the plan, with who coordinates it, if any, and the

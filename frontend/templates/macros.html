@@ -163,6 +163,13 @@
 {% for unit in section.offering_units() %}<span class="unit" title="{{ unit.path_name() }}">{{ unit.short_name() }}</span>{% if section.campus or not loop.last %}, {% endif %}{% endfor %}{{ section.campus }}
 {%- endmacro %}
 
+{#- The link to the letter to the students of a section, an icon, for who may open it
+    (syllabi/syllabus_reader.py) #}
+{%- macro letter_link(section) -%}
+{%- set name = _('Letter to the students of section %(number)s', number=section.padded_number()) -%}
+<a class="letter_link symbol material-symbols-outlined" href="{{ url_for('get_syllabus', section_id=section.id) }}" title="{{ name }}" aria-label="{{ name }}">description</a>
+{%- endmacro %}
+
 {#- Sections of a course in its card in the lists of the home page: a row per section with its
     data, and its actions from the call block, which receives the row (the section and its number
     of students), as quiet icon buttons. taught adds the columns of its professor: students and
@@ -220,7 +227,7 @@
 {%- if taught %}
                             <th scope="row" class="number"><a class="open" href="{{ url_for('get_section', section_id=section.id) }}" title="{{ _('Settings of the section') if coordinated else _('Progress of the students of the section') }}">{{ section.padded_number() }}</a></th>
 {%- else %}
-                            <th scope="row" class="number">{{ section.padded_number() }}</th>
+                            <th scope="row" class="number">{{ section.padded_number() }}{% if row.reads_letter %} {{ letter_link(section) }}{% endif %}</th>
 {%- endif %}
                             <td class="period">{{ section.period() }}{% if mixed and section.is_extracurricular %} <small class="course_kind">{{ kind_name(section.kind) }}</small>{% endif %}
 {%- if section.reserved_degrees %} <small class="reserved">{{ reserved_text(section) }}</small>{% endif %}

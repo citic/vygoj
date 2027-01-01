@@ -45,7 +45,8 @@ def test_coordinator(page: Page, people, course_repo):
     expect(panel.locator('td.professors')).to_have_text(['Ann Mora', 'Bob Mora', 'Bob Mora'])
     panel.locator('a.edit').first.click()
     page.wait_for_url('**/section/1#settings')
-    expect(page.locator('.section_tabs [role="tab"]')).to_have_text(['Settings', 'Assessment'])
+    expect(page.locator('.section_tabs [role="tab"]')).to_have_text(
+        ['Settings', 'Assessment', 'Letter'])
     expect(page.locator('.section_page .section_choice .section')).to_have_text(
         ['001', '002', '003'])
     expect(page.locator('#password, .show_password, #assistants')).to_have_count(0)
@@ -286,7 +287,7 @@ def test_grades_of_the_coordinator(page: Page, people, make_user, admin, course_
     page.click('.section_page a[href="/section/1/grades"]')
     page.wait_for_url('**/section/1/grades')
     expect(page.locator('.section_tabs [role="tab"]')).to_have_text(['Exercises', 'Concepts',
-        'Settings', 'Assessment'])
+        'Settings', 'Assessment', 'Letter'])
     table = page.locator('#exercises_table')
     expect(table.locator('thead th[scope="col"] .label')).to_have_text(['Sam Student'])
     expect(table.locator('tbody tr').nth(1).locator('td').first).to_have_text('80')
@@ -340,7 +341,8 @@ def test_section_without_professor(page: Page, admin, professor, course_repo):
     page.context.clear_cookies()
     log_in(page, professor)
     page.goto('/section/1#settings')
-    expect(page.locator('.section_tabs [role="tab"]')).to_have_text(['Settings', 'Assessment'])
+    expect(page.locator('.section_tabs [role="tab"]')).to_have_text(
+        ['Settings', 'Assessment', 'Letter'])
     expect(page.locator('#modality')).to_have_value('self_paced')
     expect(page.locator('.enrollment .self_taught')).to_be_visible()
     page.select_option('#course_id', label='prof/courses')

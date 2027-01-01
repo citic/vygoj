@@ -26,6 +26,7 @@ from courses.section_settings import SectionState, log_changes
 from courses.section_team import SHARED_FIELDS, SectionTeam
 from courses.task_grade import TaskGrade
 from db import db
+from syllabi.section_syllabus import take_syllabus, team_syllabus
 
 class TeamChange:
     """ What happens to a section when its unit says whether it is in the team: this class is for
@@ -180,17 +181,29 @@ class TeamReturn(AssessmentChange):
         takes_settings = self.model is not None and (taken_version(self.section, self.team,
             self.model) != (self.section.course, self.section.commit) or any(
             getattr(self.model, name) != getattr(self.section, name) for name in SHARED_FIELDS))
-        if not takes_settings and self.scheme in (None, self.section.assessment_scheme):
+        if (not takes_settings and not self.loses_letter()
+                and self.scheme in (None, self.section.assessment_scheme)):
             return None
         return gettext('Section %(number)s of %(course)s returns to the team: its settings,'
-            ' repository, and assessment will be the ones of the other sections, and the grades of'
-            ' its students will be calculated with them. Continue?',
+            ' repository, assessment, and letter to the students will be the ones of the other'
+            ' sections, and the grades of its students will be calculated with them. Continue?',
             number=self.section.padded_number(), course=self.section.offered_course.code)
 
+    def loses_letter(self) -> bool:
+        """ Return whether the letter that the professors of the section wrote is not the one of the
+        team, which takes its place """
+        own, other = self.section.syllabus, team_syllabus(self.others())
+        return own is not None and other is not None and own.texts() != other.texts()
+
+    def others(self) -> list:
+        """ Return the sections of the team """
+        return [section for section in self.team.sections if section != self.section]
+
     def store(self):
-        """ Give the section the settings and the assessment of the team """
+        """ Give the section the settings, the letter, and the assessment of the team """
         if self.model is not None:
             take_settings(self.section, self.team, self.model)
+        take_syllabus(self.section, self.others())
         if self.scheme is not None:
             self.section.breakdowns = [SectionBreakdown(component_id=component_id, scheme=scheme)
                 for component_id, scheme in self.kept.items()]

@@ -166,6 +166,8 @@ def available_entries(sections: list, admission: Admission, plans: list) -> list
             and (codes := plan.lacking(section.offered_course_id)) is not None]
         row['lacking'] = min(lacking, key=len, default=[])
         row['is_reserved'] = admission.obstacle(section) == RESERVED
+        # Who may enroll in the section reads its letter before (syllabi/syllabus_reader.py)
+        row['reads_letter'] = not row['is_reserved']
     return entries
 
 def course_grade(course) -> dict:

@@ -1,0 +1,163 @@
+{% extends 'base.html' %}
+{% import 'macros.html' as macros %}
+{% import 'concept_macros.html' as concept_macros with context %}
+{% import 'course_document_macros.html' as document_macros with context %}
+{% import 'task_macros.html' as task_macros with context %}
+{%- block styles %}
+    <link rel="stylesheet" href="/css/course-document.css">
+{%- endblock %}
+
+{#- The people of the section and of its course (Contact), with their emails, and when and where the
+    professors receive the students. An email is missing only for who may not see it #}
+{%- macro contact_table(contacts) %}
+{%- set has_hours = contacts|selectattr('office_hours')|list or contacts|selectattr('office_place')|list %}
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col" class="role">{{ _('Role') }}</th>
+                    <th scope="col" class="name">{{ _('Name') }}</th>
+                    <th scope="col" class="email">{{ _('Email') }}</th>
+{%- if has_hours %}
+                    <th scope="col" class="hours">{{ _('Office hours') }}</th>
+{%- endif %}
+                  </tr>
+                </thead>
+                <tbody>
+{%- for contact in contacts %}
+                  <tr>
+                    <th scope="row" class="role">{{ contact.role }}</th>
+                    <td class="name">{{ contact.user.fullname or contact.user.username }}</td>
+                    <td class="email">{% if contact.shows_email and contact.user.email %}<a href="mailto:{{ contact.user.email }}">{{ contact.user.email }}</a>{% endif %}</td>
+{%-   if has_hours %}
+                    <td class="hours">{{ [contact.office_hours, contact.office_place]|select|join(' · ') }}</td>
+{%-   endif %}
+                  </tr>
+{%- endfor %}
+                </tbody>
+              </table>
+{%- endmacro %}
+
+{#- The components of the grade (AssessedPart), each one with what it weighs in the grade of the
+    course, also inside another one, whose parts sum its weight #}
+{%- macro assessment_table(parts) %}
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col" class="component">{{ _('Component') }}</th>
+                    <th scope="col" class="weight">{{ _('Weight in the grade') }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+{%- for part in parts %}
+{%-   set component = part.component %}
+                  <tr data-level="{{ part.level }}">
+                    <th scope="row" class="component"><span class="number">{{ part.number }}</span> {{ component.name or concept_macros.component_names[component.kind] }}
+{%-   if component.description %}
+                      <p class="description">{{ component.description }}</p>
+{%-   endif %}
+{%-   if component.kind == 'tasks' %}
+                      <p class="counted">{{ task_macros.counted_text(component) }}</p>
+{%-   endif %}</th>
+                    <td class="weight">{{ '%g'|format(part.weight|round(2)) }}%</td>
+                  </tr>
+{%- endfor %}
+                </tbody>
+              </table>
+{%- endmacro %}
+
+{#- What starts or ends in a week, with its day, but for the contents that open with the week or
+    with the section #}
+{%- macro entry_list(entries, week, starts=false) %}
+{%- if entries %}
+                      <ul>
+{%-   for entry in entries %}
+{%-     set day = entry.moment.date() %}
+                        <li>{% if not starts or entry.has_time or day not in [week.first_day, it.section.start_date] %}<span class="day">{{ entry.day() }}:</span> {% endif %}{{ entry.text }}</li>
+{%-   endfor %}
+                      </ul>
+{%- endif %}
+{%- endmacro %}
+
+{#- The weeks of the section (ScheduleWeek), with their numbers among the ones with lessons #}
+{%- macro week_table(weeks) %}
+{%- set has_contents = weeks|selectattr('starts')|first is defined %}
+{%- set has_assessments = weeks|selectattr('ends')|first is defined %}
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col" class="week">{{ _('Week') }}</th>
+                    <th scope="col" class="dates">{{ _('Dates') }}</th>
+{%- if has_contents %}
+                    <th scope="col" class="contents">{{ _('Contents') }}</th>
+{%- endif %}
+{%- if has_assessments %}
+                    <th scope="col" class="assessments">{{ _('Assessments and deadlines') }}</th>
+{%- endif %}
+                  </tr>
+                </thead>
+                <tbody>
+{%- for week in weeks %}
+                  <tr{% if week.is_free %} class="free_week"{% endif %}>
+                    <th scope="row" class="week">{{ week.number or '' }}</th>
+                    <td class="dates">{{ week.dates() }}
+{%-   if week.breaks %}
+                      <p class="breaks">{{ _('No lessons: %(names)s', names=week.breaks|join(', ')) }}</p>
+{%-   endif %}</td>
+{%-   if has_contents %}
+                    <td class="contents">{{ entry_list(week.starts, week, true) }}</td>
+{%-   endif %}
+{%-   if has_assessments %}
+                    <td class="assessments">{{ entry_list(week.ends, week) }}</td>
+{%-   endif %}
+                  </tr>
+{%- endfor %}
+                </tbody>
+              </table>
+{%- endmacro %}
+
+{%- block main %}
+{%- set syllabus, text = it.syllabus, it.syllabus.text %}
+      {#- The letter to the students of a section, to read it and to print it (course-document.css,
+          printable.css): the outline of its course, the data and the people of the section, its
+          methodology, assessment, and schedule, and the references (syllabi/syllabus_page.py) #}
+      <main class="course_document printable">
+        <p class="page_actions">
+{{- document_macros.print_button() }}
+        </p>
+        <article>
+{%- call document_macros.document_header(_('Letter to the students'), it.institution, it.units, it.course, it.institution_logo, it.unit_logo) %}
+              <p class="section_name">{{ [_('Section %(number)s', number=it.section.padded_number()), it.section.period()]|select|join(' · ') }}</p>
+{%- endcall %}
+          <dl class="course_facts">
+{{- document_macros.course_facts(it.course, syllabus.item, text) }}
+{%- for name, value in syllabus.facts() %}
+{%-   call document_macros.fact(name) %}{{ value }}{% endcall %}
+{%- endfor %}
+          </dl>
+{%- set contacts = syllabus.contacts() %}
+{%- if contacts %}
+{%-   call document_macros.document_section('people', _('Professors and contacts')) %}{{ contact_table(contacts) }}{% endcall %}
+{%- endif %}
+{%- if text %}
+{{- document_macros.purpose(text) }}
+{{- document_macros.topics_table(text) }}
+{%- endif %}
+{%- if syllabus.methodology %}
+{%-   call document_macros.document_section('methodology', _('Methodology')) %}{{ syllabus.methodology }}{% endcall %}
+{%- endif %}
+{%- set parts = syllabus.assessment() %}
+{%- if parts %}
+{%-   call document_macros.document_section('assessment', _('Assessment')) %}{{ assessment_table(parts) }}{% endcall %}
+{%- endif %}
+{%- set weeks = syllabus.weeks() %}
+{%- if weeks %}
+{%-   call document_macros.document_section('schedule', _('Schedule')) %}{{ week_table(weeks) }}{% endcall %}
+{%- endif %}
+{{- document_macros.reference_list(syllabus.references, text.lang if text and not syllabus.has_own_references else '') }}
+        </article>
+      </main>
+{%- endblock %}
+{%- block scripts %}
+  {{ super() }}
+    <script src="/js/print-button.js" type="module" async></script>
+{%- endblock %}

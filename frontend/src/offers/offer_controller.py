@@ -30,6 +30,7 @@ from offers.plan_offer import (MAX_OFFER_SECTIONS, MAX_OFFERS, OFFER_STATES, Pla
 from offers.professor_search import professor_view
 from offers.week_schedule import week_schedule
 from outlines.course_outline import term_day
+from syllabi.syllabus_reader import SyllabusReader
 from units.unit_change import changed_values, find_for_change, refuse, refuse_form
 from units.unit_viewer import UnitViewer
 
@@ -114,6 +115,9 @@ def offer_view(offer: PlanOffer, viewer: UnitViewer) -> dict:
                 view['coordinators'][offered.course.id] = offered.coordinator
             view['professors'].update({ section.id: [link for link in section.professor_links
                 if sees_all or link.user.has_public_name()] for section in offered.sections })
+    # The sections whose letters to the students they open, by their ids
+    view['letters'] = SyllabusReader().readable([section for offered in view['offered'].values()
+        for section in offered.sections])
     view.update(days=day_names(), schedule=week_schedule(curriculum,
         list(view['offered'].values()), view['professors']))
     return view

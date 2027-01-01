@@ -67,7 +67,7 @@ def sections() -> list:
 
 def rows(page: str) -> list:
     """ Return the texts of the cells of the sections of an offer, in a page or fragment """
-    return [[re.sub(r'\s+', ' ', html.unescape(re.sub('<[^>]*>', '', cell))).strip()
+    return [[re.sub(r'\s+', ' ', support.cell_text(cell))
         for cell in re.findall(r'<td[^>]*>(.*?)</td>', row, re.DOTALL)[:5]]
         for row in re.findall(r'<tr class="?offered_section\b.*?</tr>', page, re.DOTALL)]
 

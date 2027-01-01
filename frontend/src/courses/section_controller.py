@@ -38,6 +38,8 @@ from courses.section_team import SectionTeam
 from courses.signature_sheet import SignatureForm, least_count
 from db import db
 from students.admission import Admission
+from syllabi.syllabus_form import SyllabusForm
+from syllabi.syllabus_page import Syllabus
 from users import MAX_PASSWORD_LENGTH, LoginAttempt, User, has_role
 
 def taken_name_error(name: str, ref: str) -> str | None:
@@ -304,22 +306,24 @@ class SectionController:
         """ Show the page of the section: the progress of its students in its exercises, in its
         concepts, and in its other tasks, the students themselves (Students), the form of the
         section (Settings), and the form of its assessment schemes (Assessment), each one in a tab.
-        The given tab (students, settings, or assessment) is selected after the professor sent its
-        form, which comes in the other arguments, e.g. with errors, in the place of a new one: the
-        students (roster), the assessment, or the office hours of the settings (office_form).
+        The given tab (students, settings, assessment, or letter) is selected after the professor
+        sent its form, which comes in the other arguments, e.g. with errors, in the place of a new
+        one: the students (roster), the assessment, the office hours of the settings (office_form),
+        or the texts of the letter to the students (syllabus_form).
         The form has the password of the section, whatever the tab, so the browser does not store
-        the page. Who coordinates its course without teaching it gets only the last two ones
+        the page. Who coordinates its course without teaching it gets only the last three ones
         (coordinator_page()) """
         name = section.course_name
         assessment = sent.get('assessment') or assessment_form(SchemeOwner(form.team), sent=False)
         if not form.team.teaches:
-            return coordinator_page(form, assessment, tab)
+            return coordinator_page(form, assessment, tab, syllabus_form=sent.get('syllabus_form'))
         course = CourseController.section_course(section)
         roster, progress = sent.get('roster') or SectionRoster(section), section_progress(section)
         viewer, office_link = CourseViewer(name), section.professor_link(User.logged_id())
         return flask.render_template('section.html', it={
             **team_values(form, viewer.taught),
             **assessment_values(assessment),
+            **syllabus_values(form.team, sent.get('syllabus_form')),
             # The version of the course of the section for the header of its page, None if it
             # cannot be loaded, with the average of the grades of its students
             'header_course': course,
@@ -348,8 +352,8 @@ class SectionController:
             'selected_tab': tab or first_tab(form.team, progress),
         }), 200, NO_STORE
 
-def coordinator_page(form: SectionForm, assessment: AssessmentForm, tab: str | None,
-        shows_grades: bool = False):
+def coordinator_page(form: SectionForm, assessment: AssessmentForm, tab: str | None, *,
+        shows_grades: bool = False, syllabus_form: SyllabusForm = None):
     """ Show the page of a section to who coordinates its course without teaching it: its settings
     and its assessment, which are the ones of every section of the team, without its students nor
     their grades, unless they may see them and asked for it (SectionController.show_grades()), and
@@ -364,12 +368,22 @@ def coordinator_page(form: SectionForm, assessment: AssessmentForm, tab: str | N
     return flask.render_template('section.html', it={
         **team_values(form, viewer.taught),
         **assessment_values(assessment),
+        **syllabus_values(form.team, syllabus_form),
         'sees_course': sees_course,
         # Whether the page has the tabs with the grades, and their tables
         'shows_progress': shows_grades,
         'progress': progress,
         'selected_tab': tab or 'settings',
     }), 200, NO_STORE
+
+def syllabus_values(team: SectionTeam, form: SyllabusForm | None) -> dict:
+    """ Return the values of the Letter tab of the page of a section, with the form that the user
+    sent, or else a new one """
+    return {
+        'syllabus_form': form or SyllabusForm.of_team(team),
+        # What the letter lacks, for who may write it
+        'syllabus_lacks': Syllabus(team.section, True).lacks(),
+    }
 
 def assessment_values(assessment: AssessmentForm) -> dict:
     """ Return the values of the Assessment tab of the page of a section """
@@ -439,6 +453,8 @@ def team_values(form: SectionForm, taught: list) -> dict:
             name=section.course_name),
         'section': section,
         'section_code': section_code(section),
+        # Everybody who opens this page sees the letter to the students, which the header links
+        'reads_letter': True,
         'team': form.team,
         # The numbers of all the sections that share the settings, and the ones that show another
         # repo, for the notes of the settings

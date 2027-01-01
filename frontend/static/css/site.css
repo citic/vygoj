@@ -473,6 +473,14 @@ details:not([open]) > summary > :is(h2, h3, h4, h5, h6)::before {
   display: none;
 }
 
+/* The icon that opens the letter to the students of a section (letter_link of macros.html), beside
+   its number in the tables of sections */
+.letter_link.symbol {
+  font-size: 1.25em;
+  line-height: 1;
+  vertical-align: -0.2em;
+}
+
 /* Search above a list or a data table (macros.html): the rows per page of a table at the start,
    and the filter at the end, a rounded field with a magnifier inside, whose border and magnifier
    take the color of the site while it has the focus, on a line that wraps on narrow screens. A

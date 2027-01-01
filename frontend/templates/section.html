@@ -284,12 +284,13 @@
           components of its assessment scheme (only when it has some), without the first two in a
           section without a repo, the students themselves, whom
           the professor adds and withdraws (Students, section_students.html), the form of the
-          section (Settings), and the form of its assessment schemes (Assessment,
-          section_assessment.html), each one in a tab. The server selects the first tab, or the
-          settings that the professor has not saved yet, or the tab of a form after it was sent, and section-page.js the one of the URL, e.g.
-          /section/5#settings from the Edit icon of the home page, #assessment, or #concepts and
-          #others from the page of a student. Who coordinates the course of the section without
-          teaching it only gets the last two tabs, and the first three ones in the page of its
+          section (Settings), the form of its assessment schemes (Assessment,
+          section_assessment.html), and the texts of the letter to its students (Letter,
+          section_syllabus.html), each one in a tab. The server selects the first tab, or the
+          settings that the professor has not saved yet, or the tab of a form after it was sent,
+          and section-page.js the one of the URL, e.g. /section/5#settings from the Edit icon of
+          the home page, #assessment, or #concepts and #others from the page of a student. Who
+          coordinates the course of the section without teaching it only gets the last three tabs, and the first three ones in the page of its
           grades, if they may see them (coordinator_page() of section_controller.py) #}
       <main class="section_page">
         {#- The header of the course page, with the average of the students of the section instead of
@@ -342,6 +343,7 @@
 {%- endif %}
             <button type="button" id="settings_tab" role="tab" aria-controls="settings" aria-selected="{{ 'true' if it.selected_tab == 'settings' else 'false' }}">{{ _('Settings') }}</button>
             <button type="button" id="assessment_tab" role="tab" aria-controls="assessment" aria-selected="{{ 'true' if it.selected_tab == 'assessment' else 'false' }}">{{ _('Assessment') }}</button>
+            <button type="button" id="letter_tab" role="tab" aria-controls="letter" aria-selected="{{ 'true' if it.selected_tab == 'letter' else 'false' }}" title="{{ _('Letter to the students') }}">{{ _('Letter') }}</button>
           </div>
 {%- if it.shows_progress and it.section.course %}
           <section id="exercises" class="student_progress" role="tabpanel" aria-labelledby="exercises_tab"{% if it.selected_tab != 'exercises' %} hidden{% endif %}>
@@ -372,6 +374,9 @@
           </section>
           <section id="assessment" class="section_form" role="tabpanel" aria-labelledby="assessment_tab"{% if it.selected_tab != 'assessment' %} hidden{% endif %}>
 {% include 'section_assessment.html' %}
+          </section>
+          <section id="letter" class="section_form" role="tabpanel" aria-labelledby="letter_tab"{% if it.selected_tab != 'letter' %} hidden{% endif %}>
+{% include 'section_syllabus.html' %}
           </section>
         </tab-control>
       </main>
