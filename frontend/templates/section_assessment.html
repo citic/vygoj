@@ -16,9 +16,12 @@
     each added component is the score of each task (a component of tasks) or a nested scheme,
     whose number of tasks is the one of its tree; Create a scheme adds a new nested scheme at the
     end. The schemes that the professor may not change here (SchemeOwner.may_change()) are read
-    only, with Copy, which makes an editable copy. The title of each fieldset, the type and the name of its scheme,
-    rubric, or scale, collapses it (fieldset_legend of macros.html); the ones of the rubric and
-    the scale of VygOJ come collapsed. In a course with concepts, their breakdown is the rubric that
+    only, with Copy, which makes an editable copy. The coordinator chooses which of the added
+    components of the scheme of the sections are in the team, and the professors of a section may
+    take the breakdown of the other ones for it, or give it back, with the buttons above the form
+    (open_components(), courses/component_change.py), and change it in its fieldset. The title of
+    each fieldset, the type and the name of its scheme, rubric, or scale, collapses it
+    (fieldset_legend of macros.html); the ones of the rubric and the scale of VygOJ come collapsed. In a course with concepts, their breakdown is the rubric that
     assesses them, the one of VygOJ or another one, and the scheme of the section has the minutes
     that close an assessment. static/js/section/assessment.js adds and
     removes the rows and the new schemes (copies of the templates, with __index__ in place of the
@@ -37,7 +40,11 @@
 {%- set graded = it.scheme_fieldsets.graded %}
 {%- set items = it.scheme_fieldsets.rubrics %}
 {%- set root = fieldsets[0] %}
-{%- set may_change = it.team.may_configure %}
+{#- Who changes the scheme of the sections, and who changes that one or only the own breakdowns of
+    the section #}
+{%- set configures = it.team.may_configure %}
+{%- set may_change = form.owner.may_edit %}
+{%- set shows_team = form.owner.shows_team %}
 {%- set has_repo = form.owner.has_repo %}
 {%- set previewing = root.scheme is not none and root.scheme.id != it.section.assessment_scheme_id %}
 {%- set totals = {} %}
@@ -96,9 +103,10 @@
     concepts), named in the language of the user, with the number of its tasks in the course, or
     a component that the professor added, all of whose fields they fill: a component of tasks, or
     a component of a scheme, whose number of tasks is the one of the tree of its breakdown.
-    number is its position, from 1, without the hidden ones, and own_ref the ref of its scheme. Each field is named by the
-    header of its column #}
-{%- macro component_row(row, kind, number, own_ref) %}
+    number is its position, from 1, without the hidden ones, own_ref the ref of its scheme, and
+    is_root whether it is the one of the sections, whose added components may be out of the team.
+    Each field is named by the header of its column #}
+{%- macro component_row(row, kind, number, own_ref, is_root) %}
 {%- set added = kind in ('tasks', 'scheme') %}
 {%- set count = form.counts.get(kind) %}
 {#- The grades of a component of tasks, or of the tree of the breakdown of a component of a
@@ -128,6 +136,9 @@
 {%- else %}
               <td class="breakdown"{% if kind == 'exercises' %} title="{{ _('The catalog of the course gives the exercises and what each one weighs.') }}"{% elif grades is not none %} title="{{ _('The component has graded tasks already: its breakdown cannot change.') }}" data-locked{% endif %}>
 {%- if added %}{{ breakdown_select(row, own_ref, grades is not none) }}{{ field_errors(row.breakdown) }}{% endif %}</td>
+{%- endif %}
+{%- if shows_team and is_root %}
+              <td class="in_team">{% if added %}{{ row.in_team(**{'aria-label': _('In the teaching team')}) }}{% endif %}</td>
 {%- endif %}
               <td class="description">{{ row.description(rows=1, maxlength=1000, **{'aria-label': _('Description'), 'aria-invalid': 'true' if row.description.errors else false}) }}{{ field_errors(row.description) }}</td>
               <td class="weight">{{ row.weight(min=0, max=100, step=1, inputmode='numeric', required=True, **{'aria-label': _('Weight'), 'aria-invalid': 'true' if row.weight.errors else false}) }} <span class="unit">%</span>{{ field_errors(row.weight) }}</td>
@@ -167,8 +178,8 @@
 {%- set hint = _('Optional. With a name, other sections may use the scheme.') %}
 {#- The components of the catalog, in a section without a repo #}
 {%- set hidden = entries[:2]|rejectattr('form.weight.data')|list|length if is_root and not has_repo else 0 %}
-          <fieldset class="scheme{% if is_root %} components{% endif %}" data-ref="{{ fieldset.ref }}" data-depth="{{ fieldset.depth }}"{% if not fieldset.editable %} disabled{% endif %}>
-{{- item_legend(fieldset, 'scheme', none if fieldset.editable else _('Make a copy of the scheme, which you may change'), _('Remove the scheme') if not is_root and fieldset.scheme is none else none, _('Assessment components') if is_root else none) }}
+          <fieldset class="scheme{% if is_root %} components{% endif %}" data-ref="{{ fieldset.ref }}" data-depth="{{ fieldset.depth }}"{% if fieldset.own_title %} data-own-title="{{ fieldset.own_title }}"{% endif %}{% if not fieldset.editable %} disabled{% endif %}>
+{{- item_legend(fieldset, 'scheme', none if fieldset.editable or is_root and not configures else _('Make a copy of the scheme, which you may change'), _('Remove the scheme') if not is_root and fieldset.scheme is none else none, _('Assessment components') if is_root else none) }}
 {%- if fieldset.owner is not none %}
             <p class="owner_note">{{ _('Read only: it is the scheme of %(section)s. Copy it to change it.', section=fieldset.owner) if fieldset.owner else _('Read only: the section of this scheme was deleted. Copy it to change it.') }}</p>
 {%- endif %}
@@ -202,6 +213,9 @@
                     <th scope="col" class="counted" title="{{ _('Only the best tasks of each student count; empty: all of them') }}">{{ _('Counted') }}</th>
                     <th scope="col" class="name">{{ _('Component') }}</th>
                     <th scope="col" class="breakdown" title="{{ _('How the component is graded: a score from 0 to 100 for each task, a level of a scale or a rubric for each task, or the components of another scheme') }}">{{ _('Breakdown') }}</th>
+{%- if shows_team and is_root %}
+                    <th scope="col" class="in_team" title="{{ _('Uncheck it in the components that the professors of each section may break down in their own way. Their weights stay.') }}">{{ _('In the teaching team') }}</th>
+{%- endif %}
                     <th scope="col" class="description">{{ _('Description') }}</th>
                     <th scope="col" class="weight">{{ _('Weight') }}</th>
                   </tr>
@@ -210,14 +224,14 @@
 {%- for entry in entries %}
 {%- set row = entry.form %}
 {%- set kind = ('exercises', 'concepts')[loop.index0] if is_root and loop.index0 < 2 else ('scheme' if row.breakdown.data and row.breakdown.data[0] in 'sn' else 'tasks') %}
-{{- component_row(row, kind, loop.index - hidden, fieldset.ref) }}
+{{- component_row(row, kind, loop.index - hidden, fieldset.ref, is_root) }}
 {%- endfor %}
                 </tbody>
                 <tfoot>
                   <tr>
                     <th scope="row" class="number">{{ _('Total') }}</th>
                     <td class="task_count"><output class="task_total"></output></td>
-                    <td class="errors" colspan="4">
+                    <td class="errors" colspan="{{ 5 if shows_team and is_root else 4 }}">
 {%- for error in fields.form_errors %}
                       <small class="field_error">{{ error }}</small>
 {%- endfor %}</td>
@@ -413,18 +427,51 @@
 {%-   if it.to_move.count and not previewing %}
           <p class="other_assessments">{{ ngettext('Section %(numbers)s still has its own assessment. When you apply this one, it replaces it, unless the section would lose grades.', 'Sections %(numbers)s still have other assessments. When you apply this one, it replaces them, unless some section would lose grades.', it.to_move.count, numbers=it.to_move.numbers) }}</p>
 {%-   endif %}
+{%-   for name, numbers in it.own_breakdowns.items() %}
+          <p class="own_breakdowns">{{ _('Sections with their own breakdown of %(name)s: %(numbers)s. When you put it in the team again, yours replaces them, unless some section would lose grades.', name=name, numbers=numbers) }}</p>
+{%-   endfor %}
 {%-   if it.self_taught.count %}
           <p class="self_taught">{{ ngettext('Section %(numbers)s has no professor, so nobody assesses its concepts nor grades its tasks: its students only get a grade from the exercises.', 'Sections %(numbers)s have no professor, so nobody assesses their concepts nor grades their tasks: their students only get a grade from the exercises.', it.self_taught.count, numbers=it.self_taught.numbers) }}</p>
 {%-   endif %}
         </div>
 {%- elif team.coordinator %}
         <div class="team_note">
-          <p>{{ _('%(coordinator)s coordinates %(name)s in %(period)s, and only they change the assessment of its sections: ask them for any change.', coordinator=team.coordinator.fullname or team.coordinator.username, name=it.course_name, period=it.section.team_period()) }}</p>
+{%-   set coordinator = team.coordinator.fullname or team.coordinator.username %}
+{%-   if it.open_components %}
+          <p>{{ _('%(coordinator)s coordinates %(name)s in %(period)s, and only they change the assessment of its sections, but for the components that they left to each one.', coordinator=coordinator, name=it.course_name, period=it.section.team_period()) }}</p>
+{%-   else %}
+          <p>{{ _('%(coordinator)s coordinates %(name)s in %(period)s, and only they change the assessment of its sections: ask them for any change.', coordinator=coordinator, name=it.course_name, period=it.section.team_period()) }}</p>
+{%-   endif %}
         </div>
 {%- endif %}
 {%- endmacro %}
 
+{#- The components out of the team, for the professors of the section, who may take the breakdown of
+    each one for it, or have the one of the team again. Each button is a form, which sends nothing
+    of the form of the schemes #}
+{%- macro open_components(components) %}
+        <ul class="open_components">
+{%- for component in components %}
+          <li>
+            <form method="post" class="breakdown_change" action="{{ url_for('return_breakdown' if component.is_own else 'take_breakdown', section_id=it.section.id, component_id=component.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{%-   if component.is_own %}
+              <p>{{ _('This section has its own breakdown of %(name)s (%(weight)d%%), which you change below.', name=component.name, weight=component.weight) }}</p>
+              <button type="submit" class="small outline neutral" data-confirm="{{ _('Use the breakdown of the team for %(name)s? The one of this section is deleted. Its grades go to the components with the same names.', name=component.name) }}">{{ _('Use the one of the team') }}</button>
+{%-   else %}
+              <p>{{ _('%(name)s (%(weight)d%%) is out of the team: you may break it down in another way in this section.', name=component.name, weight=component.weight) }}</p>
+              <button type="submit" class="small outline confirm">{{ _('Change it in this section') }}</button>
+{%-   endif %}
+            </form>
+          </li>
+{%- endfor %}
+        </ul>
+{%- endmacro %}
+
 {{- assessment_note(it.team) }}
+{%- if it.open_components and not previewing %}
+{{- open_components(it.open_components) }}
+{%- endif %}
 {%- if it.scheme_choices or previewing %}
         <form method="get" id="scheme_choice" class="scheme_choice" action="{{ url_for('get_section', section_id=it.section.id, _anchor='assessment') }}">
           <fieldset class="scheme_choice">
@@ -457,7 +504,7 @@
           </fieldset>
         </form>
 {%- endif %}
-        <form method="post" id="assessment_form" class="assessment_form"{% if it.to_move.count and may_change and not previewing %} data-unapplied{% endif %} action="{{ url_for('apply_assessment', section_id=it.section.id, _anchor='assessment') }}" data-max-components="{{ form.components.max_entries }}" data-max-breakdowns="{{ form.breakdowns.max_entries }}" data-max-rubrics="{{ form.rubrics.max_entries }}" data-max-scales="{{ form.scales.max_entries }}" data-max-criteria="{{ items.max_criteria }}" data-max-levels="{{ items.max_levels }}" data-name-url="{{ url_for('check_scheme_name', section_id=it.section.id) }}" data-section="{{ it.section.id }}">
+        <form method="post" id="assessment_form" class="assessment_form"{% if it.to_move.count and configures and not previewing %} data-unapplied{% endif %} action="{{ url_for('apply_assessment', section_id=it.section.id, _anchor='assessment') }}" data-max-components="{{ form.components.max_entries }}" data-max-breakdowns="{{ form.breakdowns.max_entries }}" data-max-rubrics="{{ form.rubrics.max_entries }}" data-max-scales="{{ form.scales.max_entries }}" data-max-criteria="{{ items.max_criteria }}" data-max-levels="{{ items.max_levels }}" data-name-url="{{ url_for('check_scheme_name', section_id=it.section.id) }}" data-section="{{ it.section.id }}">
           {#- The form of the section has the token too, with the id of WTForms #}
           {{ form.csrf_token(id='assessment_csrf_token') }}
 {%- if previewing %}
@@ -473,7 +520,7 @@
 {{- scale_fieldset(fieldset) }}
 {%- endfor %}
           <template id="component_template">
-{{- component_row(form.blank_row(), 'tasks', '', '') }}
+{{- component_row(form.blank_row(), 'tasks', '', '', true) }}
           </template>
           <template id="breakdown_template">
 {{- scheme_fieldset({'fields': form.blank_breakdown(), 'ref': '', 'scheme': none, 'editable': true, 'depth': 1, 'title': _('New scheme'), 'parents': [], 'users': [], 'owner': none}) }}

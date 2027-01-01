@@ -21,6 +21,7 @@ from browser_storage import storage_owner
 from content.media_urls import check_config as check_media_config, csp_sources
 from courses import home_page
 from courses.assistant_controller import AssistantController
+from courses.component_change import change_breakdown
 from courses.course_controller import CourseController
 from courses.course_section import DURATIONS, MODALITIES, version_args, with_version
 from courses.deadline_controller import DeadlineController
@@ -364,6 +365,18 @@ def apply_assessment(section_id):
 def use_assessment_scheme(section_id):
     """ The professor of a section makes it use another assessment scheme with a name """
     return SectionController.use_scheme(section_id)
+
+@app.route('/section/<int:section_id>/assessment/component/<int:component_id>/own',
+    methods=['POST'])
+def take_breakdown(section_id, component_id):
+    """ A professor of a section breaks down a component of its team in its own way """
+    return change_breakdown(section_id, component_id, is_own=True)
+
+@app.route('/section/<int:section_id>/assessment/component/<int:component_id>/team',
+    methods=['POST'])
+def return_breakdown(section_id, component_id):
+    """ A professor of a section takes again the breakdown that its team has for a component """
+    return change_breakdown(section_id, component_id, is_own=False)
 
 @app.route('/section/<int:section_id>/assessment/name')
 def check_scheme_name(section_id):

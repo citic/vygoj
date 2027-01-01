@@ -435,6 +435,27 @@
     }
   }
 
+  /* The components that the section may break down in its own way, each one with its button */
+  & .open_components {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0 0 1rem;
+    padding: 0;
+    list-style: none;
+
+    & .breakdown_change {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.25rem 1rem;
+    }
+
+    & p,
+    & button {
+      margin: 0;
+    }
+  }
+
   & .check {
     display: flex;
     align-items: center;
@@ -2614,6 +2635,17 @@
     & .number {
       width: 1%;
       white-space: nowrap;
+    }
+
+    /* The box of a component that is in the team, in the middle of a column as narrow as its
+       header, which may take two lines. It starts as low as the texts of the fields */
+    & .in_team {
+      width: 1%;
+      text-align: center;
+    }
+
+    & tbody > tr > td.in_team {
+      padding-top: calc(0.375rem + 8px);
     }
 
     & .number :is(.duplicate, .add, .remove) {

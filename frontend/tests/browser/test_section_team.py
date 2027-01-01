@@ -3,7 +3,7 @@ who coordinates the course changes them once for all the sections, from the page
 not teach, the professor of a section only reads them, but its password, and the pages fit in the
 width of a phone """
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Locator, Page, expect
 
 import conftest
 import support
@@ -139,6 +139,72 @@ def test_assessment(page: Page, people):
     expect(form.locator('tfoot .task_total')).to_have_text('4')
     expect(form.locator('.components_table button:visible, .copy:visible, .actions')) \
         .to_have_count(0)
+
+def fill_component(row: Locator, name: str, task_count: int, weight: int):
+    """ Write a component of tasks in its row of the table of a scheme """
+    row.locator('.name input').fill(name)
+    row.locator('.task_count input').fill(str(task_count))
+    row.locator('.weight input').fill(str(weight))
+
+def leave_quizzes_out(page: Page):
+    """ The coordinator applies an assessment with exams and quizzes, and leaves the quizzes to the
+    professors of each section, in the page of the section 1 """
+    page.goto('/section/1#assessment')
+    form, apply = page.locator('#assessment_form'), page.locator('#assessment_form .actions input')
+    rows = form.locator('fieldset.components tbody tr:visible')
+    form.locator('.add_component').click()
+    fill_component(rows.first, 'Exams', 2, 70)
+    rows.first.locator('.add').click()
+    fill_component(rows.nth(1), 'Quizzes', 5, 30)
+    boxes = rows.locator('.in_team input')
+    expect(boxes).to_have_count(2)
+    expect(boxes.nth(1)).to_be_checked()
+    boxes.nth(1).uncheck()
+    # The first question is cancelled (answer_confirmations())
+    apply.click()
+    apply.click()
+    expect(page.locator(MESSAGES)).to_contain_text('Assessment of sections 001, 002, 003 of')
+    expect(boxes.first).to_be_checked()
+    expect(boxes.nth(1)).not_to_be_checked()
+    expect(apply).to_be_disabled()
+
+def test_component_out_of_the_team(page: Page, people):
+    """ The coordinator unchecks the box of a component, and the professor of a section breaks it
+    down in its own way, in a scheme whose components have no box, and later goes back to the one
+    of the team, after a question """
+    questions = answer_confirmations(page)
+    log_in(page, people['prof'])
+    leave_quizzes_out(page)
+    page.context.clear_cookies()
+    log_in(page, people['ann'])
+    page.goto('/section/1#assessment')
+    form, apply = page.locator('#assessment_form'), page.locator('#assessment_form .actions input')
+    change = page.locator('.open_components .breakdown_change')
+    expect(change).to_have_count(1)
+    expect(change).to_contain_text('Quizzes (30%) is out of the team')
+    expect(apply).to_have_count(0)
+    change.get_by_role('button', name='Change it in this section').click()
+    expect(page.locator(MESSAGES)).to_contain_text('has its own breakdown of Quizzes now')
+    own = form.locator('fieldset.scheme:not(.components)')
+    rows = own.locator('tbody tr')
+    expect(page.locator('#components-3-weight')).to_be_disabled()
+    expect(apply).to_be_disabled()
+    rows.first.locator('.add').click()
+    fill_component(rows.nth(1), 'Reading', 4, 40)
+    expect(own.locator('.in_team')).to_have_count(0)
+    expect(apply).to_be_disabled()
+    rows.first.locator('.weight input').fill('60')
+    # The tasks of the component in the scheme of the sections are the ones of its breakdown
+    expect(form.locator('tr:has(#components-3-name) .task_total')).to_have_text('9')
+    expect(own.locator('legend .title')).to_have_text('Scheme of Quizzes in section 001')
+    apply.click()
+    expect(page.locator(MESSAGES)).to_contain_text('Assessment of section 001 of')
+    expect(rows).to_have_count(2)
+    change.get_by_role('button', name='Use the one of the team').click()
+    expect(page.locator(MESSAGES)).to_contain_text('has the breakdown of the team for Quizzes')
+    assert 'Use the breakdown of the team for Quizzes?' in questions[-1]
+    expect(own).to_have_count(0)
+    expect(page.locator('#components-3-task_count')).to_have_value('5')
 
 @pytest.mark.browser_errors
 def test_section_out_of_the_team(page: Page, people, admin, course_repo):

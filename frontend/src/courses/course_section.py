@@ -31,6 +31,7 @@ from courses.class_list import MAX_CODE_LENGTH, MAX_TYPE_LENGTH
 from courses.offered_section import OfferedInTerm, SectionProfessor, assigned_ids
 from courses.repo_course import RepoCourse, is_course_name, now
 from courses.section_audience import REGULAR
+from courses.section_breakdown import SectionBreakdown
 from courses.section_calendar import today
 from courses.section_grade import NO_WEIGHTS
 from courses.section_period import SectionPeriod, period_name
@@ -158,6 +159,10 @@ class CourseSection(SectionPeriod, OfferedByUnits, OfferedInTerm, db.Model):
         nullable=False)
     course = db.relationship('RepoCourse', back_populates='sections')
     assessment_scheme = db.relationship(AssessmentScheme, foreign_keys=[assessment_scheme_id])
+    # Its own breakdowns of components of that scheme, which is the one of its team. Read the scheme
+    # that grades its students with section_scheme() of courses/section_breakdown.py
+    breakdowns = db.relationship(SectionBreakdown, cascade='all, delete-orphan',
+        passive_deletes=True)
 
     def __init__(self, **kwargs):
         """ A section with the given values, and an assessment scheme of its own with the defaults

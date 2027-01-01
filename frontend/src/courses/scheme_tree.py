@@ -8,7 +8,9 @@ MAX_BREAKDOWNS nested schemes in the tree of a section, and no graded task out o
 section that has its grades (lost_grades()). It also finds the sections that use some schemes
 (sections_using()), the schemes with a name that a professor may choose (available_schemes()),
 and the names that other schemes have (name_taken()), and deletes the schemes without name that
-a change left unused (remove_unused()). courses/scheme_owner.py tells who changes a scheme. See
+a change left unused (remove_unused()). The tree of a section has its own breakdowns
+(courses/section_breakdown.py) in place of the ones of its team. courses/scheme_owner.py tells who
+changes a scheme. See
 "Assessment schemes" in design/readme.adoc """
 
 from flask_babel import gettext
@@ -16,6 +18,7 @@ from flask_babel import gettext
 from courses.assessment_scheme import (MAX_BREAKDOWNS, MAX_DEPTH, SCHEME, TASKS,
     AssessmentComponent, AssessmentScheme)
 from courses.course_section import CourseSection, section_code, taught_ids
+from courses.section_breakdown import SectionBreakdown, own_breakdowns, section_scheme
 from courses.task_grade import TaskGrade
 from db import db
 from offers.teaching_team import TeachingTeam
@@ -23,9 +26,8 @@ from offers.teaching_team import TeachingTeam
 # Most schemes with a name in the lists of the page of a section
 MAX_LISTED = 200
 
-def sections_using(scheme_ids) -> list:
-    """ Return the sections whose tree of schemes has some of the schemes of the given ids, in
-    the order of their ids: the ones whose scheme is one of them, or has one of them nested """
+def ids_above(scheme_ids) -> set:
+    """ Return the given ids of schemes with the ones of the schemes that have them nested """
     found = set(scheme_ids)
     parents = set(found)
     # The stored trees nest at most MAX_DEPTH levels, so a scheme has as many levels of parents
@@ -35,8 +37,23 @@ def sections_using(scheme_ids) -> list:
         if not parents:
             break
         found |= parents
-    return db.session.scalars(db.select(CourseSection).where(
-        CourseSection.assessment_scheme_id.in_(found)).order_by(CourseSection.id)).all()
+    return found
+
+def sections_using(scheme_ids) -> list:
+    """ Return the sections whose tree of schemes has some of the schemes of the given ids, in
+    the order of their ids: the ones whose scheme, or one of their own breakdowns, is one of them,
+    or has one of them nested """
+    found = ids_above(scheme_ids)
+    return db.session.scalars(db.select(CourseSection).where(db.or_(
+        CourseSection.assessment_scheme_id.in_(found),
+        CourseSection.breakdowns.any(SectionBreakdown.scheme_id.in_(found))))
+        .order_by(CourseSection.id)).all()
+
+def sections_breaking_down(scheme_ids) -> list:
+    """ Return the sections with some of the schemes of the given ids in the tree of one of their
+    own breakdowns, in the order of their ids """
+    return db.session.scalars(db.select(CourseSection).where(CourseSection.breakdowns.any(
+        SectionBreakdown.scheme_id.in_(ids_above(scheme_ids)))).order_by(CourseSection.id)).all()
 
 def section_label(section: CourseSection) -> str:
     """ Return the course and number of the section, as the pages name it to its professor """
@@ -64,9 +81,9 @@ def available_schemes(section: CourseSection, user_id: int, nested: bool) -> lis
 def choosable_trees(section: CourseSection, shown: AssessmentScheme | None,
         user_id: int) -> list:
     """ Return the schemes whose trees the form of the schemes of the section may choose from: the
-    scheme of the section, and the given one that its page showed, if the professor of the given
-    id may choose it for the section (available_schemes()) """
-    trees = [section.assessment_scheme]
+    scheme of the section, its own breakdowns, and the given one that its page showed, if the
+    professor of the given id may choose it for the section (available_schemes()) """
+    trees = [section.assessment_scheme, section_scheme(section)]
     if shown is not None and shown.id != section.assessment_scheme_id and shown.id in {
             scheme.id for scheme in available_schemes(section, user_id, nested=False) }:
         trees.append(shown)
@@ -84,15 +101,15 @@ def name_taken(name: str, scheme_id: int | None = None) -> bool:
 def component_rows(scheme: AssessmentScheme) -> list:
     """ Return the components of the stored scheme as the rows of SchemeGraph """
     return [{ 'component_id': component.id, 'kind': component.kind, 'name': component.name,
-        'task_count': component.task_count, 'breakdown': component.breakdown_id }
-        for component in scheme.components]
+        'task_count': component.task_count, 'breakdown': component.breakdown_id,
+        'in_team': component.in_team } for component in scheme.components]
 
 class SchemeGraph:
     """ The schemes as a change would leave them: the rows of the components of the schemes that
     it changes or makes, and the stored ones of the others, read when they are needed. A scheme is
     a key: the id of a stored one, or the ref of a new one (e.g. 'n1'), and a row is a dict with
-    the component_id of a stored component (None for a new one), its kind, name, task_count, and
-    the key of its breakdown (None but for the components of schemes) """
+    the component_id of a stored component (None for a new one), its kind, name, task_count, the
+    key of its breakdown (None but for the components of schemes), and whether it is in_team """
 
     def __init__(self, planned: dict):
         """ The graph with the given rows of the schemes that a change changes or makes ({key:
@@ -106,6 +123,25 @@ class SchemeGraph:
             scheme = db.session.get(AssessmentScheme, key) if isinstance(key, int) else None
             self.planned[key] = component_rows(scheme) if scheme else []
         return self.planned[key]
+
+    def section_key(self, section: CourseSection, key):
+        """ Return the key of the scheme of the given key as the section sees it, with its own
+        breakdowns in the components that stay out of the team """
+        own = own_breakdowns(section)
+        if not own:
+            return key
+        own_key = (key, section.id)
+        self.planned[own_key] = [{ **row, 'kind': SCHEME, 'task_count': None,
+            'breakdown': own[row['component_id']].id }
+            if row['component_id'] in own and not row['in_team'] else row
+            for row in self.rows(key)]
+        return own_key
+
+    def section_keys(self, sections: list, key) -> list:
+        """ Return the keys of the scheme of the given key as the sections see it, each one once:
+        the one that they share, and the ones of the sections with their own breakdowns """
+        return list(dict.fromkeys([key, *(self.section_key(section, key)
+            for section in sections)]))
 
     def breakdowns(self, key) -> list:
         """ Return the keys of the breakdowns of the components of the scheme of the key """
@@ -190,13 +226,13 @@ def lost_grades(graph: SchemeGraph, roots: dict) -> list:
     graph leaves out of their trees ({section: key of its scheme after the change}), as
     [(component, section)] in the order of the sections and of the ids of the components. The
     grades of a section are only in the tree of its scheme, since no change leaves them out """
-    before = { section: section.assessment_scheme.task_components() for section in roots }
+    before = { section: section_scheme(section).task_components() for section in roots }
     graded = TaskGrade.graded_sections({ component.id for components in before.values()
         for component in components })
     lost = []
     for section, key in roots.items():
         ids = graded.get((section.course_name, section_code(section)), set())
-        kept = graph.task_components(key)
+        kept = graph.task_components(graph.section_key(section, key))
         lost += [(component, section) for component in before[section]
             if component.id in ids and component.id not in kept]
     return lost
@@ -211,18 +247,39 @@ def abandoned_condition(model, section_ids):
         db.and_(model.name.is_(None), db.or_(model.owner_team_id.is_not(None),
             model.owner_section_id.in_(section_ids))))
 
+def remove_unused_breakdowns(section_ids) -> None:
+    """ Delete the own breakdowns of the sections of the given ids for the components that are not
+    out of the team in the scheme that they use now, or that have that breakdown for the team
+    too """
+    used = db.select(AssessmentComponent.id).join(CourseSection,
+        CourseSection.assessment_scheme_id == AssessmentComponent.scheme_id).where(
+        CourseSection.id == SectionBreakdown.section_id,
+        AssessmentComponent.id == SectionBreakdown.component_id,
+        AssessmentComponent.in_team.is_(False),
+        AssessmentComponent.breakdown_id.is_distinct_from(SectionBreakdown.scheme_id))
+    changed = db.session.scalars(db.delete(SectionBreakdown).where(
+        SectionBreakdown.section_id.in_(section_ids), ~used.exists())
+        .returning(SectionBreakdown.section_id),
+        execution_options={ 'synchronize_session': False }).all()
+    for section_id in set(changed):
+        db.session.expire(db.session.get(CourseSection, section_id), ['breakdowns'])
+
 def remove_unused(section_ids=()) -> None:
     """ Delete the schemes that neither a section nor a component uses anymore, after a change of
     the ones of the sections of the given ids, or after the deletion of a section
     (abandoned_condition()): their tasks have no grades. A deleted scheme may leave its nested ones
     unused, so it repeats for each level """
+    if section_ids:
+        remove_unused_breakdowns(section_ids)
     used_by_sections = db.select(CourseSection.assessment_scheme_id)
+    used_by_breakdowns = db.select(SectionBreakdown.scheme_id)
     used_by_components = db.select(AssessmentComponent.breakdown_id).where(
         AssessmentComponent.breakdown_id.is_not(None))
     for _ in range(MAX_DEPTH + 1):
         unused = db.session.scalars(db.select(AssessmentScheme).where(
             abandoned_condition(AssessmentScheme, section_ids),
             AssessmentScheme.id.not_in(used_by_sections),
+            AssessmentScheme.id.not_in(used_by_breakdowns),
             AssessmentScheme.id.not_in(used_by_components))).all()
         if not unused:
             break

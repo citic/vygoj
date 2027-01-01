@@ -267,7 +267,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     number of tasks and how many count, graded with a score each, with a scale of levels
     (`scale_id`), or with a rubric (`rubric_id`, `rubric.py`), whose grades are in `task_grade.py`,
     and components of a scheme, broken down by a nested scheme, `breakdown_id`);
-    `walk()` gives the schemes of its tree, at most `MAX_DEPTH` levels; grades and achievements
+    `walk()` gives the schemes of its tree, at most `MAX_DEPTH` levels. What only reads a scheme is
+    in its base class, `SchemeTree`, as the scheme of a section with its own breakdowns
+    (`section_breakdown.py`); grades and achievements
     are computed from it each time, so a change applies to every section that uses it at once
     (#229, see "Assessment schemes" in `design/readme.adoc`).
   - `scheme_owner.py`: `SchemeOwner`, who makes and changes the schemes, rubrics, and scales of a
@@ -345,6 +347,14 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     scales that the section shared, and `move_grades()`, which gives the grades of its tasks to
     other components: a new table with ids of components goes there too, and log the ids
     (`moved_components`), which `make activity` needs (see "Sections out of the team" in
+    `design/readme.adoc`).
+  - `section_breakdown.py`: `SectionBreakdown` (`section_breakdowns` table), how a section breaks
+    down a component that who coordinates its course left out of the team (`in_team` of
+    `assessment_components`, #255), and `section_scheme()`, the scheme of a section with its own
+    breakdowns: read the scheme that grades the students with it, never from
+    `section.assessment_scheme`, which has the ones of the team. `component_change.py`:
+    `change_breakdown()`, the professor who takes the breakdown of a component for their section,
+    with its grades, or uses the one of the team again (see "Components out of the team" in
     `design/readme.adoc`).
   - `section_form.py`: `SectionForm`, the form of the settings of a section (`of_team()`), only what
     its professors decide (`SETTINGS`), with the fields that the logged user cannot change read

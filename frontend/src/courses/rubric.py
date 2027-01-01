@@ -402,16 +402,18 @@ def item_name_taken(model, name: str, item_id: int | None = None) -> bool:
     return db.session.scalars(query.limit(1)).first() is not None
 
 def sections_using_items(rubric_ids, scale_ids=()) -> list:
-    """ Return the sections whose tree of schemes has a component graded with some of the rubrics
-    of the given ids, or with some of the scales of the given ids, directly or in a criterion of
-    its rubric """
+    """ Return the sections whose tree of schemes has a component graded with some of the rubrics or
+    scales of the given ids (schemes_with_items()) """
+    return sections_using(schemes_with_items(rubric_ids, scale_ids))
+
+def schemes_with_items(rubric_ids, scale_ids=()) -> set:
+    """ Return the ids of the schemes with a component graded with some of the rubrics of the given
+    ids, or with some of the scales of the given ids, directly or in a criterion of its rubric """
     rubric_ids = set(rubric_ids) | rubric_ids_of_scales(scale_ids)
     conditions = [column.in_(ids) for column, ids in ((AssessmentComponent.rubric_id, rubric_ids),
         (AssessmentComponent.scale_id, set(scale_ids))) if ids]
-    if not conditions:
-        return []
-    return sections_using(set(db.session.scalars(db.select(AssessmentComponent.scheme_id).where(
-        db.or_(*conditions)))))
+    return set(db.session.scalars(db.select(AssessmentComponent.scheme_id).where(
+        db.or_(*conditions)))) if conditions else set()
 
 def rubric_ids_of_scales(scale_ids) -> set:
     """ Return the ids of the rubrics that have a criterion with some of the scales of the given

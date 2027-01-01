@@ -15,7 +15,9 @@
 // section, which takes their place in the components that the professor may change. In a section
 // whose course somebody coordinates (#176), its professors only read the form, which has no Apply,
 // and the coordinator may apply it unchanged while other sections have another assessment
-// (data-unapplied). The name of a
+// (data-unapplied). The components that the coordinator left out of the team (the box of their
+// rows in the scheme of the sections) may have another breakdown in the section, editable for its
+// professors, whose title comes from the server (data-own-title). The name of a
 // scheme, rubric, or scale is checked while the professor types it (data-name-url). The total row
 // of each scheme sums its tasks and its weights, which are invalid while they do not sum 100, a
 // component counts at most its tasks, and one without tasks weighs nothing. The breakdown of the
@@ -177,6 +179,10 @@ class AssessmentFormManager {
     const added = copyOf(this.rowTemplate);
     added.querySelector(`td.breakdown option[value="${CSS.escape(fieldset.dataset.ref)}"]`)
       ?.remove();
+    // Only the components of the scheme of the sections may be out of the team
+    if (!fieldset.classList.contains('components')) {
+      added.querySelector('td.in_team')?.remove();
+    }
     row.after(added);
     this.renumber();
     added.querySelector('.name input').focus();
@@ -184,8 +190,8 @@ class AssessmentFormManager {
   }
 
   // Adds a copy of the component below its row, a new one with its number of tasks, the ones that
-  // count, its breakdown, and its weight, but without its name and description. A scheme breaks
-  // down only one component, so the copy of its component takes only the weight
+  // count, its breakdown, its weight, and its box, but without its name and description. A scheme
+  // breaks down only one component, so the copy of its component takes only the weight and the box
   duplicateRow(fieldset, row) {
     const added = this.addRow(fieldset, row);
     if (!added) {
@@ -196,6 +202,10 @@ class AssessmentFormManager {
     cells.map((name) => `td.${name} :is(input, select)`).forEach((selector) => {
       added.querySelector(selector).value = row.querySelector(selector).value;
     });
+    const box = added.querySelector('td.in_team input');
+    if (box) {
+      box.checked = row.querySelector('td.in_team input').checked;
+    }
     this.updateLabels();
   }
 
@@ -366,7 +376,8 @@ class AssessmentFormManager {
         .filter(Boolean);
       const ownName = fieldset.querySelector('.scheme_name input').value.trim();
       const name = titleName(ownName, parents);
-      const title = name ? _('Scheme of %(name)s', { name }) : _('New scheme');
+      const title = fieldset.dataset.ownTitle
+        ?? (name ? _('Scheme of %(name)s', { name }) : _('New scheme'));
       showTitle(fieldset, title, parents);
       labelOptions(this.selects(), ref, ownName || title);
     });

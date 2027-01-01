@@ -31,6 +31,7 @@ from courses.grade_history import GradeHistory
 from courses.material_points import weights_of
 from courses.requisite_assessments import RequisiteAssessments
 from courses.rubric import concepts_rubric
+from courses.section_breakdown import section_scheme
 from courses.section_controller import SectionController
 from courses.student_concepts import StudentConcepts
 from courses.student_review import StudentReview
@@ -50,7 +51,7 @@ class EditableConcepts(StudentConcepts):
     def __init__(self, review: StudentReview):
         """ The concepts of the student of the review, in the version of the course of their
         section, assessed with the rubric of the concepts of the scheme of the section """
-        self.scheme = review.section.assessment_scheme
+        self.scheme = section_scheme(review.section)
         super().__init__(review.course, review.student.id, review.section_code,
             concepts_rubric(self.scheme))
         self.review = review
@@ -131,7 +132,7 @@ class EditableTasks(StudentTasks):
     def __init__(self, review: StudentReview):
         """ The components of the scheme of the section of the student of the review, with their
         grades """
-        super().__init__(review.section.assessment_scheme, review.student.id,
+        super().__init__(section_scheme(review.section), review.student.id,
             review.course.name, review.section_code)
         self.review = review
 

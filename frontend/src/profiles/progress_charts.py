@@ -23,6 +23,7 @@ from courses.concept_assessment import ConceptRecord
 from courses.course_section import CourseSection, section_code
 from courses.grade_history import StudentHistory
 from courses.rubric import Rubric
+from courses.section_breakdown import section_scheme
 from courses.section_calendar import local_date
 from courses.section_grade import component_weights
 from courses.student_concepts import StudentConcepts
@@ -167,7 +168,7 @@ class SectionGrades:
         """ Take the grades of now, as the ones of the page of the course: the concepts and the
         tasks of the student, their grades in the problems and pages, {name: grade}, and the
         weights of these ones, {name: weight} """
-        self.scheme = section.assessment_scheme
+        self.scheme = section_scheme(section)
         self.code = section_code(section)
         self.concepts = concepts
         self.now = (grades, tasks.grades)

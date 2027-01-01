@@ -554,9 +554,9 @@ ASSESSMENT = { 'components-0-weight': '40', 'components-0-description': '',
 
 def task_row(index: int, name: str, task_count, weight, **fields) -> dict:
     """ Return the fields of a row of a component of tasks in the form of an assessment scheme, at
-    the given index of the table """
+    the given index of the table. It is in the team, if the section has one """
     values = { 'name': name, 'task_count': task_count, 'weight': weight, 'counted': '',
-        'description': '', 'component_id': '', **fields }
+        'description': '', 'component_id': '', 'in_team': 'y', **fields }
     return { f'components-{index}-{field}': str(value) for field, value in values.items() }
 
 def apply_assessment(client, section_id: int, *rows: dict, **fields):
@@ -639,10 +639,10 @@ def test_apply_an_assessment_scheme(teaching, log_events):
     assert values['components'][1:] == [
         { 'component_id': components[1], 'kind': 'concepts', 'task_count': None, 'counted': None,
             'name': None, 'description': 'Oral', 'weight': 50, 'breakdown_id': None,
-            'rubric_id': None, 'scale_id': None },
+            'rubric_id': None, 'scale_id': None, 'in_team': True },
         { 'component_id': ids[2], 'kind': 'tasks', 'task_count': 5, 'counted': 4,
             'name': 'Quizzes', 'description': 'Short quizzes', 'weight': 20,
-            'breakdown_id': None, 'rubric_id': None, 'scale_id': None }]
+            'breakdown_id': None, 'rubric_id': None, 'scale_id': None, 'in_team': True }]
     assert log_events('assessment_apply')[0]['data'] == { 'section_id': section_id,
         'before': { 'schemes': [before], 'rubrics': [], 'scales': [] },
         'after': { 'schemes': [values], 'rubrics': [], 'scales': [] } }

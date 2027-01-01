@@ -1,13 +1,16 @@
 """ The copies of the assessment schemes, rubrics, and scales that a section shares, for the section
 alone, and the grades of its students, which go to the components of the copies. A section that
-leaves its teaching team gets them (#255, courses/team_membership.py), since only the team changes
-the ones that it shared. See "Sections out of the team" in design/readme.adoc """
+leaves its teaching team gets them (#255, courses/team_membership.py), and so does one that breaks
+down a component of the team in its own way (courses/component_change.py), since only the team
+changes the ones that it shared. See "Sections out of the team" and "Components out of the team" in
+design/readme.adoc """
 import collections.abc
 
-from courses.assessment_scheme import TASKS, AssessmentScheme
+from courses.assessment_scheme import SCHEME, TASKS, TOTAL_WEIGHT, AssessmentScheme
 from courses.course_section import CourseSection, section_code
 from courses.grade_history import GradeHistory
 from courses.rubric import Rubric, Scale
+from courses.section_breakdown import SectionScheme
 from courses.task_grade import TaskGrade
 from db import db
 
@@ -36,16 +39,34 @@ class SchemeCopy:
         return { AssessmentScheme: self.copy_scheme, Rubric: self.copy_rubric,
             Scale: self.copy_scale }[type(item)](item)
 
-    def copy_scheme(self, scheme: AssessmentScheme) -> AssessmentScheme:
-        """ Return the copy of a scheme, with the ones of what its components use """
+    def copy_scheme(self, scheme: AssessmentScheme | SectionScheme) -> AssessmentScheme:
+        """ Return the copy of a scheme, also as the section sees it, with the ones of what its
+        components use, which are not of a team anymore """
         copy = AssessmentScheme(nested=scheme.nested, owner_section=self.section)
         values = scheme.values()
-        copy.update({ **values, 'name': None, 'components': [{ **row,
-            'breakdown': self.copy_of(component.breakdown),
-            'rubric': self.copy_of(component.rubric), 'scale': self.copy_of(component.scale) }
-            for row, component in zip(values['components'], scheme.components)] })
+        copy.update({ **values, 'name': None, 'components': self.copied_rows(scheme.components) })
         self.components.update(zip(scheme.components, copy.components))
         return copy
+
+    def copy_component(self, component) -> AssessmentScheme:
+        """ Return a new nested scheme of the section with what is inside a component of the team:
+        a copy of the scheme that breaks it down, or else a scheme with only a copy of the component
+        of tasks """
+        if component.kind == SCHEME:
+            return self.copy_scheme(component.breakdown)
+        copy = AssessmentScheme(nested=True, owner_section=self.section)
+        copy.update({ 'components': [{ **row, 'weight': TOTAL_WEIGHT }
+            for row in self.copied_rows([component])] })
+        self.components[component] = copy.components[0]
+        return copy
+
+    def copied_rows(self, components: list) -> list:
+        """ Return the values of new components like the given ones, for AssessmentScheme.update(),
+        with the copies of what they use """
+        return [{ **component.values(), 'component_id': None, 'in_team': True,
+            'breakdown': self.copy_of(component.breakdown),
+            'rubric': self.copy_of(component.rubric), 'scale': self.copy_of(component.scale) }
+            for component in components]
 
     def copy_rubric(self, rubric: Rubric) -> Rubric:
         """ Return the copy of a rubric, with the ones of the scales of its criteria """

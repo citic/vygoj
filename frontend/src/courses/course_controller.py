@@ -5,7 +5,6 @@ from flask import current_app as app
 import vyg
 from courses.course_section import (NO_SECTION_CODE, CourseSection, newest_open_section,
     newest_section, section_code, section_labels)
-from courses.assessment_scheme import AssessmentScheme
 from courses.concept_map import ConceptMap
 from courses.course_contents import list_materials
 from courses.contents_view import contents_view
@@ -14,6 +13,7 @@ from courses.material_dates import CourseDates
 from courses.material_points import course_drafts, course_values, weights_of
 from courses.repo_course import RepoCourse, is_course_name, parse_courses
 from courses.rubric import concepts_rubric
+from courses.section_breakdown import section_scheme
 from courses.section_team import SectionTeam
 from courses.student_concepts import StudentConcepts
 from courses.student_dates import dates_for
@@ -179,7 +179,7 @@ class CourseController:
         section, from their grades in its problems and pages, weighed by that scheme, or by the
         defaults without section (the professor and administrators see the course without one).
         The concepts are not queried without concepts in the map '''
-        scheme = AssessmentScheme.of_section(section)
+        scheme = section_scheme(section)
         user_id = user_id or User.logged_id()
         concepts = StudentConcepts(course, user_id, code, concepts_rubric(scheme))
         tasks = StudentTasks(scheme, user_id, course.name, code)

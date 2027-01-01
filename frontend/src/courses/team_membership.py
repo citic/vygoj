@@ -3,7 +3,8 @@ academic unit decides in its offer (the in_team of courses/offered_section.py). 
 course neither changes nor sees a section out of the team, whose professors configure and assess it
 alone. It leaves with the settings that it had, and its own copy of the assessment, with the grades
 of its students. When it returns, it takes the settings and the assessment of the others, if none of
-its grades is lost. See "Sections out of the team" in design/readme.adoc """
+its grades is lost, but its own breakdowns of the components that are out of the team
+(courses/section_breakdown.py). See "Sections out of the team" in design/readme.adoc """
 from flask_babel import gettext, ngettext
 
 from activity_log import log_event
@@ -18,6 +19,7 @@ from courses.rubric import assessed_sections, concepts_rubric, remove_unused_ite
 from courses.scheme_copy import SchemeCopy, move_grades
 from courses.scheme_owner import applied_scheme
 from courses.scheme_tree import remove_unused
+from courses.section_breakdown import SectionBreakdown, open_components, section_scheme
 from courses.section_repository import (configured_section, release_version, repo_changes,
     repo_error, take_settings, taken_version)
 from courses.section_settings import SectionState, log_changes
@@ -62,7 +64,7 @@ class AssessmentChange(TeamChange):
         super().__init__(section)
         # The tree of its scheme, for the log, and the other components that have the grades of its
         # tasks after the change, {id: id}
-        self.before, self.moved = tree_values(section.assessment_scheme), {}
+        self.before, self.moved = tree_values(section), {}
 
     def use_scheme(self, scheme: AssessmentScheme, section_ids: list):
         """ Make the section use the scheme, whose components take its grades (moved), and delete
@@ -78,7 +80,7 @@ class AssessmentChange(TeamChange):
         after the change, with the components that took its grades, since the events of these ones
         have the previous ones (rebuild() of courses/grade_history.py) """
         store_grades(self.section.id)
-        after = tree_values(self.section.assessment_scheme)
+        after = tree_values(self.section)
         if after != self.before:
             log_event('assessment_apply', { 'section_id': self.section.id, 'before': self.before,
                 'after': after, 'moved_components': list(map(list, self.moved.items())) },
@@ -94,7 +96,10 @@ class TeamExit(AssessmentChange):
             if section != self.section }
         copy = SchemeCopy(self.section, lambda item: item.owner_team_id is not None
             or item.owner_section_id in others)
-        scheme = copy.copy_of(self.section.assessment_scheme)
+        # Its own breakdowns, which are of the section already, go to the components of the copy
+        scheme = self.section.assessment_scheme
+        scheme = copy.copy_scheme(section_scheme(self.section)) if copy.is_shared(scheme) \
+            else scheme
         self.section.assessment_scheme = scheme
         db.session.flush()
         self.moved = copy.task_ids()
@@ -112,36 +117,39 @@ class TeamReturn(AssessmentChange):
         # configured the others, or if they have several assessments yet
         self.model = configured_section(self.team.sections)
         self.scheme = applied_scheme(self.team.sections)
+        # The schemes of the section that stay as its own breakdowns, {component id: scheme}
+        self.kept = self.kept_breakdowns() if self.scheme else {}
         # The names of the components whose grades it would lose
-        self.lost = self.match_components() if self.scheme else []
+        self.lost = self.match() if self.scheme else []
 
-    def match_components(self) -> list:
+    def kept_breakdowns(self) -> dict:
+        """ Return the schemes of the section that break down a component with the name of one that
+        is out of the team, which the section goes on breaking down in its own way """
+        own = { component.name.casefold(): component.breakdown
+            for component in self.section.assessment_scheme.components
+            if component.kind == SCHEME
+            and component.breakdown.owner_section_id == self.section.id }
+        return { component.id: own[component.name.casefold()]
+            for component in open_components(self.scheme) if component.name.casefold() in own }
+
+    def match(self) -> list:
         """ Find the components of the assessment of the team that take the grades of the section
-        (moved), and return the names of the ones of the section that have none """
-        own = dict(task_components(self.section.assessment_scheme))
-        others, lost = dict(task_components(self.scheme)), []
-        tasks = TaskGrade.last_tasks([component.id for component in own.values()],
-            self.section.course_name, section_code(self.section))
-        for names, component in own.items():
-            other = others.get(names)
-            if component.id not in tasks or other is component:
-                continue
-            if (other is None or other in own.values() or other.task_count < tasks[component.id]
-                    or task_grading(other) != task_grading(component)):
-                lost.append(component.name)
-            else:
-                self.moved[component.id] = other.id
+        (moved), and return the names of the ones of the section that have none, but the ones of the
+        breakdowns that it keeps """
+        kept = { component.id for scheme in self.kept.values()
+            for component in scheme.task_components() }
+        own = { names: component for names, component
+            in task_components(self.section.assessment_scheme.components)
+            if component.id not in kept }
+        self.moved, lost = match_components(self.section, own,
+            dict(task_components(self.scheme.components)))
         return lost
 
     def error(self) -> str | None:
         """ Return the grades that the section would lose, in its tasks, its concepts, or its
         exercises, or None """
         if self.lost:
-            return ngettext('The component %(names)s has grades, and the assessment of the team'
-                ' has none with that name that grades its tasks in the same way.', 'The components'
-                ' %(names)s have grades, and the assessment of the team has none with those names'
-                ' that grade their tasks in the same way.', len(self.lost),
-                names=reported_names(self.lost))
+            return lost_error(self.lost)
         if (self.scheme and assessed_sections([self.section])
                 and concepts_rubric(self.scheme).grading()
                 != concepts_rubric(self.section.assessment_scheme).grading()):
@@ -184,6 +192,8 @@ class TeamReturn(AssessmentChange):
         if self.model is not None:
             take_settings(self.section, self.team, self.model)
         if self.scheme is not None:
+            self.section.breakdowns = [SectionBreakdown(component_id=component_id, scheme=scheme)
+                for component_id, scheme in self.kept.items()]
             self.use_scheme(self.scheme, [self.section.id])
 
     def stored(self):
@@ -193,16 +203,43 @@ class TeamReturn(AssessmentChange):
             release_version(self.state.course, self.state.commit)
         log_changes(self.section, self.state.changes(self.section), SectionTeam(self.section))
 
-def task_components(scheme: AssessmentScheme, names: tuple = ()):
-    """ Yield the components of tasks of the tree of the scheme, with the names of the ones that
-    contain each one and its own, which tell it in the tree without regard to case, as
-    ((name, ...), component) """
-    for component in scheme.components:
+def lost_error(names: list) -> str:
+    """ Return the error of the components of a section with the given names, whose grades the
+    assessment of the team does not take (match_components()) """
+    return ngettext('The component %(names)s has grades, and the assessment of the team has none'
+        ' with that name that grades its tasks in the same way.', 'The components %(names)s have'
+        ' grades, and the assessment of the team has none with those names that grade their tasks'
+        ' in the same way.', len(names), names=reported_names(names))
+
+def match_components(section: CourseSection, own: dict, others: dict) -> tuple:
+    """ Find which of the other components of tasks take the grades of the ones of the section,
+    both as {(name, ...): component} (task_components()): the ones with the same names that grade
+    in the same way as many tasks. Return them as {id: id of the other one}, and the names of the
+    components whose grades would be lost """
+    moved, lost = {}, []
+    tasks = TaskGrade.last_tasks([component.id for component in own.values()],
+        section.course_name, section_code(section))
+    for names, component in own.items():
+        other = others.get(names)
+        if component.id not in tasks or other is component:
+            continue
+        if (other is None or other in own.values() or other.task_count < tasks[component.id]
+                or task_grading(other) != task_grading(component)):
+            lost.append(component.name)
+        else:
+            moved[component.id] = other.id
+    return moved, lost
+
+def task_components(components: list, names: tuple = ()):
+    """ Yield the components of tasks among the given ones of a scheme and in their breakdowns, with
+    the names of the ones that contain each one and its own, which tell it in the tree without
+    regard to case, as ((name, ...), component) """
+    for component in components:
         path = (*names, (component.name or '').casefold())
         if component.kind == TASKS:
             yield path, component
         elif component.kind == SCHEME and len(path) <= MAX_DEPTH:
-            yield from task_components(component.breakdown, path)
+            yield from task_components(component.breakdown.components, path)
 
 def task_grading(component: AssessmentComponent) -> tuple:
     """ Return how the component grades its tasks: with a rubric, with a scale, or neither """

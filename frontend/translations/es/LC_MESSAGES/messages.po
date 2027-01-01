@@ -103,6 +103,16 @@ msgstr ""
 #, python-format
 msgid ""
 "%(coordinator)s coordinates %(name)s in %(period)s, and only they change "
+"the assessment of its sections, but for the components that they left to "
+"each one."
+msgstr ""
+"%(coordinator)s coordina %(name)s en %(period)s y es la única persona que"
+" cambia la evaluación de sus grupos, salvo los rubros que dejó a criterio"
+" de cada uno."
+
+#, python-format
+msgid ""
+"%(coordinator)s coordinates %(name)s in %(period)s, and only they change "
 "the assessment of its sections: ask them for any change."
 msgstr ""
 "%(coordinator)s coordina %(name)s en %(period)s y es la única persona que"
@@ -353,6 +363,14 @@ msgstr "%(menu)s, cierran pronto: %(count)s"
 #, python-format
 msgid "%(month)s-%(day)s"
 msgstr "%(day)s-%(month)s"
+
+#, python-format
+msgid ""
+"%(name)s (%(weight)d%%) is out of the team: you may break it down in "
+"another way in this section."
+msgstr ""
+"%(name)s (%(weight)d%%) está fuera de la cátedra: usted puede desglosarlo"
+" de otra forma en este grupo."
 
 #, python-format
 msgid ""
@@ -1662,6 +1680,9 @@ msgstr "Suficiencia"
 
 msgid "Challenge exam (students already master the subject and take an exam)"
 msgstr "Suficiencia (ya domina las nociones y hace examen)"
+
+msgid "Change it in this section"
+msgstr "Modificarlo en este grupo"
 
 msgid ""
 "Change its website, logo, campus, and calendar, but not its name, "
@@ -5035,6 +5056,10 @@ msgid "Scheme of %(name)s"
 msgstr "Esquema de %(name)s"
 
 #, python-format
+msgid "Scheme of %(name)s in section %(number)s"
+msgstr "Esquema de %(name)s en el grupo %(number)s"
+
+#, python-format
 msgid "Schemes nest at most %(levels)d levels below the scheme of the section."
 msgstr ""
 "Los esquemas se anidan a lo sumo %(levels)d niveles debajo del esquema "
@@ -5102,6 +5127,18 @@ msgstr "Grupo %(number)s"
 #, python-format
 msgid "Section %(number)s (%(period)s)"
 msgstr "Grupo %(number)s (%(period)s)"
+
+#, python-format
+msgid "Section %(number)s has its own breakdown of %(name)s now: change it below."
+msgstr ""
+"El grupo %(number)s ya tiene su propio desglose de %(name)s: modifíquelo "
+"abajo."
+
+#, python-format
+msgid "Section %(number)s has the breakdown of the team for %(name)s again."
+msgstr ""
+"El grupo %(number)s tiene de nuevo el desglose de la cátedra para "
+"%(name)s."
 
 #, python-format
 msgid ""
@@ -5281,6 +5318,16 @@ msgid ""
 msgstr ""
 "Grupos que muestran otro repositorio, y mostrarán este cuando usted "
 "guarde: %(numbers)s."
+
+#, python-format
+msgid ""
+"Sections with their own breakdown of %(name)s: %(numbers)s. When you put "
+"it in the team again, yours replaces them, unless some section would lose"
+" grades."
+msgstr ""
+"Grupos con su propio desglose de %(name)s: %(numbers)s. Cuando usted "
+"devuelva el rubro a la cátedra, el suyo los reemplazará, salvo que algún "
+"grupo pierda calificaciones."
 
 msgid "See all the courses"
 msgstr "Ver todos los cursos"
@@ -7928,6 +7975,14 @@ msgstr "Este currículo está vacío."
 msgid "This scheme is read only: copy it to change it."
 msgstr "Este esquema es de solo lectura: cópielo para cambiarlo."
 
+#, python-format
+msgid ""
+"This section has its own breakdown of %(name)s (%(weight)d%%), which you "
+"change below."
+msgstr ""
+"Este grupo tiene su propio desglose de %(name)s (%(weight)d%%), que usted"
+" modifica abajo."
+
 msgid ""
 "This section has no contents in VygOJ, and its professor has not added "
 "assessments yet."
@@ -8074,6 +8129,13 @@ msgstr ""
 "Desmárquelo si este grupo tiene otras fechas, por ejemplo, porque inicia "
 "después."
 
+msgid ""
+"Uncheck it in the components that the professors of each section may "
+"break down in their own way. Their weights stay."
+msgstr ""
+"Desmárquela en los rubros que cada docente puede desglosar a su manera en"
+" su grupo. El peso del rubro se mantiene."
+
 msgid "Undo"
 msgstr "Deshacer"
 
@@ -8135,6 +8197,18 @@ msgstr[1] ""
 #, python-format
 msgid "Update the sections of %(name)s"
 msgstr "Actualizar los grupos de %(name)s"
+
+#, python-format
+msgid ""
+"Use the breakdown of the team for %(name)s? The one of this section is "
+"deleted. Its grades go to the components with the same names."
+msgstr ""
+"¿Usar el desglose de la cátedra para %(name)s? El de este grupo se "
+"eliminará, y sus calificaciones pasarán a los rubros con los mismos "
+"nombres."
+
+msgid "Use the one of the team"
+msgstr "Usar el de la cátedra"
 
 #, python-format
 msgid "Use the scheme %(name)s"
@@ -12021,4 +12095,15 @@ msgstr ""
 #~ " docente, ni los estudiantes inscribirse"
 #~ " en ellos. Presione «no asignado» "
 #~ "para escoger quién coordina cada curso."
+
+#~ msgid ""
+#~ "Sections with their own breakdown of "
+#~ "%(name)s: %(numbers)s. If you put it "
+#~ "in the team again, they take "
+#~ "yours, unless they would lose grades."
+#~ msgstr ""
+#~ "Grupos con su propio desglose de "
+#~ "%(name)s: %(numbers)s. Si usted devuelve "
+#~ "el rubro a la cátedra, tomarán el"
+#~ " suyo, salvo que perdieran calificaciones."
 

@@ -27,6 +27,7 @@ from courses.course_grade import store_grades
 from courses.course_viewer import CourseViewer
 from courses.section_assistant import SectionAssistant
 from courses.section_average import section_average
+from courses.section_breakdown import open_components, own_breakdowns
 from courses.section_calendar import form_calendar
 from courses.section_form import SectionForm
 from courses.section_progress import coordinator_progress, section_progress
@@ -110,15 +111,16 @@ class SectionController:
     @staticmethod
     def apply_assessment(section_id: int):
         """ Apply the form of the schemes of a section that the logged professor configures
-        (AssessmentForm), to all the ones of its team or to none if they coordinate its course,
-        delete the schemes without name that it left unused, log the tree of the scheme of each
-        section before and after the change (assessment_apply), which backs the agreement of the
-        students on it, tell which other sections the changes apply to, and go back to the
+        (AssessmentForm), to all the ones of its team or to none if they coordinate its course, or
+        only the own breakdowns of the section, delete the schemes without name that it left
+        unused, log the tree of the scheme of each section before and after the change
+        (assessment_apply), which backs the agreement of the students on it, tell which other
+        sections the changes apply to, and go back to the
         Assessment tab of the page of the section, or show the form again with its errors """
         owner = SectionController.scheme_owner(section_id, to_change=True)
         form = assessment_form(owner)
         if form.validate_on_submit():
-            before = section_trees(owner.sections)
+            before = section_trees(owner.changed_sections)
             stored = [entry.stored for entry in (*form.entries, *form.rubric_items.rubrics,
                 *form.rubric_items.scales) if entry.stored is not None]
             values = [item.values() for item in stored]
@@ -140,6 +142,8 @@ class SectionController:
         (scheme_errors()), log it as an assessment_apply, and go back to the Assessment tab of its
         page, or show the scheme again with the errors """
         owner = SectionController.scheme_owner(section_id, to_change=True)
+        if not owner.team.may_configure:
+            flask.abort(403)
         form = SchemeChoiceForm()
         scheme = next((scheme for scheme in choosable_roots(owner)
             if scheme.id == form.scheme_id.data), None) if form.validate_on_submit() else None
@@ -160,20 +164,21 @@ class SectionController:
     @staticmethod
     def scheme_owner(section_id: int, to_change: bool = False) -> SchemeOwner:
         """ Return the section of the given id, or its team, whose assessment the logged professor
-        changes, or else stop the request with 404 if it does not exist, or 403. The other requests
+        changes, at least its own breakdowns (SchemeOwner.may_edit), or else stop the request with
+        404 if it does not exist, or 403. The other requests
         that change it, or that store grades of its students, wait until this one ends if it
         changes it (SectionTeam.find()) """
-        team = SectionTeam.find(section_id, to_change)
-        if not team.may_configure:
+        owner = SchemeOwner(SectionTeam.find(section_id, to_change))
+        if not owner.may_edit:
             flask.abort(403)
-        return SchemeOwner(team)
+        return owner
 
     @staticmethod
     def commit_schemes(owner: SchemeOwner, scheme: AssessmentScheme) -> bool:
         """ Make the section, or all the ones of its team, use the scheme, delete the schemes,
         rubrics, and scales without name that the change left unused, and commit it. Return False,
         after a rollback, if another scheme, rubric, or scale took a name meanwhile """
-        section_ids = [section.id for section in owner.sections]
+        section_ids = [section.id for section in owner.changed_sections]
         try:
             db.session.flush()
             owner.apply(scheme)
@@ -192,8 +197,8 @@ class SectionController:
         if it changed, store the grades of its students (courses/course_grade.py), and tell the
         professor that it was applied, also to the other sections that use the changed schemes,
         rubrics, or scales """
-        after = section_trees(owner.sections)
-        for section in owner.sections:
+        after = section_trees(owner.changed_sections)
+        for section in owner.changed_sections:
             if after[section.id] != before[section.id]:
                 log_event('assessment_apply', { 'section_id': section.id,
                     'before': before[section.id], 'after': after[section.id],
@@ -208,10 +213,10 @@ class SectionController:
         scales = { item.id for item in changed if isinstance(item, Scale) }
         users = { other.id: other for other in (*sections_using(schemes),
             *sections_using_items(rubrics, scales)) } if changed else {}
-        for section_id in sorted({ *users, *(section.id for section in owner.sections) }):
+        for section_id in sorted({ *users, *(section.id for section in owner.changed_sections) }):
             store_grades(section_id)
         others = [section_label(other) for other in sorted(users.values(), key=lambda s: s.id)
-            if other not in owner.sections]
+            if other not in owner.changed_sections]
         if others:
             flask.flash(gettext('The changes also apply to the sections that use the same'
                 ' schemes, whose students must agree to them too: %(sections)s.',
@@ -379,14 +384,39 @@ def assessment_values(assessment: AssessmentForm) -> dict:
         # The ones without professors, whose students only get a grade from the exercises
         'self_taught': { 'numbers': section_numbers(owner.team.self_taught),
             'count': len(owner.team.self_taught) },
+        # The components that each section may break down in its own way
+        **breakdown_values(owner),
     }
 
 def section_trees(sections: list) -> dict:
     """ Return the values of the tree of the scheme of each section (tree_values()), as {section
-    id: values}, the same ones for the sections that share it """
-    trees = { scheme: tree_values(scheme)
-        for scheme in { section.assessment_scheme for section in sections } }
-    return { section.id: trees[section.assessment_scheme] for section in sections }
+    id: values}, the same ones for the sections that share it without their own breakdowns """
+    shared, trees = {}, {}
+    for section in sections:
+        scheme = section.assessment_scheme
+        if own_breakdowns(section):
+            trees[section.id] = tree_values(section)
+        else:
+            shared[scheme] = shared.get(scheme) or tree_values(section)
+            trees[section.id] = shared[scheme]
+    return trees
+
+def breakdown_values(owner: SchemeOwner) -> dict:
+    """ Return the components of the scheme of the section that are out of the team, for the notes
+    of the Assessment tab: to its professors, all of them, and whether the section has its own
+    breakdown of each one (open_components), and to who coordinates the course, the numbers of the
+    sections that have it, by the names of the components (own_breakdowns) """
+    components = open_components(owner.section.assessment_scheme)
+    own = owner.own_schemes()
+    taken = { component.name: section_numbers([section for section in owner.team.shown_sections
+        if component.id in own_breakdowns(section)]) for component in components } \
+        if owner.team.coordinates else {}
+    return {
+        'open_components': [{ 'id': component.id, 'name': component.name,
+            'weight': component.weight, 'is_own': component.id in own }
+            for component in components] if owner.team.teaches else [],
+        'own_breakdowns': { name: numbers for name, numbers in taken.items() if numbers },
+    }
 
 def team_values(form: SectionForm, taught: list) -> dict:
     """ Return the values of the page of a section that everyone who opens it sees, given the

@@ -28,6 +28,7 @@ from courses.course_controller import CourseController
 from courses.course_section import CourseSection, Enrollment, section_code, with_version
 from courses.material_points import concepts_of, drafts_of
 from courses.rubric import concepts_rubric
+from courses.section_breakdown import section_scheme
 from courses.student_dates import student_extensions
 from courses.task_grade import TaskGrade
 from db import db
@@ -49,7 +50,7 @@ def section_progress(section: CourseSection) -> dict | None:
         'students': len(students),
         'exercises': exercise_progress(course, section, students),
         'concepts': concept_progress(course, section, students),
-        'others': task_progress(section.assessment_scheme, course, code, students),
+        'others': task_progress(section_scheme(section), course, code, students),
     }
 
 def coordinator_progress(section: CourseSection, sees_course: bool) -> dict | None:
