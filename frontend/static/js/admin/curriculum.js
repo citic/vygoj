@@ -1,5 +1,6 @@
 import FloatingForm from '../floating-form.js';
 import setupTableFile from '../table-file.js';
+import CourseCoordinator from './course-coordinator.js';
 import CourseSearch from './course-search.js';
 import CurriculumGrid from './curriculum-grid.js';
 import TeachingUnit from './teaching-unit.js';
@@ -44,8 +45,13 @@ export default class Curriculum {
   }
 
   // Makes the fields of the code and unit of the form of a course find them in the server, and
-  // shows the link to its outline, if it has one that is published
+  // shows the link to its outline, if it has one that is published. The form of who coordinates an
+  // emphasis finds them as the one of a course of an offer
   setupForm(form) {
+    if (form.matches('.coordinator_form')) {
+      new CourseCoordinator(form).start();
+      return;
+    }
     // The one of an emphasis has only its name
     if (!form.elements.code) {
       return;
@@ -83,7 +89,8 @@ export default class Curriculum {
 
   // Puts the curriculum that the server answered in the place of the current one, and gives the
   // focus to the box that changed or is new, or else to the button that added or the first one, or
-  // to the emphasis that shows after a change of the emphases. The address of the page follows it
+  // to the emphasis that shows after a change of the emphases, or to the coordinator that changed.
+  // The address of the page follows it
   replace(html, button) {
     const ids = [...this.section.querySelectorAll('.course')].map((box) => box.id);
     const { id } = button.parentElement;
@@ -98,7 +105,8 @@ export default class Curriculum {
     });
     window.history.replaceState(null, '', grid.dataset.pageUrl);
     if (term === undefined) {
-      grid.querySelector('.emphasis_choice :is(a[aria-current], .add_emphasis button)').focus();
+      const coordinator = id && document.getElementById(id)?.querySelector('.open_form');
+      (coordinator || grid.querySelector('.emphasis_choice :is(a[aria-current], .add_emphasis button)')).focus();
       return;
     }
     const added = [...this.section.querySelectorAll('.course')]

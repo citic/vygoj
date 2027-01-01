@@ -99,6 +99,16 @@
             </li>
 {%- endmacro %}
 
+{#- Who coordinates an emphasis, or the common courses of the plan (Coordinated of
+    degrees/coordinated.py), whose form opens from their name, also while nobody does. The others
+    only see the name #}
+{%- macro plan_coordinator(item, id, url, name, can_edit) %}
+{%- set user = item.coordinator %}
+{%- if user or can_edit %}
+                  <p class="coordinator" id="{{ id }}"><span class="label">{{ _('Coordinator:') }}</span> {% if can_edit %}<button type="button" class="open_form" data-form="plan_coordinator_form" data-url="{{ url }}" data-values='{{ {'coordinator': user and (user.fullname or user.username), 'coordinator_id': user and user.id}|tojson }}' title="{{ _('Choose who coordinates %(name)s', name=name) }}">{{ macros.professor_name(user, links=false) if user else _('not assigned') }}</button>{% else %}<span class="person">{{ macros.professor_name(user) }}</span>{% endif %}</p>
+{%- endif %}
+{%- endmacro %}
+
 {#- The emphases of the plan, none if it is of no career, as links that show the curriculum in each
     one, after the one of the courses that all of them share, with the buttons that change the one
     that shows and add another one for who changes the plan #}
@@ -113,13 +123,16 @@
 {%- else %}
             <nav class="emphasis_choice" aria-label="{{ _('Emphases') }}">
               <ul>
-                <li><a href="{{ url_for('get_unit', unit_id=it.plan.unit.id, plan=it.plan.id, _anchor='curriculum') }}"{% if not it.emphasis %} aria-current="true"{% endif %}>{{ _('Common courses') }}</a></li>
+                <li><a href="{{ url_for('get_unit', unit_id=it.plan.unit.id, plan=it.plan.id, _anchor='curriculum') }}"{% if not it.emphasis %} aria-current="true"{% endif %}>{{ _('Common courses') }}</a>
+{{- plan_coordinator(it.plan, 'plan_coordinator_common', url_for('name_plan_coordinator', plan_id=it.plan.id, emphasis=it.emphasis and it.emphasis.id), _('Common courses'), it.can_edit) }}
+                </li>
 {%-   for emphasis in it.emphases %}
                 <li><a href="{{ url_for('get_unit', unit_id=it.plan.unit.id, plan=it.plan.id, emphasis=emphasis.id, _anchor='curriculum') }}"{% if emphasis == it.emphasis %} aria-current="true"{% endif %}>{{ emphasis.name }}</a>
 {%-     if emphasis == it.emphasis and it.can_edit %}
 {%-       set lost = emphasis.own_courses()|length %}
                   <button type="button" class="open_form small quiet confirm material-symbols-outlined" data-form="emphasis_form" data-url="{{ url_for('edit_plan_emphasis', emphasis_id=emphasis.id) }}" data-delete-url="{{ url_for('delete_plan_emphasis', emphasis_id=emphasis.id) }}" data-delete-question="{{ ngettext('Delete the emphasis %(emphasis)s and the course that is only in it?', 'Delete the emphasis %(emphasis)s and the %(num)d courses that are only in it?', lost, emphasis=emphasis.name) if lost else _('Delete the emphasis %(emphasis)s?', emphasis=emphasis.name) }}" data-values='{{ {'name': emphasis.name}|tojson }}' title="{{ _('Edit') }}" aria-label="{{ _('Edit the emphasis %(emphasis)s', emphasis=emphasis.name) }}" hidden>edit</button>
 {%-     endif %}
+{{- plan_coordinator(emphasis, 'emphasis_coordinator_%d' % emphasis.id, url_for('name_emphasis_coordinator', emphasis_id=emphasis.id, emphasis=it.emphasis and it.emphasis.id), emphasis.name, it.can_edit) }}
                 </li>
 {%-   endfor %}
 {%-   if it.can_edit %}
@@ -363,4 +376,20 @@
 {{- degree_macros.form_actions(can_delete=true) }}
               </form>
             </template>
+{%- if it.emphases %}
+{%-   set form = it.coordinator_form %}
+            <template id="plan_coordinator_form">
+              <form class="floating_form coordinator_form" aria-label="{{ _('Coordinator') }}">
+                <div class="field search_field" data-url="{{ url_for('find_plan_professors', plan_id=it.plan.id) }}">
+                  {{ form.coordinator.label }}
+                  {{ form.coordinator(maxlength=120, autocomplete='off', placeholder=_('Name or email')) }}
+                  {{ form.coordinator_id() }}
+                  <output class="state" for="{{ form.coordinator.id }}"></output>
+                </div>
+                <small class="hint">{{ _('The students and professors know whom to ask. It gives them no permissions in VygOJ.') }}</small>
+                <p class="remove">{{ form.remove_coordinator() }} {{ form.remove_coordinator.label }}</p>
+{{- degree_macros.form_actions() }}
+              </form>
+            </template>
+{%- endif %}
 {%- endmacro %}

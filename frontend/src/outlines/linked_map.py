@@ -1,8 +1,8 @@
-""" The concept map of a course where it is taught (outlines/course_place.py). The one of the outline
-in force takes the place of the one of the repo of its professor, which only counts while the course
-has no outline with contents. Both are linked with the maps of the courses that the study plan
-requires before it or with it, whose concepts it cites, relates to, and reassesses. See "Concepts of
-the outlines" in design/readme.adoc """
+""" The concept map of a course where it is taught (outlines/course_place.py). The one of the
+outline in force takes the place of the one of the repo of its professor, which only counts while
+the course has no outline with contents. Both are linked with the maps of the courses that the study
+plan requires before it or with it, whose concepts it cites, relates to, and reassesses. See
+"Concepts of the outlines" in design/readme.adoc """
 import collections
 import datetime
 

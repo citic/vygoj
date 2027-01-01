@@ -7,15 +7,18 @@ import flask
 
 from activity_log import log_visit
 from degrees.curriculum_controller import CurriculumController
+from degrees.degree import StudyPlan
 from degrees.degree_controller import DegreeController
 from degrees.emphasis_controller import EmphasisController
+from degrees.plan_coordinator import PlanCoordinatorController
 from degrees.plan_import_controller import PlanImportController
 from menus.unit_visit import UnitVisit
 from offers.coordinator_controller import CoordinatorController
 from offers.degree_search import find_reservable_degrees
 from offers.offer_controller import OfferController
 from offers.offered_section_controller import OfferedSectionController
-from offers.professor_search import find_professors as find_offer_professors
+from offers.plan_offer import PlanOffer
+from offers.professor_search import find_professors as find_professors_for
 from offers.section_import_controller import SectionImportController
 from outlines.curriculum_load_controller import CurriculumLoadController
 from outlines.outline_controller import OutlineController
@@ -297,6 +300,24 @@ def edit_plan_emphasis(emphasis_id):
     emphasis of a study plan """
     return EmphasisController.edit_emphasis(emphasis_id)
 
+@route('/admin/plan-emphases/<int:emphasis_id>/coordinator', methods=['POST'])
+def name_emphasis_coordinator(emphasis_id):
+    """ Administrator, or the head of its unit or of one that contains it, names who coordinates an
+    emphasis of a study plan """
+    return PlanCoordinatorController.name_of_emphasis(emphasis_id)
+
+@route('/admin/plans/<int:plan_id>/coordinator', methods=['POST'])
+def name_plan_coordinator(plan_id):
+    """ Administrator, or the head of its unit or of one that contains it, names who coordinates the
+    courses that the emphases of a study plan share """
+    return PlanCoordinatorController.name_of_plan(plan_id)
+
+@route('/admin/plans/<int:plan_id>/professors')
+def find_plan_professors(plan_id):
+    """ Administrator, or the head of its unit or of one that contains it, looks for who coordinates
+    a part of a study plan """
+    return find_professors_for(StudyPlan, plan_id)
+
 @route('/admin/plan-emphases/<int:emphasis_id>/delete', methods=['POST'])
 def delete_plan_emphasis(emphasis_id):
     """ Administrator, or the head of its unit or of one that contains it, deletes an emphasis of a
@@ -364,7 +385,7 @@ def delete_offer(offer_id):
 def find_section_professors(offer_id):
     """ Administrator, or the head of its unit or of one that contains it, looks for the professors
     of a section of an offer, and for who coordinates a course """
-    return find_offer_professors(offer_id)
+    return find_professors_for(PlanOffer, offer_id)
 
 @route('/admin/offers/<int:offer_id>/degrees')
 def find_section_degrees(offer_id):

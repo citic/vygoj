@@ -36,16 +36,10 @@
 {%- if it.can_edit and section.id in it.changeable and not section.in_team %} <small class="out_of_team" title="{{ _('Its professors configure and assess it, and who coordinates the course does not see it') }}">{{ _('Out of the teaching team') }}</small>{% endif %}
 {%- endmacro %}
 
-{#- The name of a professor. Visitors get no link to their page, which they cannot open #}
-{%- macro professor_name(user, links=true) %}
-{%- set name = user.fullname or user.username %}
-{%- if links and session.user and user.has_professor_page() %}<a href="{{ url_for('get_user_page', user_id=user.id) }}">{{ name }}</a>{% else %}{{ name }}{% endif %}
-{%- endmacro %}
-
 {#- The names of the professors of a section that the user sees. The boxes are buttons, so they have
     no links #}
 {%- macro professor_names(section, it, links=true) %}
-{%- for link in it.professors[section.id] %}{{ professor_name(link.user, links) }}{{ ', ' if not loop.last }}
+{%- for link in it.professors[section.id] %}{{ macros.professor_name(link.user, links) }}{{ ', ' if not loop.last }}
 {%- else %}<span class="missing">{{ section.no_professors() }}</span>{% endfor %}
 {%- endmacro %}
 
@@ -54,7 +48,7 @@
 {%- macro course_coordinator(offered, it) %}
 {%- set course, user = offered.course, it.coordinators.get(offered.course.id) %}
 {%- set can_name = it.can_edit and course.id in it.coordinated %}
-{%- if user or can_name %}<span class="label">{{ _('Coordinator:') }}</span> {% if can_name %}<button type="button" class="open_form" data-form="coordinator_form" data-url="{{ url_for('name_coordinator', offer_id=it.offer.id, course_id=course.id, emphasis=it.emphasis_id) }}" data-values='{{ it.coordinated[course.id]|tojson }}' title="{{ _('Choose who coordinates %(name)s', name=course.code) }}">{{ professor_name(user, links=false) if user else _('not assigned') }}</button>{% else %}<span class="person">{{ professor_name(user) }}</span>{% endif %}{% endif %}
+{%- if user or can_name %}<span class="label">{{ _('Coordinator:') }}</span> {% if can_name %}<button type="button" class="open_form" data-form="coordinator_form" data-url="{{ url_for('name_coordinator', offer_id=it.offer.id, course_id=course.id, emphasis=it.emphasis_id) }}" data-values='{{ it.coordinated[course.id]|tojson }}' title="{{ _('Choose who coordinates %(name)s', name=course.code) }}">{{ macros.professor_name(user, links=false) if user else _('not assigned') }}</button>{% else %}<span class="person">{{ macros.professor_name(user) }}</span>{% endif %}{% endif %}
 {%- endmacro %}
 
 {#- The unit that teaches a course of the plan (OfferedCourse), which is not the one of the offer, as

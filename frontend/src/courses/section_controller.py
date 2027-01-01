@@ -17,6 +17,7 @@ from courses.course_section import (DURATION_WEEKS, MAX_YEAR, MIN_YEAR, CourseSe
 from courses.assessment_form import (AssessmentForm, SchemeChoiceForm, SchemeFieldsets,
     assessment_form, choosable_roots, scheme_errors, tree_values)
 from courses.assessment_scheme import MAX_NAME_LENGTH, AssessmentScheme
+from courses.office_hours_form import OfficeHoursForm
 from courses.rubric import (Rubric, Scale, item_name_taken, remove_unused_items,
     sections_using_items)
 from courses.rubric_form import rubric_key, scale_key
@@ -75,7 +76,7 @@ class SectionController:
         shown = SectionController.shown_scheme(owner)
         if shown is not None and flask.request.method == 'GET':
             return SectionController.render(SectionForm.of_team(team, sent=False), section,
-                assessment_form(owner, sent=False, shown=shown), tab='assessment')
+                'assessment', assessment=assessment_form(owner, sent=False, shown=shown))
         form = SectionForm.of_team(team)
         if form.validate_on_submit() and (answer := save_settings(form)) is not None:
             return answer
@@ -133,7 +134,7 @@ class SectionController:
                 return flask.redirect(flask.url_for('get_section', section_id=owner.section.id,
                     _anchor='assessment'))
         return SectionController.render(SectionForm.of_team(owner.team, sent=False),
-            owner.section, form, tab='assessment')
+            owner.section, 'assessment', assessment=form)
 
     @staticmethod
     def use_scheme(section_id: int):
@@ -299,23 +300,23 @@ class SectionController:
         return section
 
     @staticmethod
-    def render(form: SectionForm, section: CourseSection, assessment: AssessmentForm = None,
-            tab: str = None, roster: SectionRoster = None):
+    def render(form: SectionForm, section: CourseSection, tab: str = None, **sent):
         """ Show the page of the section: the progress of its students in its exercises, in its
-        concepts, and in its other tasks, the students themselves (Students, the given roster, or
-        else a new one), the form of the section (Settings), and the form of its assessment schemes
-        (Assessment, the given one, or else a new one), each one in a tab. The given tab (students,
-        settings, or assessment) is selected after the professor sent its form, e.g. with errors.
+        concepts, and in its other tasks, the students themselves (Students), the form of the
+        section (Settings), and the form of its assessment schemes (Assessment), each one in a tab.
+        The given tab (students, settings, or assessment) is selected after the professor sent its
+        form, which comes in the other arguments, e.g. with errors, in the place of a new one: the
+        students (roster), the assessment, or the office hours of the settings (office_form).
         The form has the password of the section, whatever the tab, so the browser does not store
         the page. Who coordinates its course without teaching it gets only the last two ones
         (coordinator_page()) """
         name = section.course_name
-        assessment = assessment or assessment_form(SchemeOwner(form.team), sent=False)
+        assessment = sent.get('assessment') or assessment_form(SchemeOwner(form.team), sent=False)
         if not form.team.teaches:
             return coordinator_page(form, assessment, tab)
         course = CourseController.section_course(section)
-        roster, progress = roster or SectionRoster(section), section_progress(section)
-        viewer = CourseViewer(name)
+        roster, progress = sent.get('roster') or SectionRoster(section), section_progress(section)
+        viewer, office_link = CourseViewer(name), section.professor_link(User.logged_id())
         return flask.render_template('section.html', it={
             **team_values(form, viewer.taught),
             **assessment_values(assessment),
@@ -337,6 +338,9 @@ class SectionController:
             'least_signatures': least_count(roster.rows),
             # Its assistants, in its Settings tab (assistant_controller.py)
             'assistants': SectionAssistant.of_section(section.id),
+            # The office hours of the logged professor, in the same tab (office_hours.py)
+            'office_link': office_link,
+            'office_form': sent.get('office_form') or OfficeHoursForm.of_professor(office_link),
             'shows_progress': True,
             # The tab that the server selects: the one of the form that was sent, or else
             # first_tab(). The script of the page selects the one of the URL instead, e.g. #settings

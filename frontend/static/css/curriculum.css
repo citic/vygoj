@@ -117,6 +117,37 @@
         font-weight: 600;
       }
     }
+
+    /* Who coordinates each one, below its name, as a link that opens the form for who chooses them */
+    & li:has(.coordinator) {
+      flex-wrap: wrap;
+      max-width: 16rem;
+    }
+
+    & .coordinator {
+      flex: 0 0 100%;
+      margin: 0;
+      color: var(--muted-text);
+      font-size: 0.85em;
+    }
+
+    & .coordinator :is(a, .open_form) {
+      display: inline;
+      height: auto;
+      margin: 0;
+      padding: 0;
+      border: none;
+      box-shadow: none;
+      background: none;
+      color: LinkText;
+      font: inherit;
+      text-align: start;
+      cursor: pointer;
+
+      &:is(:hover, :focus-visible) {
+        text-decoration: underline;
+      }
+    }
   }
 
   & .plan_term {
@@ -438,6 +469,24 @@
 
   & .emphasis_choice .floating_form {
     inset-inline: 0 auto;
+
+    &.coordinator_form {
+      grid-template-columns: 1fr;
+      width: min(20rem, 100cqw - 1rem);
+      color: CanvasText;
+      font-size: 1rem;
+
+      & [role="listbox"] {
+        inset-inline-end: 0;
+        width: auto;
+      }
+    }
+
+    & .remove {
+      display: flex;
+      gap: 0.4rem;
+      align-items: center;
+    }
   }
 
   & > .hint {

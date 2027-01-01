@@ -164,6 +164,9 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | `test_resumes.py`
 | The résumés of the users: their form, with the checks of its texts, websites, dates, and numbers of rows, what is stored and logged, the page of the résumé, escaped, and in the language of the user, the courses that VygOJ adds, with their credits and the grades of the ones that ended, the links to the courses taught, by who reads the résumé, and the public link: what its page and its photo show to visitors, its changes, suspended users, and the administrators who hide it; and the résumé shared with the users of each role, never with the phones and address, when it stops being shared, and what the page of the user shows then.
 
+| `test_office_hours.py`
+| The office hours of the professors of a section (#262): each one changes only theirs, also in a coordinated course, with the errors of the form, what the others see, and what happens when a professor leaves the section.
+
 | `test_section_assistants.py`
 | The assistants of the sections: added by username or email, and removed, by the professor of the section only, the users who are not added, that they get no access to the section, their events in the log, the copy of the section, which follows its form and its updates, and the sections in the résumé of the assistant and in its public page, with their boxes, by their dates, and after the course is deleted. It uses the helpers of `test_courses.py` and `test_resumes.py`.
 
@@ -220,6 +223,9 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 
 | `test_offered_sections.py`
 | The sections of the offers in the page of their unit (#249): the forms that add, change, and delete them, with their errors and limits, what they take from the unit and the offer, the courses that several plans share, the ones that leave their plan, the offers deleted with sections, the tabs of the courses in the curriculum of the plan, in each emphasis, the neighbors, corequisites, and lessons of the schedule of the week, also the ones that other units published, who sees and changes them, the names that are not public, the search of professors, the pages and lists of sections that never show the ones of an offer in preparation, the unused schemes, and the events of the log.
+
+| `test_plan_coordinators.py`
+| Who coordinates each emphasis of a study plan and its common courses (#262): the form that names and removes them, its errors, who names them and who sees their names, the copy of a plan, a deleted user, and the events of the log.
 
 | `test_teaching_teams.py`
 | Who coordinates the courses that the units offer (#176): the form that names and removes them, with its errors, who names them, the names that are not public, the course that several offers share, what happens to the coordinators when an offer is copied, goes to another term, or is deleted, and when a course leaves its plan or goes to another unit, and the events of the log.

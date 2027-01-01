@@ -384,6 +384,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     grades of its students, in a page of their own, if they may see them (`show_grades()`,
     `GET /section/<id>/grades`, the `grades_view` event, #255), and
     the enrollment in open sections (from their start date, password limited as logins).
+  - `office_hours.py`: `OfficeHoursController`, when and where each professor of a section receives
+    its students (#262, `OfficeHours` and `office_place` of `offered_section.py`), which each one
+    writes for themselves, also in a coordinated course, with the form of `office_hours_form.py`.
   - `section_assistant.py`: `SectionAssistant` (`section_assistants` table), the users whom the
     professors of a section name as its assistants (#243), with a copy of the section for their
     résumés (`section_copy()`, made again by `refresh()` after a change of the section), which
@@ -1005,6 +1008,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     A course without emphases is common to all of them, so delete the ones that are only in an
     emphasis (`own_courses()`) with it. `emphasis_controller.py`: `EmphasisController`, their
     changes, logged as `plan_emphasis` (see "Emphases and electives" in `design/readme.adoc`).
+    `coordinated.py`: `Coordinated`, who coordinates an emphasis, or the common courses of a plan
+    (#262), which gives no permissions; `plan_coordinator.py`: `PlanCoordinatorController`, which
+    names them, with the form of `plan_coordinator_form.py`.
   - `requisites.py`: the requisites and corequisites of a course of a plan, texts with the codes of
     the courses (`parse_requisites()`, `write_requisites()`): the database has signs for the words
     between them, so show them with `shown_requisites()`. `course_links.py`: `LinkFinder`, the

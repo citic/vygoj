@@ -1,5 +1,6 @@
-""" The search of the professors of a section that an academic unit offers, while who manages the
-unit writes their names in its form (static/js/admin/section-professors.js). Only who has the role
+""" The search of the professors of a section that an academic unit offers, and of who coordinates
+a course or a part of a study plan, while who manages the unit writes their names in its form
+(static/js/admin/section-professors.js, course-coordinator.js). Only who has the role
 of professor is found: the head of the unit gives it when they add somebody to the professors of the
 unit (units/professor_controller.py). See "Sections of an offer" in design/readme.adoc """
 import collections
@@ -10,7 +11,6 @@ import flask
 from admin import with_role
 from data_table import fold, fold_sql
 from db import db
-from offers.plan_offer import PlanOffer
 from units.academic_unit import AcademicUnit, branch, unit_tree
 from units.head_search import MAX_HEADS, answer_users, has_email, has_words, search_text
 from units.unit_access import UnitAccess
@@ -72,13 +72,13 @@ def professor_view(user: User) -> dict:
     return { 'id': user.id, 'name': user.fullname or user.username,
         'place': user.email or user.username }
 
-def find_professors(offer_id: int):
-    """ Answer the professors that the text of the URL (?q=...) finds for the offer of the given
-    id """
-    access, offer = UnitAccess(), PlanOffer.find(offer_id)
-    if offer is None:
+def find_professors(model, item_id: int):
+    """ Answer the professors that the text of the URL (?q=...) finds for the offer (PlanOffer) or
+    study plan (StudyPlan) of the given id """
+    access, item = UnitAccess(), model.find(item_id)
+    if item is None:
         flask.abort(404)
-    access.require(access.may_add(offer.unit))
+    access.require(access.may_add(item.unit))
     text = search_text()
-    users = search_professors(text, offer.unit) if text else []
+    users = search_professors(text, item.unit) if text else []
     return answer_users(list(map(professor_view, users[:MAX_HEADS])), len(users) > MAX_HEADS)

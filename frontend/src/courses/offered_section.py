@@ -6,7 +6,7 @@ from flask_babel import gettext, lazy_gettext
 from sqlalchemy.orm import declared_attr
 
 from courses.section_audience import COMPLEMENTARY, FREE, SectionAudience
-from courses.section_schedule import SectionLesson, write_lessons, write_schedule
+from courses.section_schedule import WeekHours, WithLessons, write_schedule
 from db import db
 from users import User
 
@@ -19,9 +19,26 @@ VIRTUALITIES = {
     'low': lazy_gettext('Slightly virtual'),
     'in_person': lazy_gettext('In person'),
 }
+# Longest text of a room, and of the place of the office hours
 MAX_ROOM_LENGTH = 100
 # Most professors of a section
 MAX_SECTION_PROFESSORS = 5
+
+class OfficeHours(WeekHours, db.Model):
+    """ Some hours of each week when a professor of a section receives its students. They are rows,
+    as the lessons, so they can be compared and summed """
+    __tablename__ = 'office_hours'
+    __table_args__ = (
+        db.CheckConstraint('day BETWEEN 1 AND 7', name='office_hours_day_check'),
+        db.CheckConstraint('start_time < end_time', name='office_hours_time_check'),
+        # Taking the professor from the section deletes them
+        db.ForeignKeyConstraint(['section_id', 'user_id'],
+            ['section_professors.section_id', 'section_professors.user_id'], ondelete='CASCADE'),
+        db.Index('office_hours_section_id_user_id_idx', 'section_id', 'user_id'),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    section_id = db.Column(db.Integer, nullable=False)
+    user_id = db.Column(db.Integer, nullable=False)
 
 class SectionProfessor(db.Model):
     """ A professor of a section, whom the unit assigned to it. All of them teach it with the same
@@ -34,7 +51,17 @@ class SectionProfessor(db.Model):
         primary_key=True, index=True)
     # The place of the professor among the ones of the section, from 0
     position = db.Column(db.Integer, nullable=False)
+    # Where the professor receives the students in their office hours, as a text, or empty
+    office_place = db.Column(db.String(MAX_ROOM_LENGTH), nullable=False, default='',
+        server_default='')
     user = db.relationship(User)
+    # When the professor receives the students, in the order of the week
+    office_hours = db.relationship(OfficeHours, cascade='all, delete-orphan', passive_deletes=True,
+        order_by=(OfficeHours.day, OfficeHours.start_time))
+
+    def office_schedule(self) -> str:
+        """ Return the office hours in the language of the user, e.g. "Mon 9:00-11:00" """
+        return write_schedule([hours.times() for hours in self.office_hours])
 
 def assigned_ids(user_id: int):
     """ Return the query of the ids of the sections whose professors have the user of the given id,
@@ -61,7 +88,7 @@ def team_period(item) -> str:
             else gettext('the permanent complementary courses')
     return period
 
-class OfferedInTerm(SectionAudience):
+class OfferedInTerm(WithLessons, SectionAudience):
     """ The professors of a section (CourseSection), and the part of it that the unit which offers
     it decides """
 
@@ -87,12 +114,6 @@ class OfferedInTerm(SectionAudience):
     def offered_course(self):
         """ The InstitutionCourse of offered_course_id """
         return db.relationship('InstitutionCourse')
-
-    @declared_attr
-    def lessons(self):
-        """ The rows of SectionLesson of the section, in the order of the week """
-        return db.relationship(SectionLesson, cascade='all, delete-orphan', passive_deletes=True,
-            order_by=(SectionLesson.day, SectionLesson.start_time))
 
     @declared_attr
     def professor_links(self):
@@ -135,6 +156,10 @@ class OfferedInTerm(SectionAudience):
         for position, link in enumerate(self.professor_links):
             link.position = position
 
+    def professor_link(self, user_id: int) -> SectionProfessor | None:
+        """ Return the row of the professor of the section of the given id, or None """
+        return next((link for link in self.professor_links if link.user_id == user_id), None)
+
     @property
     def professors(self) -> list:
         """ The users who teach the section, in order """
@@ -172,26 +197,6 @@ class OfferedInTerm(SectionAudience):
         return user_id in self.professor_ids
 
     @property
-    def lesson_times(self) -> list:
-        """ The lessons of the section, as [(day, start, end)] """
-        return [lesson.times() for lesson in self.lessons]
-
-    @lesson_times.setter
-    def lesson_times(self, times: list):
-        """ Change the lessons of the section, keeping the rows of the ones that it had """
-        lessons = { lesson.times(): lesson for lesson in self.lessons }
-        self.lessons = [lessons.get((day, start, end)) or SectionLesson(day=day, start_time=start,
-            end_time=end) for day, start, end in times]
-
-    @property
     def has_schedule(self) -> bool:
         """ Whether the unit told when, where, or how the lessons are, for the pages """
         return bool(self.lessons or self.room or self.virtuality)
-
-    def lesson_texts(self) -> list:
-        """ Return the text of each lesson of the section in the language of the user """
-        return write_lessons(self.lesson_times)
-
-    def schedule(self) -> str:
-        """ Return the schedule of the section in the language of the user """
-        return write_schedule(self.lesson_times)

@@ -14,6 +14,7 @@ from courses.section_audience import COMPLEMENTARY, FREE, REGULAR
 from courses.section_calendar import today
 from data_table import fold
 from db import db, is_id
+from degrees.coordinated import Coordinated
 from units.academic_unit import AcademicUnit
 from users import LANGUAGES
 
@@ -148,8 +149,9 @@ class Degree(db.Model):
         """ Return the plan that is in force, if any, and the ones that will be """
         return [plan for plan, state in self.plan_rows() if state in ('current', 'upcoming')]
 
-class StudyPlan(db.Model):
-    """ A selection of courses for a degree """
+class StudyPlan(Coordinated, db.Model):
+    """ A selection of courses for a degree. Its coordinator is the one of the courses that its
+    emphases share, only in a plan with emphases """
     __tablename__ = 'study_plans'
     # As the ones of a degree
     RULES_COURSES = True

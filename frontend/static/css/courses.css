@@ -4,15 +4,18 @@
 @import url('progress-table.css');
 @import url('column-resizer.css');
 
-/* The assistants of a section, a card below its form in the Settings tab (section.html): a row for
-   each one, with the button that removes them at its end, and the field that adds one */
-.assistants {
+/* The office hours of the professors of a section, and its assistants, a card each below its form in
+   the Settings tab (section.html). The assistants have a row for each one, with the button that
+   removes them at its end, and the field that adds one */
+:is(.office_hours, .assistants) {
   margin-top: 2rem;
 
   & > .hint {
     margin-top: 0;
   }
+}
 
+.assistants {
   & ul {
     max-width: 32rem;
     margin: 0 0 1rem;
@@ -50,6 +53,38 @@
   & #assistant_user {
     flex: 0 1 20rem;
     min-width: 0;
+  }
+}
+
+/* The form of the professor, and the office hours of the others below it */
+.office_hours {
+  & form {
+    display: grid;
+    grid-template-columns: auto minmax(0, 24rem);
+    gap: 0.5rem 1rem;
+    align-items: center;
+    justify-content: start;
+  }
+
+  & label {
+    margin: 0;
+  }
+
+  & :is(button, .field_error) {
+    grid-column: 2;
+    justify-self: start;
+    margin: 0;
+  }
+
+  & .other_hours {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.25rem 1rem;
+    margin: 1rem 0 0;
+  }
+
+  & dd {
+    margin: 0;
   }
 }
 

@@ -836,10 +836,11 @@ def test_names_of_constraints(test_database):
 
 # Foreign keys to the users who changed a row of other users, which forget them when they are
 # deleted, keeping the row: the professor who graded a task of a student, the head of an academic
-# unit, and the coordinator of a teaching team. The students that a unit admitted to its degrees are
-# of the unit, which adds them before they have an account
+# unit, and the coordinators of a teaching team, a study plan, and an emphasis. The students that a
+# unit admitted to its degrees are of the unit, which adds them before they have an account
 AUTHOR_KEYS = { 'task_grades_grader_id_fkey', 'academic_units_head_id_fkey',
-    'teaching_teams_coordinator_id_fkey', 'institution_students_user_id_fkey' }
+    'teaching_teams_coordinator_id_fkey', 'study_plans_coordinator_id_fkey',
+    'plan_emphases_coordinator_id_fkey', 'institution_students_user_id_fkey' }
 
 def test_data_of_users_is_deleted_with_them(test_database):
     """ Every foreign key to users deletes its rows with the user, but the ones of the authors of

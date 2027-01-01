@@ -713,3 +713,9 @@
           <li data-category="warning"><span class="icon" aria-hidden="true">lock</span><p>{{ text }}</p></li>
         </ul>
 {%- endmacro %}
+
+{#- The name of a professor. Visitors get no link to their page, which they cannot open #}
+{%- macro professor_name(user, links=true) %}
+{%- set name = user.fullname or user.username %}
+{%- if links and session.user and user.has_professor_page() %}<a href="{{ url_for('get_user_page', user_id=user.id) }}">{{ name }}</a>{% else %}{{ name }}{% endif %}
+{%- endmacro %}

@@ -7,6 +7,7 @@ from flask_babel import gettext, lazy_gettext
 from wtforms import validators
 
 from db import db, is_id
+from degrees.coordinated import Coordinated
 from degrees.degree import StudyPlan
 from forms import clean_line
 from units.academic_unit import AcademicUnit
@@ -15,7 +16,7 @@ MAX_EMPHASIS_NAME_LENGTH = 100
 # Most emphases of a study plan
 MAX_EMPHASES = 10
 
-class PlanEmphasis(db.Model):
+class PlanEmphasis(Coordinated, db.Model):
     """ An emphasis of a study plan """
     __tablename__ = 'plan_emphases'
     __table_args__ = (

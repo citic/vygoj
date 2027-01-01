@@ -206,6 +206,37 @@
         </fieldset>
 {%- endmacro %}
 
+{#- The office hours of the logged professor in the section, in a form of its own, which each
+    professor changes also when somebody else configures the section, and the ones of the other
+    professors, below the form of the section #}
+{%- macro office_hours() %}
+{%- set form = it.office_form %}
+        <fieldset class="office_hours" id="office_hours">
+          {{ macros.fieldset_legend(_('Your office hours')) }}
+          <p class="hint">{{ _('When and where you receive the students of the section. The letter to the student has them, with the ones of its other professors.') }}</p>
+          <form method="post" id="office_hours_form" action="{{ url_for('save_office_hours', section_id=it.section.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label for="office_hours_text">{{ form.office_hours.label.text }}</label>
+            {{ form.office_hours(id='office_hours_text', maxlength=200, autocomplete='off', placeholder=_('e.g. Mon 9:00-11:00, Thu 14:00-15:00')) }}
+            <label for="office_place">{{ form.office_place.label.text }}</label>
+            {{ form.office_place(maxlength=100, autocomplete='off', placeholder=_('e.g. Office 312, or the address of a virtual room')) }}
+            <button type="submit" class="button outline confirm">{{ _('Save') }}</button>
+{%-   for error in form.office_hours.errors + form.office_place.errors %}
+            <p class="field_error">{{ error }}</p>
+{%-   endfor %}
+          </form>
+{%- set others = it.section.professor_links|reject('equalto', it.office_link)|list %}
+{%- if others %}
+          <dl class="other_hours">
+{%-   for link in others %}
+            <dt>{{ macros.professor_name(link.user) }}</dt>
+            <dd>{{ [link.office_schedule(), link.office_place]|select|join(' · ') or _('without office hours yet') }}</dd>
+{%-   endfor %}
+          </dl>
+{%- endif %}
+        </fieldset>
+{%- endmacro %}
+
 {#- The progress of the students of the section in a tab of its page, the one of the given kind:
     exercises (the units and graded exercises of its version of the course), concepts (the
     topics and concepts of its concept map), or others (the components of tasks of its assessment
@@ -335,6 +366,7 @@
           <section id="settings" class="section_form" role="tabpanel" aria-labelledby="settings_tab"{% if it.selected_tab != 'settings' %} hidden{% endif %}>
 {{- section_form() }}
 {%- if it.team.teaches %}
+{{- office_hours() }}
 {{- assistant_list() }}
 {%- endif %}
           </section>

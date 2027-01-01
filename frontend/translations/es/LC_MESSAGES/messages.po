@@ -2224,6 +2224,9 @@ msgstr "Día"
 msgid "Day %(number)s"
 msgstr "Día %(number)s"
 
+msgid "Days and times"
+msgstr "Días y horas"
+
 msgid "Deadline"
 msgstr "Fecha límite"
 
@@ -7788,6 +7791,13 @@ msgid "The student has no assessments of this concept in other courses."
 msgstr "El estudiante no tiene evaluaciones de este concepto en otros cursos."
 
 msgid ""
+"The students and professors know whom to ask. It gives them no "
+"permissions in VygOJ."
+msgstr ""
+"Así los estudiantes y docentes saben a quién consultar. No da permisos en"
+" VygOJ."
+
+msgid ""
 "The students could not be imported, because something changed meanwhile. "
 "Import the file again."
 msgstr ""
@@ -8836,6 +8846,13 @@ msgid ""
 msgstr "Lo que resuelva aquí no cuenta en el grupo %(number)s. En ese grupo cerró:"
 
 msgid ""
+"When and where you receive the students of the section. The letter to the"
+" student has them, with the ones of its other professors."
+msgstr ""
+"Cuándo y dónde atiende a los estudiantes del grupo. Aparecen en la carta "
+"al estudiante, con las de los demás docentes del grupo."
+
+msgid ""
 "Who controls the institution. Public: the state, to teach. Governmental: "
 "another entity of the state, e.g. a ministry that trains its staff. "
 "International: an organization of several countries."
@@ -9092,6 +9109,13 @@ msgid ""
 msgstr ""
 "Escriba los días y las horas de las lecciones, p. ej. Lun 9:00-12:00, Jue"
 " 10:00-12:00, sin lecciones simultáneas."
+
+msgid ""
+"Write the days and times of your office hours, e.g. Mon 9:00-11:00, Thu "
+"14:00-15:00, without hours at once."
+msgstr ""
+"Escriba los días y las horas de consulta, p. ej. L 9:00-11:00, J "
+"14:00-15:00, sin que se traslapen."
 
 msgid "Write the name of the component."
 msgstr "Escriba el nombre del rubro."
@@ -9369,6 +9393,12 @@ msgstr "Sus horas por semana"
 
 msgid "Your institution"
 msgstr "Su institución"
+
+msgid "Your office hours"
+msgstr "Sus horas de consulta"
+
+msgid "Your office hours were saved."
+msgstr "Sus horas de consulta se guardaron."
 
 msgid "Your output"
 msgstr "Su salida"
@@ -9742,6 +9772,12 @@ msgstr "p. ej. MA-0291"
 
 msgid "e.g. MA-0291 or OPT-"
 msgstr "p. ej. MA-0291 u OPT-"
+
+msgid "e.g. Mon 9:00-11:00, Thu 14:00-15:00"
+msgstr "p. ej. L 9:00-11:00, J 14:00-15:00"
+
+msgid "e.g. Office 312, or the address of a virtual room"
+msgstr "p. ej. Oficina 312, o la dirección de una sala virtual"
 
 msgid "e.g. Quizzes"
 msgstr "p. ej. Quices"
@@ -10253,6 +10289,9 @@ msgstr "espere un minuto después de la última solicitud e intente de nuevo"
 
 msgid "will be enrolled when they log in"
 msgstr "se matriculará cuando ingrese"
+
+msgid "without office hours yet"
+msgstr "aún sin horas de consulta"
 
 msgid "without sections"
 msgstr "sin grupos"

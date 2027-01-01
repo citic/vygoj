@@ -8,6 +8,7 @@ import re
 
 from babel.dates import get_day_names
 from flask_babel import get_locale
+from sqlalchemy.orm import declared_attr
 
 from data_table import fold
 from db import db
@@ -29,7 +30,18 @@ DAYS_AND_TIMES = re.compile(rf'([^\d]+){TIME}\s*(?:[-–—]|a|to)\s*{TIME}')
 class ScheduleError(ValueError):
     """ The text is not a schedule """
 
-class SectionLesson(db.Model):
+class WeekHours:
+    """ Some hours of a day of each week, which parse_schedule() reads """
+    # The day of the week, from 1, Monday, to 7, Sunday, as date.isoweekday()
+    day = db.Column(db.Integer, nullable=False)
+    start_time = db.Column(db.Time, nullable=False)
+    end_time = db.Column(db.Time, nullable=False)
+
+    def times(self) -> tuple:
+        """ Return the day, start, and end of the hours, as parse_schedule() """
+        return self.day, self.start_time, self.end_time
+
+class SectionLesson(WeekHours, db.Model):
     """ A lesson of a section each week """
     __tablename__ = 'section_lessons'
     __table_args__ = (
@@ -40,14 +52,35 @@ class SectionLesson(db.Model):
     # Deleting the section deletes its lessons
     section_id = db.Column(db.Integer, db.ForeignKey('course_sections.id', ondelete='CASCADE'),
         nullable=False, index=True)
-    # The day of the week, from 1, Monday, to 7, Sunday, as date.isoweekday()
-    day = db.Column(db.Integer, nullable=False)
-    start_time = db.Column(db.Time, nullable=False)
-    end_time = db.Column(db.Time, nullable=False)
 
-    def times(self) -> tuple:
-        """ Return the day, start, and end of the lesson, as parse_schedule() """
-        return self.day, self.start_time, self.end_time
+class WithLessons:
+    """ The lessons of a section (OfferedInTerm) """
+
+    @declared_attr
+    def lessons(self):
+        """ The rows of SectionLesson of the section, in the order of the week """
+        return db.relationship(SectionLesson, cascade='all, delete-orphan', passive_deletes=True,
+            order_by=(SectionLesson.day, SectionLesson.start_time))
+
+    @property
+    def lesson_times(self) -> list:
+        """ The lessons of the section, as [(day, start, end)] """
+        return [lesson.times() for lesson in self.lessons]
+
+    @lesson_times.setter
+    def lesson_times(self, times: list):
+        """ Change the lessons of the section, keeping the rows of the ones that it had """
+        lessons = { lesson.times(): lesson for lesson in self.lessons }
+        self.lessons = [lessons.get((day, start, end)) or SectionLesson(day=day, start_time=start,
+            end_time=end) for day, start, end in times]
+
+    def lesson_texts(self) -> list:
+        """ Return the text of each lesson of the section in the language of the user """
+        return write_lessons(self.lesson_times)
+
+    def schedule(self) -> str:
+        """ Return the schedule of the section in the language of the user """
+        return write_schedule(self.lesson_times)
 
 def find_day(word: str) -> int | None:
     """ Return the day of the first letters of its name in any language of the interface, or None if

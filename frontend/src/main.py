@@ -30,6 +30,7 @@ from courses.material_points import grade_level
 from courses.offered_section import VIRTUALITIES
 from courses.section_calendar import check_config as check_calendar_config
 from courses.roster_controller import RosterController
+from courses.office_hours import OfficeHoursController
 from courses.section_controller import SectionController
 from courses.section_removal import SectionRemovalController
 from courses.section_student import SectionStudentController
@@ -404,6 +405,11 @@ def delete_section(section_id):
 def archive_section(section_id):
     """ The professor of a section, or who manages the units that offer it, archives it """
     return SectionRemovalController.archive(section_id)
+
+@app.route('/section/<int:section_id>/office-hours', methods=['POST'])
+def save_office_hours(section_id):
+    """ A professor of a section saves when and where they receive its students """
+    return OfficeHoursController.save(section_id)
 
 @app.route('/section/<int:section_id>/assistant', methods=['POST'])
 def add_section_assistant(section_id):

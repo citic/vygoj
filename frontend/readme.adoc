@@ -642,6 +642,7 @@ If the plan has emphases, e.g. _Software Engineering_, press _Add an emphasis_ a
 * While an emphasis shows, faint dots at the bottom of a box tell the courses that are not common, and above the terms are the credits that they add. The tooltip of the mark of the box names the emphases that have the course.
 * A course may be in different terms in each emphasis, or in a term of one of them and an elective of another. Add it once for each case, with its emphases.
 * The pencil beside the name of an emphasis changes or deletes it. The courses that are only in it are deleted too, after asking.
+* Below the name of each emphasis, and of _Common courses_, is who coordinates it. Press _not assigned_, or the name of the coordinator, to choose another professor or to remove them. Everybody sees the names, so students and professors know whom to ask, but coordinators get no permissions in VygOJ.
 
 All the plans of an institution share the code, name, and academic unit of a course, so if you correct any of them, it changes in all of them. Only who manages the unit that teaches the course can do it. The credits, term, requisites, and emphases are of each plan.
 
@@ -1146,6 +1147,8 @@ The _Signature sheet_ form, at the end of the _Students_ tab, makes a page to pr
 * _Generic signature sheet_: only empty rows, without the names of the students, and with a column for their section, e.g. for a make-up exam with students of several sections in a classroom.
 
 The browser remembers the fields of the form for each section. VygOJ stores nothing of the sheets nor of the signatures.
+
+Below the form of the _Settings_ tab, write _Your office hours_: the days and times when you receive the students, e.g. `Mon 9:00-11:00, Thu 14:00-15:00`, and the place. Each professor of the section writes their own ones, also when somebody coordinates the course, and the letter to the student has all of them.
 
 The _Settings_ tab also has the _Assistants_ of the section, below its form: type the username or the email of each user who helps you in the section, up to 20, and press _Add_; the (−) button removes one added by mistake. Their résumé shows the section in their work experience (<<user_resumes>>), also after the section or its course is deleted. It gives them no permissions: assistants see neither the progress nor the data of the students, and they enter the course only if they are enrolled in it.
 

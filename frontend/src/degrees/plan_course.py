@@ -223,10 +223,13 @@ def term_name(number: int, plan: StudyPlan) -> str:
     return gettext('Level %(number)s', number=roman_number(number))
 
 def copy_courses(source: StudyPlan, plan: StudyPlan):
-    """ Give a new plan the emphases and the courses of another one of the same institution, which
-    share the courses of the institution, and change apart from then on. The order of the ids stays,
-    since the one of the emphases, and the colors of the units, follow it """
-    emphases = { emphasis: PlanEmphasis(name=emphasis.name) for emphasis in source.emphases }
+    """ Give a new plan the emphases, with their coordinators, and the courses of another one of the
+    same institution, which share the courses of the institution, and change apart from then on. The
+    order of the ids stays, since the one of the emphases, and the colors of the units, follow
+    it """
+    emphases = { emphasis: PlanEmphasis(name=emphasis.name, coordinator_id=emphasis.coordinator_id)
+        for emphasis in source.emphases }
+    plan.coordinator_id = source.coordinator_id
     plan.emphases.extend(emphases.values())
     for item in sorted(source.courses, key=lambda item: item.id):
         plan.courses.append(PlanCourse(emphases=[emphases[other] for other in item.emphases],

@@ -332,8 +332,8 @@ class ConceptMap: # pylint: disable=too-many-instance-attributes
     def link(self, requisites: list = ()):
         """ Complete the map, after it was read, with the maps of the courses that its course
         requires, the nearest ones first, which were read too, linked or not: find the concepts
-        that its materials may cite, the ones that its topics reassess, and the concepts of the relations, whatever the order in which
-        they were defined. It must be called once """
+        that its materials may cite, the ones that its topics reassess, and the concepts of the
+        relations, whatever the order in which they were defined. It must be called once """
         self.known = dict(self.defined)
         for other in requisites:
             for code, concept in other.defined.items():

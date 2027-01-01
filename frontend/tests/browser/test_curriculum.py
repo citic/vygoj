@@ -330,6 +330,30 @@ def test_requisites_that_are_not_codes(page: Page):
 
 # Emphases and electives ---------------------------------------------------------------------------
 
+def test_coordinator_of_an_emphasis(page: Page, rows, make_user):
+    """ The name of who coordinates an emphasis opens the form that finds another one, whose change
+    shows in the emphasis that the page has, with the focus in the same place """
+    make_user('eve', fullname='Eve Mora', roles=('professor',))
+    support.add_emphasis(app, 1, 'Ciencias')
+    page.reload()
+    expect(rows.first).to_be_visible()
+    coordinator = page.locator('#emphasis_coordinator_1 .open_form')
+    expect(coordinator).to_have_text('not assigned')
+    coordinator.click()
+    form = page.locator('.coordinator_form')
+    # Nobody to remove yet
+    expect(form.locator('.remove')).to_have_count(0)
+    form.locator('[name="coordinator"]').press_sequentially('eve')
+    page.get_by_role('option', name='Eve Mora').click()
+    form.get_by_role('button', name='Save').click()
+    expect(coordinator).to_have_text('Eve Mora')
+    expect(coordinator).to_be_focused()
+    expect(page.locator('.emphasis_choice a[aria-current]')).to_have_text('Common courses')
+    coordinator.click()
+    form.locator('[name="remove_coordinator"]').check()
+    form.get_by_role('button', name='Save').click()
+    expect(coordinator).to_have_text('not assigned')
+
 def test_emphases(page: Page, rows):
     """ The emphases are links above the terms, which show their courses with the common ones. The
     changes keep the emphasis that the page shows, also in its address """

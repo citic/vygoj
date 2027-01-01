@@ -10,7 +10,7 @@ import pytest
 import conftest
 import support
 from test_courses import SECTION
-from test_resumes import set_link, store, with_credits
+from test_resumes import add_to_plan, set_link, store
 from courses import assistant_controller
 from courses.course_section import CourseSection
 from courses.section_assistant import SectionAssistant
@@ -185,9 +185,10 @@ def test_deleted_sections_and_users(client, professor, student, section_id):
         db.session.commit()
     assert not assistants()
 
-def test_sections_without_dates(client, professor, student, course_repo):
+@pytest.mark.usefixtures('course_repo')
+def test_sections_without_dates(client, professor, student):
     """ A section without dates is of its year, instead of going on """
-    with_credits(course_repo, 4)
+    add_to_plan()
     client.login(professor)
     add(client, support.add_section(app), student.username)
     client.login(student)

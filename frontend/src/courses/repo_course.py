@@ -199,7 +199,8 @@ def parse_course(key: str, contents: dict, folder: str) -> vyg.Course:
     the professor in the materials inside them, and so are the locales of the course
     (read_locales()) and its concept map (courses/concept_map.py), whose texts are in those
     locales. The map is read, but not linked yet with the ones of other courses
-    (outlines/linked_map.py). Raise an exception if the contents are not a valid tree of materials """
+    (outlines/linked_map.py). Raise an exception if the contents are not a valid tree of
+    materials """
     warnings = check_course_defaults(contents)
     course = vyg.Course(contents, folder)
     add_warnings(course, warnings)

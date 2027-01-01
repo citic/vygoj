@@ -15,6 +15,7 @@ from degrees.course_links import LinkFinder
 from degrees.degree import StudyPlan
 from degrees.plan_course import (ELECTIVES, MAX_CREDITS, MAX_TERMS, InstitutionCourse, PlanCourse,
     PlanTerm)
+from degrees.plan_coordinator_form import PlanCoordinatorForm
 from degrees.plan_course_form import PlanCourseForm
 from degrees.plan_emphasis import EmphasisForm, PlanEmphasis
 from degrees.service_courses import career_courses
@@ -69,7 +70,7 @@ class Curriculum:
         empty """
         taken = [item for term in self.terms for item in term.courses]
         own_unit = self.plan.unit
-        view = { 'plan': self.plan, 'emphasis': self.emphasis, 'emphases': self.plan.emphases,
+        view = { 'plan': self.plan, 'emphasis': self.emphasis, 'emphases': self.emphases(),
             'can_edit': can_edit, 'terms': self.terms,
             'electives': PlanTerm(self.plan, ELECTIVES, self.electives),
             'has_courses': bool(self.plan_items), 'credits': sum(item.credits for item in taken),
@@ -82,9 +83,16 @@ class Curriculum:
             view['careers'] = career_courses([item.course for item in self.plan_items])
         if can_edit:
             view.update(max_credits=MAX_CREDITS, emphasis_form=EmphasisForm(formdata=None),
+                coordinator_form=PlanCoordinatorForm(formdata=None),
                 form=PlanCourseForm(self.plan, self.term_count, formdata=None),
                 terms=[*self.terms, PlanTerm(self.plan, len(self.terms) + 1, [])][:self.term_count])
         return view
+
+    def emphases(self) -> list:
+        """ Return the emphases of the plan with their coordinators, in order """
+        return db.session.scalars(db.select(PlanEmphasis)
+            .where(PlanEmphasis.plan_id == self.plan.id).order_by(PlanEmphasis.id)
+            .options(joinedload(PlanEmphasis.coordinator))).all()
 
     def outline_urls(self, date: datetime.date) -> dict:
         """ Return the addresses of the published outlines of the courses on the date

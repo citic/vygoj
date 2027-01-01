@@ -10,7 +10,7 @@ import typing
 import flask
 
 from courses.course_section import CourseSection
-from courses.offered_section import SectionProfessor
+from courses.offered_section import assigned_ids
 from courses.repo_course import RepoCourse
 from courses.section_calendar import today
 from db import db
@@ -53,8 +53,9 @@ def repo_place(repo_course: RepoCourse) -> CoursePlace:
 
 def owner_places(user_id: int) -> dict:
     """ Return the places of the courses of the repos of the user, {name: CoursePlace}: the one of
-    the last section that they teach, or that shows their repo, from today on, because they prepare
-    it for the next term, or else the course of the same code in the institutions where they work """
+    the last section that they teach, or that shows their repo, from today on, because they
+    prepare it for the next term, or else the course of the same code in the institutions where
+    they work """
     names = set(db.session.scalars(db.select(RepoCourse.name).join(ProfessorRepo)
         .where(ProfessorRepo.user_id == user_id)))
     own_repos = db.select(RepoCourse.id).join(ProfessorRepo).where(
@@ -63,7 +64,7 @@ def owner_places(user_id: int) -> dict:
         CourseSection.offered_course_id, CourseSection.institution_id, CourseSection.year,
         CourseSection.term).where(CourseSection.course_name.in_(names),
             CourseSection.shown_condition(), db.or_(CourseSection.course_id.in_(own_repos),
-                CourseSection.professor_links.any(SectionProfessor.user_id == user_id)))
+                CourseSection.id.in_(assigned_ids(user_id))))
         .distinct()).all()
     last = {}
     for name, course_id, institution_id, year, term in sections:

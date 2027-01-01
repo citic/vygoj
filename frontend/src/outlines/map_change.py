@@ -1,7 +1,7 @@
 """ What a change of the outlines or of the study plans does to the sections that already work with
 the concepts of their courses: an outline is not published nor withdrawn if a section would lose
-concepts that its students were assessed in, and the grades of the students are calculated again with
-the new concepts. See "Concepts of the outlines" in design/readme.adoc """
+concepts that its students were assessed in, and the grades of the students are calculated again
+with the new concepts. See "Concepts of the outlines" in design/readme.adoc """
 import collections
 import datetime
 

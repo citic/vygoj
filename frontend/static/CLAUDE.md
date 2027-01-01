@@ -256,7 +256,8 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   next one, whose form has `SectionProfessors` (`js/admin/section-professors.js`) and
   `ReservedDegrees` (`js/admin/reserved-degrees.js`), the careers that the section is reserved for,
   listed below the text, and the one of
-  who coordinates a course `CourseCoordinator` (`js/admin/course-coordinator.js`), the three an
+  who coordinates a course `CourseCoordinator` (`js/admin/course-coordinator.js`), also for who
+  coordinates an emphasis in the form of `Curriculum`, the three an
   `EditableTree` (`js/admin/editable-tree.js`), and `Professors` (`js/admin/professors.js`) the two
   tables of the professors (`templates/professor_macros.html`), which the server answers again after
   each change. `WeekSchedule` (`js/admin/week-schedule.js`) is the schedule of the week of the
